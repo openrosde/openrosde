@@ -12,6 +12,8 @@ from .state import READY_STATES, RUNNING_STATES, SessionReader, run_command
 START_KEYS = {"local": "l", "remote": "r"}
 START_TIMEOUT = 10
 STOP_TIMEOUT = 45
+# Seconds to leave a launch file that a person seems to have stopped already, before the key is pressed once more.
+STOP_PATIENCE = 15
 
 
 class ControlError(Exception):
@@ -28,6 +30,8 @@ class SessionControl:
     def __init__(self, settings):
         self.settings = settings
         self.reader = SessionReader(settings)
+        # The runs that got 'Ctrl+C' from here, since a second one could interrupt a driver that stops its robot.
+        self.interrupted_runs = set()
 
     def read(self):
         """Return the layout and the panes of the running session."""
@@ -91,13 +95,25 @@ class SessionControl:
         if pane["state"] not in RUNNING_STATES:
             return pane
         if pane["state"] != "stopping":
-            self.send_key(pane, "C-c")
+            self._interrupt(pane)
         if not wait:
             return pane
-        stopped = self.wait_for(pane["pane"], READY_STATES + ("closed",), STOP_TIMEOUT)
+        stopped = None
+        if (pane["pane"], pane["run_count"]) not in self.interrupted_runs:  # A person pressed the key, or the log only looks so.
+            stopped = self.wait_for(pane["pane"], READY_STATES + ("closed",), STOP_PATIENCE)
+            if not stopped:
+                self._interrupt(pane)
+        stopped = stopped or self.wait_for(pane["pane"], READY_STATES + ("closed",), STOP_TIMEOUT)
         if not stopped:
             raise ControlError(f"{pane['pane']} did not stop within {STOP_TIMEOUT} seconds.")
         return stopped
+
+    def _interrupt(self, pane):
+        """Press 'Ctrl+C' in a pane, once for each run of its launch file."""
+        run = (pane["pane"], pane["run_count"])
+        if run not in self.interrupted_runs:
+            self.send_key(pane, "C-c")
+            self.interrupted_runs.add(run)
 
     def reopen(self, name):
         """Run the command of a closed pane again, which brings its prompt back."""

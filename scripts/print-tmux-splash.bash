@@ -116,13 +116,7 @@ if [ -n "${OPENROSDE_DOCKER_PROJECT}" ] && [ -n "${OPENROSDE_TMUX_SESSION_LAYOUT
 else
   openrosde-add-splash-line "" "bash ./RUN-TMUX-SESSION.bash [docker-project] [session-layout]"
 fi
-if [ -n "${OPENROSDE_TMUX_SESSION_NAME}" ]; then
-  openrosde-add-splash-line "Close" "tmux kill-session -t ${OPENROSDE_TMUX_SESSION_NAME}, on the host"
-elif [ -n "${OPENROSDE_ROBOT_PLATFORM}" ]; then
-  openrosde-add-splash-line "Close" "tmux kill-session -t openrosde-${OPENROSDE_ROBOT_PLATFORM}-<docker-project>, on the host"
-else
-  openrosde-add-splash-line "Close" "tmux kill-session -t openrosde-<platform>-<docker-project>, on the host"
-fi
+openrosde-add-splash-line "Close" "./openrosde close --project ${OPENROSDE_DOCKER_PROJECT:-<docker-project>}, on the host, after every launch file stopped"
 
 # Tell where to read more.
 openrosde-add-splash-line "More" "openrosde-help, docs/, and https://openrosde.org"

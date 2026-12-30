@@ -80,19 +80,23 @@ function openrosde-source-ros-workspaces () {
 }
 
 function openrosde-build-ros-workspaces () {
-  # Store the current directory and execute scripts in the current shell process.
+  # Store the current directory and execute scripts in the current shell process, and end with the status of the build.
+  local OPENROSDE_BUILD_EXIT_CODE=0
   pushd .
-  source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/build-ros-workspaces.bash
+  source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/build-ros-workspaces.bash || OPENROSDE_BUILD_EXIT_CODE=$?
   source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/fix-permission-issues.bash
   popd
+  return "${OPENROSDE_BUILD_EXIT_CODE}"
 }
 
 function openrosde-reset-ros-workspaces () {
-  # Store the current directory and execute scripts in the current shell process.
+  # Store the current directory and execute scripts in the current shell process, and end with the status of the build.
+  local OPENROSDE_BUILD_EXIT_CODE=0
   pushd .
-  source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/reset-ros-workspaces.bash
+  source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/reset-ros-workspaces.bash || OPENROSDE_BUILD_EXIT_CODE=$?
   source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/fix-permission-issues.bash
   popd
+  return "${OPENROSDE_BUILD_EXIT_CODE}"
 }
 
 function openrosde-fix-permission-issues () {
@@ -111,12 +115,14 @@ function openrosde-download-model-data () {
 }
 
 function openrosde-initialize-new-container () {
-  # Store the current directory and execute scripts in the current shell process.
+  # Store the current directory and execute scripts in the current shell process, and end with the status of the build.
+  local OPENROSDE_BUILD_EXIT_CODE=0
   pushd .
   source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/download-model-data.bash
-  source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/reset-ros-workspaces.bash
+  source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/reset-ros-workspaces.bash || OPENROSDE_BUILD_EXIT_CODE=$?
   source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/fix-permission-issues.bash
   popd
+  return "${OPENROSDE_BUILD_EXIT_CODE}"
 }
 
 function openrosde-cleanup-output-data () {

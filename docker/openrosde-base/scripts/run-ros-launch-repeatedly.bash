@@ -166,12 +166,15 @@ EOF
   fi
   trap - TSTP
   OPENROSDE_RUN_EXIT_CODE="${OPENROSDE_LAUNCH_EXIT_CODE}"
-  # Bash runs its trap only when 'Ctrl+C' itself ends the command, while 'roslaunch' and 'ros2 launch' catch the key and end on their own, so look in the log for the '^C' that the terminal shows too.
-  if [ -f "${OPENROSDE_PANE_LOG_FILE}" ] && grep -aqF '^C' "${OPENROSDE_PANE_LOG_FILE}"; then
+  # Bash runs its trap only when 'Ctrl+C' itself ends the command, while 'roslaunch' and 'ros2 launch' catch the key and end on their own, so look in the log for the '^C' that the terminal shows too, right before the next line, unlike a '^C' in a sentence of a node.
+  if [ -f "${OPENROSDE_PANE_LOG_FILE}" ] && grep -aqE "\\^C([^ .,;:'\")]|$)" "${OPENROSDE_PANE_LOG_FILE}"; then
     OPENROSDE_LAUNCH_INTERRUPTED=true
   fi
   OPENROSDE_RUN_INTERRUPTED="${OPENROSDE_LAUNCH_INTERRUPTED}"
   OPENROSDE_RUN_END_TIME="$(date +%s)"
+
+  # Drop the keys pressed while the launch file ran, which would otherwise start it again at once, such as the driver of a real robot.
+  while read -r -s -n 1 -t 0.01; do :; done
 
   # Tell a run that 'Ctrl+C' stopped, whatever its exit code, from one that failed, and say so above the prompt.
   OPENROSDE_RUN_DURATION=$((OPENROSDE_RUN_END_TIME - OPENROSDE_RUN_START_TIME))

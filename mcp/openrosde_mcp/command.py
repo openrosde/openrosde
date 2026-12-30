@@ -4,6 +4,7 @@ The command holds every rule of OpenRoSDE, such as what only a person beside the
 """
 
 import asyncio
+import contextlib
 import json
 import os
 import signal
@@ -16,9 +17,21 @@ class CommandError(Exception):
 class Command:
     """The command 'openrosde' of one clone, for one Docker project, which no tool can change."""
 
+    # Seconds for a command to end by itself once it is asked to.
+    END_TIMEOUT = 5
+
     def __init__(self, repository_dir, project):
         self.repository_dir = repository_dir
         self.project = project
+
+    async def _end(self, process):
+        """End a command with everything that it started, so that nothing goes on after its error."""
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGTERM)
+            try:
+                await asyncio.wait_for(process.wait(), self.END_TIMEOUT)
+            except TimeoutError:
+                os.killpg(process.pid, signal.SIGKILL)
 
     async def run(self, *arguments, timeout=60):
         """Run a command, without a shell and without a terminal, and return the 'data' of its answer with its warnings."""
@@ -32,7 +45,7 @@ class Command:
         try:
             output, errors = await asyncio.wait_for(process.communicate(), timeout)
         except (TimeoutError, asyncio.CancelledError) as error:
-            os.killpg(process.pid, signal.SIGTERM)
+            await self._end(process)
             if isinstance(error, asyncio.CancelledError):
                 raise
             raise CommandError(f"'openrosde {arguments[0]}' did not answer within {timeout} seconds.") from error

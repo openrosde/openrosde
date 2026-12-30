@@ -14,7 +14,7 @@ openrosde-test-create-copy
 
 # List the platforms to check: those of the core, the canonical platforms that the repository under test holds in 'extensions/', 'crawler' on ROS 2, and 'rover', whose session stays open for the checks of the second run, each with the folder that holds it.
 OPENROSDE_TEST_PLATFORM_RECORDS="$(openrosde-test-print-core-platforms | sed 's/$/ ./')"
-for OPENROSDE_TEST_PLATFORM_NAME in cobotta fetch hsr sciurus17 turtlebot3 ur5e; do
+for OPENROSDE_TEST_PLATFORM_NAME in $(openrosde-test-list-canonical-platforms); do
   if openrosde-test-copy-cloned-extension "openrosde-platform-${OPENROSDE_TEST_PLATFORM_NAME}"; then
     for OPENROSDE_TEST_ENV_FILE in "${OPENROSDE_TEST_ROOT_DIR}/extensions/openrosde-platform-${OPENROSDE_TEST_PLATFORM_NAME}"/env/*.env; do
       OPENROSDE_TEST_ENV_NAME="$(basename "${OPENROSDE_TEST_ENV_FILE}" .env)"
@@ -23,7 +23,7 @@ for OPENROSDE_TEST_PLATFORM_NAME in cobotta fetch hsr sciurus17 turtlebot3 ur5e;
       fi
     done
   else
-    echo "Skipping the platform '${OPENROSDE_TEST_PLATFORM_NAME}', which is not cloned into 'extensions/openrosde-platform-${OPENROSDE_TEST_PLATFORM_NAME}/'."
+    openrosde-test-skip-canonical-platform "${OPENROSDE_TEST_PLATFORM_NAME}"
   fi
 done
 
@@ -54,7 +54,7 @@ export TMUX_TMPDIR="${OPENROSDE_TEST_WORK_DIR}/tmux"
 export TERM=xterm
 unset TMUX NO_COLOR
 mkdir -p "${TMUX_TMPDIR}"
-echo "set -g remain-on-exit on" > "${HOME}/.tmux.conf"
+echo "set -g remain-on-exit on" >> "${HOME}/.tmux.conf"
 
 # Start the server with a session of its own, and keep its global options and key bindings, which no session of OpenRoSDE may change, since they would change every other session of the server.
 function openrosde-test-print-global-state () {
@@ -282,7 +282,7 @@ openrosde-test-check "prints the large splash of the session right before the pr
     "  Status   Ctrl+b 0 for the dashboard, or ./openrosde status on the host" \
     "  Detach   Ctrl+b d, and come back on the host with the same command:" \
     "           bash ./RUN-TMUX-SESSION.bash test default-gazebo" \
-    "  Close    tmux kill-session -t openrosde-rover-test, on the host" \
+    "  Close    ./openrosde close --project test, on the host, after every launch file stopped" \
     "  More     openrosde-help, docs/, and https://openrosde.org" \
     "" \
     "Prompt of the pane, with the session: ")" \
@@ -298,7 +298,7 @@ openrosde-test-check "prints the help with 'openrosde-help', under a one-line wo
     "  Status   Ctrl+b 0 for the dashboard, or ./openrosde status on the host" \
     "  Detach   Ctrl+b d, and come back on the host with the same command:" \
     "           bash ./RUN-TMUX-SESSION.bash [docker-project] [session-layout]" \
-    "  Close    tmux kill-session -t openrosde-rover-<docker-project>, on the host" \
+    "  Close    ./openrosde close --project <docker-project>, on the host, after every launch file stopped" \
     "  More     openrosde-help, docs/, and https://openrosde.org")" \
   "$(echo "${OPENROSDE_TEST_OUTPUT}" | sed -n '/^Prompt of the pane/,$p' | tail -n +3)"
 openrosde-test-run env OPENROSDE_CONTAINER_ROOT_DIR="${OPENROSDE_TEST_ROOT_DIR}" OPENROSDE_DOCKER_IMAGE_VERSION=def5678 bash -c "${OPENROSDE_TEST_SHELL_COMMAND}"

@@ -41,7 +41,8 @@ ESCAPE_PATTERN = re.compile(rb"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|
 DEATH_PATTERN = re.compile(rb"\[(?:ERROR\] \[)?([\w./-]+-\d+)\](?::)? process has died \[pid \d+, exit code (-?\d+)")
 START_PATTERN = re.compile(rb"process\[([\w./-]+-\d+)\]: started with pid|\[INFO\] \[([\w./-]+-\d+)\]: process started with pid")
 REQUIRED_PATTERN = re.compile(rb"REQUIRED process \[([\w./-]+)\] has died!|process\[([\w./-]+)\] was required: shutting down")
-INTERRUPTION_PATTERN = re.compile(rb"\] killing on exit|user interrupted with ctrl-c|\^C")
+# The terminal shows 'Ctrl+C' as '^C', right before the next line of the launch file, while a node may print the same in a sentence, such as 'Press ^C to quit'.
+INTERRUPTION_PATTERN = re.compile(rb"\] killing on exit|user interrupted with ctrl-c|\^C(?![ .,;:'\")])")
 
 
 @dataclass(frozen=True)
@@ -106,7 +107,7 @@ def needs_person(layout, window, mode, is_robot_session_open):
     """Tell whether a person beside the robot must agree before a launch file starts.
 
     A launch file only counts as a simulation in a layout of the simulation, in the local mode, which keeps its nodes on this machine, and outside the window 'user', whose launch file can hold anything.
-    It also needs that no other session of this machine drives a real robot, since both would share the ROS master or the domain of this machine.
+    It also needs that no other session of the same user drives a real robot, since both would share the ROS master or the domain of this machine.
     """
     return not (is_simulation(layout) and mode == "local" and window != "user" and not is_robot_session_open)
 
@@ -193,9 +194,10 @@ class SessionReader:
     def read_session(self):
         """Return the session, or None when it does not run, and remember whether another one drives a real robot."""
         output = run_command("tmux", "list-sessions", "-F", "#{session_name}|#{session_created}|#{session_attached}|#{@openrosde-layout}")
-        rows = {row[0]: row[1:] for row in (line.split("|", 3) for line in (output or "").splitlines()) if len(row) == 4 and row[3]}
-        self.is_robot_session_open = any(not is_simulation(row[2]) for name, row in rows.items() if name != self.settings.session)
-        if self.settings.session not in rows:
+        rows = {row[0]: row[1:] for row in (line.split("|", 3) for line in (output or "").splitlines()) if len(row) == 4}
+        # A session of OpenRoSDE without a layout, such as one that still opens, may drive a real robot too.
+        self.is_robot_session_open = any(not is_simulation(row[2]) for name, row in rows.items() if name != self.settings.session and (row[2] or name.startswith("openrosde-")))
+        if not rows.get(self.settings.session, ("", "", ""))[2]:
             return None
         created, attached, layout = rows[self.settings.session]
         return {"name": self.settings.session, "state": "open", "layout": layout, "started_at": format_time(created), "attached_clients": int(attached)}
