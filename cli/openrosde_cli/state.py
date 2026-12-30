@@ -17,7 +17,7 @@ from pathlib import Path
 ROSBRIDGE_PORT = 9090
 
 # Names of the simulators, of which one ends the name of every layout that runs in simulation, the same as 'OPENROSDE_SIMULATOR_NAMES' of 'scripts/load-session-panes.bash'.
-SIMULATOR_NAMES = ("gazebo", "mujoco", "fake")
+SIMULATOR_NAMES = ("gazebo", "mujoco", "simulation")
 
 # The mark and the word of every state, with the mark of a terminal without UTF-8, from the worst to the calmest, which is how a tab picks the one it shows.
 STATE_MARKS = {

@@ -19,7 +19,7 @@
 # Name the simulators, in the order in which a session prefers their default layout: Gazebo, MuJoCo, and a stand-in that answers in place of the robot, for a robot without a simulation.
 # A layout counts as a simulation by its name alone, so name a layout after a simulator only when none of its launch files can reach a real robot.
 # 'cli/openrosde_cli/state.py' holds the same names, since the command 'openrosde' starts a simulation without a person.
-OPENROSDE_SIMULATOR_NAMES="gazebo mujoco fake"
+OPENROSDE_SIMULATOR_NAMES="gazebo mujoco simulation"
 
 # Tell whether a layout runs in simulation, by the name of a simulator at the end of its name.
 function openrosde-is-simulation-layout () {

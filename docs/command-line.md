@@ -96,7 +96,7 @@ Only a person beside the robot may start what can move it.
 
 A launch file starts without that question only when all of this holds:
 
-- The name of the layout ends with a simulator: `-gazebo`, `-mujoco`, or `-fake`, a stand-in that answers in place of the robot.
+- The name of the layout ends with a simulator: `-gazebo`, `-mujoco`, or `-simulation`, a stand-in that answers in place of the robot.
 - The launch file starts as local, which keeps its nodes on this machine.
 - Its pane is outside the tab `user`, whose launch file can hold anything.
 - No other `tmux` session of the same user on this machine has a layout that can reach a real robot.

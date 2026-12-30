@@ -36,7 +36,7 @@ bash ./RUN-TMUX-SESSION.bash #[docker-project] #[session-layout]
 
 The session gathers the panes that the platform, the active extensions, the setup, and the core declare in `tmux/<name>.panes`, one window per group, which the status bar at the bottom shows as tabs.
 `[session-layout]` selects the panes of a layout, the simulation by default, such as `default-gazebo`, or `default-realworld` for the real robot.
-A layout that ends with `-gazebo`, `-mujoco`, or `-fake` runs in simulation, and any other layout counts as one that can reach a real robot.
+A layout that ends with `-gazebo`, `-mujoco`, or `-simulation` runs in simulation, and any other layout counts as one that can reach a real robot.
 
 Every session opens the same standard windows, as tabs numbered from 1 in this order, so that every platform and every setup feels the same, and leaves out a standard window that holds no pane of the layout:
 

@@ -15,7 +15,7 @@
 # [docker-project]: Used to name the Docker container and the 'tmux' session, and create multiple instances if needed.
 #                   Default value is '$USER'.
 # [session-layout]: Used to select the panes of a layout, such as 'default-gazebo' or 'default-realworld'.
-#                   Default value is 'default-gazebo', or the simulation that a platform without Gazebo names, such as 'default-fake'.
+#                   Default value is 'default-gazebo', or the simulation that a platform without Gazebo names, such as 'default-simulation'.
 # [--detach]:       Opens the session without attaching to it, as the third argument.
 
 ################################################################################
