@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `docs/extensions.md` lists the interface of the core that an extension may rely on, which `tests/suites/test-extension-interface.bash` checks (#31).
 - The input `setups` of `.github/workflows/extension.yml` keeps the test jobs of the setups it names, so that a device of ROS 1 that `extra-extensions` adds to every setup is tested on `ur5e-ros1` alone rather than built on a setup of ROS 2 (#11).
 - `scripts/translate-old-names.bash` keeps the names of before `ros1` and `ros2` working on ROS 1 until the next major release, each with a warning that gives the name of today: the platforms and the setups, also as arguments of the two switch scripts, the settings of `.env.custom`, the shell commands of the container, and the folder `ros/` of an extension (#17).
 - `env/openrosde-ros1.env` holds the settings of ROS 1 beside `env/openrosde-ros2.env`, and the CI tests the core alone with each (#17).
@@ -31,8 +32,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   The Catkin workspaces move from `ros/` to `ros1/`, the base image `openrosde-base` becomes `openrosde-base-ros1`, `tmux/openrosde.panes` becomes `tmux/openrosde-ros1.panes`, and a platform on ROS 1 takes the name `<robot>-ros1`, with its image `<robot>-ros1-devel`, while its workspace and its packages keep the name of the robot.
   The settings become `OPENROSDE_ROS_REMOTE_HOSTNAME`, `OPENROSDE_ROS1_CLIENT_IP`, and `OPENROSDE_ROS2_DOMAIN_ID`, and the shell commands `openrosde-source-ros-workspaces`, `openrosde-build-ros-workspaces`, and `openrosde-reset-ros-workspaces`.
   Migration: run `bash ./SWITCH-ROBOT-PLATFORM.bash <robot>-ros1` once the platform is updated, copy your own values into the new `.env.custom`, move a user workspace of your own from `ros/user_catkin_ws/` to `ros1/user_catkin_ws/`, and build a Dockerfile of your own on `openrosde-base-ros1`, while the images published so far keep their names.
+  Migration of an extension: name its platform `<robot>-ros1` with every file that holds that name, move `ros/` to `ros1/`, build its image again, since the workspaces need `/opt/mesh2glb/` of the base image, and call the helper scripts of `docker/openrosde-base/scripts/` by their names of today, such as `build-ros-workspaces.bash`, or rather the shell commands.
+  Until the next major release, a file of a device named after `<robot>` counts for `<robot>-ros1`, and the old names of the settings hold the values of today.
 - **Breaking:** The scripts of the CI move from `gitlab-ci/` to `ci/`, the folder where an extension keeps its own checks, and `test-catkin-workspaces.bash` becomes `test-ros-workspaces.bash` (#13).
   Migration: replace `gitlab-ci/` with `ci/` in a pipeline that calls the scripts of the core.
+  A pipeline that calls `build-ci-image.bash` or `publish-ci-images.bash` sets `OPENROSDE_CI_REGISTRY_IMAGE`, `OPENROSDE_CI_RUN_ID`, and the other `OPENROSDE_CI_*` variables that they read, in place of the ones of GitLab.
+  `check-no-motion.bash` refuses `rosbag play` and more commands of ROS 2 in the checks of an extension, as the head of the script lists.
 - `Ctrl+C` in a pane stops its launch file and returns to its prompt, which says how the run ended, where it closed the pane, and a pane whose container stops stays open with its last lines (#19).
 - `openrosde-kill-ros-nodes` stops what runs in its own container alone, and names the nodes of ROS 1 that it leaves running, where it stopped every node that the ROS master knows, those of a real robot included (#21).
 - `RUN-TMUX-SESSION.bash` refuses a layout that no pane file names, and another layout than the one of the running session, with the command that closes the session, where it attached to the running one without a word (#21).
@@ -71,7 +76,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A key pressed in a pane while its launch file runs no longer starts the launch file again once it ends (#31).
 - A user name that Docker refuses as a project, such as one with a dot or a capital, gives a valid project name (#31).
 - The CI fails when a platform that it pins is missing, where some test suites skipped it and passed (#31).
-- A launch argument whose value holds spaces or quotes, such as `names:="['left', 'right']"`, reaches its launch file in one piece from a pane file and from `RUN-DOCKER-CONTAINER.bash`, where the shell of the container split it again.
+- A launch argument whose value holds spaces or quotes, such as `names:="['left', 'right']"`, reaches its launch file in one piece from a pane file and from `RUN-DOCKER-CONTAINER.bash`, where the shell of the container split it again, and `ci/check-launch-files.bash` reads it the same way (#31).
 
 ## [3.0.0] - 2026-10-16
 

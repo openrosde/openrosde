@@ -109,21 +109,7 @@ jobs:
         run: |
           OPENROSDE_CI_EXTENSION_OVERRIDE="${OPENROSDE_CI_EXTENSION_NAME}=checkout@$(git -C "extensions/${OPENROSDE_CI_EXTENSION_NAME}" rev-parse HEAD)"
           export OPENROSDE_CI_EXTENSION_OVERRIDE
-          OPENROSDE_CI_MATRICES="$(bash ./.github/scripts/print-ci-matrices.bash)"
-          # Keep only the test jobs of the setups that 'setups' names, and fail when one of them activates the extension nowhere, rather than leave it out in silence.
-          if [ -n "${OPENROSDE_CI_SETUPS}" ]; then
-            OPENROSDE_CI_ALL_TESTS="$(printf '%s\n' "${OPENROSDE_CI_MATRICES}" | sed -n 's/^tests=//p')"
-            OPENROSDE_CI_MISSING_SETUPS="$(printf '%s\n' "${OPENROSDE_CI_ALL_TESTS}" \
-              | jq --raw-output --arg setups "${OPENROSDE_CI_SETUPS}" '(($setups | split(" ") | map(select(. != ""))) - map(.setup)) | join(" ")')"
-            if [ -n "${OPENROSDE_CI_MISSING_SETUPS}" ]; then
-              echo "Error: no setup of the core or of 'ci/extensions.repos' that activates '${OPENROSDE_CI_EXTENSION_NAME}' is named '${OPENROSDE_CI_MISSING_SETUPS}'."
-              exit 1
-            fi
-            OPENROSDE_CI_TESTS="$(printf '%s\n' "${OPENROSDE_CI_ALL_TESTS}" \
-              | jq --compact-output --arg setups "${OPENROSDE_CI_SETUPS}" '($setups | split(" ") | map(select(. != ""))) as $keep | map(select(.setup as $setup | $keep | index($setup)))')"
-            OPENROSDE_CI_MATRICES="$(printf '%s\n' "${OPENROSDE_CI_MATRICES}" | grep -v '^tests='; echo "tests=${OPENROSDE_CI_TESTS}")"
-          fi
-          printf '%s\n' "${OPENROSDE_CI_MATRICES}" | tee -a "${GITHUB_OUTPUT}"
+          bash ./.github/scripts/print-ci-matrices.bash | tee -a "${GITHUB_OUTPUT}"
 
   ##############################################################################
 

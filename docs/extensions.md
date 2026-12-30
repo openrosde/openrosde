@@ -348,8 +348,9 @@ jobs:
 ```
 
 - The workflow checks out the core at `core-ref`, clones the extensions of `ci/extensions.repos`, and checks out the commit under test in place of the pinned clone, which works for a fork, a pull request, and an extension that the file does not list.
+- It clones no other repository, so a setup that lists an extension missing from that file fails its test, such as a setup with a device, which the file does not hold.
 - It tests only the setups that activate the extension, and a device that no setup lists yet passes `extra-extensions: openrosde-device-<driver>` to add it to every setup.
-- `setups` keeps the test jobs of the setups it names, separated by spaces, such as `ur5e-ros1` for a device of ROS 1 that `extra-extensions` adds to every setup, so that the device is never built on a setup of ROS 2, and the workflow fails when none of them activates the extension.
+- `setups` keeps the test jobs of the setups it names, separated by spaces, such as `ur5e-ros1` for a device of ROS 1 that `extra-extensions` adds to every setup, so that the device is never built on a setup of ROS 2, and the workflow fails when one of them does not activate the extension.
 - It runs in the repository that calls it, which cannot push to the registry of the core, so each test job builds the image of its platform locally on the published images of `core-ref`, with the published image of that platform as its cache, and it publishes nothing.
 - Keep `core-ref` on the version after the `@`, since the workflow runs the scripts of the core that it checks out.
 - Its other inputs name the folder of the extension when it differs from the name of the repository (`extension-name`), the core (`core-repository`), and the published images (`image-registry`, `image-tag`).
@@ -369,3 +370,33 @@ jobs:
 A platform image that the registry does not hold, such as the image of a private platform, is built locally by `BUILD-DOCKER-IMAGE.bash`, which falls back to a build when the pull fails.
 A CI job sets `OPENROSDE_DOCKER_BUILD_FALLBACK=platform` in `.env.custom` to build a private platform but never the base image, which takes hours, or `false` to fail as soon as a pull fails.
 Set `OPENROSDE_DOCKER_REGISTRY` in `.env.custom` to use a registry of your own.
+
+## 🤝 Interface of the Core
+
+An extension relies on the names that this guide describes and on those of the table below, which keep their meaning until a release that `CHANGELOG.md` marks as breaking.
+Anything else is a detail of the core that may change in any release, such as the name of a container, the other scripts of `scripts/` and `docker/`, or the order in which the CI runs its checks.
+
+| Name | Named in | What an extension may rely on |
+| --- | --- | --- |
+| `OPENROSDE_ROBOT_PLATFORM`, `OPENROSDE_ROBOT_SETUP`, `OPENROSDE_ROBOT_EXTENSIONS` | `.env` | The platform, the setup, and the active extensions, which a template sets, as [Setups](#-setups) describes |
+| `OPENROSDE_ROS_VERSION`, `OPENROSDE_ROS_DISTRO` | `.env` | The ROS of the platform, `1` with `noetic` or `2` with `lyrical`, as [ROS 2](ros2.md#-choosing-the-ros-of-a-platform) describes |
+| `OPENROSDE_ROS_REMOTE_HOSTNAME`, `OPENROSDE_ROS1_CLIENT_IP`, `OPENROSDE_ROS2_DOMAIN_ID` | `.env` | The machine whose ROS a pane joins with the key `r`, the address of this machine on ROS 1, and the domain of ROS 2 |
+| `OPENROSDE_ROBOT_HOSTNAME` | `.env` | The host name of the robot, which `RUN-DOCKER-CONTAINER.bash` resolves into `/etc/hosts` of the container, so a template always sets it, and leaves it empty for a robot that has none |
+| `OPENROSDE_CONTAINER_ROOT_DIR` | `.env` | The folder of OpenRoSDE in the container |
+| `OPENROSDE_BASE_IMAGE`, `OPENROSDE_ROBOT_PLATFORM`, `OPENROSDE_DOCKERFILE_COMMIT_SHORT_SHA` | `docker/docker-compose.yaml` | The build arguments of the image of a platform, whose Dockerfile ends with `ENV OPENROSDE_DOCKER_IMAGE_VERSION=${OPENROSDE_DOCKERFILE_COMMIT_SHORT_SHA}`, so that the container shows its version |
+| `OPENROSDE_PARENT_IMAGE`, `OPENROSDE_DOCKERFILE_COMMIT_SHORT_SHA` | `scripts/build-extension-layers.bash` | The build arguments of a Docker layer, as [Docker Layers](#-docker-layers) describes |
+| `/opt/mesh2glb` | `docker/user-devel/Dockerfile` | The converter of robot meshes, which an image of a platform gets from the base image it builds on |
+| `openrosde-source-ros-workspaces`, `openrosde-build-ros-workspaces`, `openrosde-reset-ros-workspaces`, `openrosde-kill-ros-nodes` | `docker/openrosde-base/scripts/initialize-bash-shell.bash` | The commands of a shell of the container that handle the workspaces and the nodes |
+| `local_mode`, `remote_mode` | `docker/openrosde-base/scripts/initialize-bash-shell.bash` | The commands of a shell of the container that keep ROS on this machine or join the one of `OPENROSDE_ROS_REMOTE_HOSTNAME` |
+| `OPENROSDE_LAUNCH_PACKAGE` | `docker/openrosde-base/scripts/initialize-bash-shell.bash` | The package of a launch file that a pane names alone, which `scripts/<setup or platform>/initialize-bash-shell.bash` may set |
+| `bringup-ros-robot.bash` | `BRINGUP-ROS-ROBOT.bash` | The bringup script of a setup or a platform, whose first argument is the one of `BRINGUP-ROS-ROBOT.bash`, the host name of the ROS master |
+| `restart-chrony-service.bash` | `RESTART-CHRONY-SERVICE.bash` | The script of a setup or a platform that synchronizes the clock of the robot, with no argument |
+| `rosbridge_server_default.launch` | `tmux/openrosde-ros1.panes` | The launch file of `openrosde_launch` that starts `rosbridge` on port `9090` with the file service of the robot model, and ends with `.launch.xml` on ROS 2 |
+| `maximize-app-window.bash` | `ros1/openrosde_catkin_ws/src/openrosde_launch/CMakeLists.txt` | The node of `openrosde_launch`, on ROS 1 and on ROS 2, that maximizes the window whose title holds its argument |
+| `NavigateToPoseState`, `SrdfStateToMoveit` | `ros2/openrosde_colcon_ws/src/openrosde_flexbe_states/README.md` | The FlexBE states of `openrosde_flexbe_states` on ROS 2 |
+| `ci/check-in-container.bash` | `ci/run-extension-checks.bash` | The check of an extension, which gets the setup as its argument, with the workspaces sourced and no network, and fails with any exit code but `0` |
+| `ci/test-ros-workspaces.bash`, `ci/check-no-motion.bash` | `.github/workflows/extension.yml` | The scripts that a private pipeline runs, as [Testing an Extension](#-testing-an-extension) describes |
+| `OPENROSDE_CI_IMAGE_REGISTRY`, `OPENROSDE_CI_IMAGE_TAG`, `OPENROSDE_CI_EXTRA_EXTENSIONS` | `ci/test-ros-workspaces.bash` | The images that `ci/test-ros-workspaces.bash` reads, and the folder names that it adds to the extensions of the setup |
+
+`tests/suites/test-extension-interface.bash` checks that each of these files still names what the table says, so that a change of the interface is made on purpose.
+A name of before `ros1` and `ros2` keeps working on ROS 1 until the next major release, as `scripts/translate-old-names.bash` lists them.

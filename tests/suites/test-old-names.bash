@@ -63,6 +63,31 @@ openrosde-test-check "resolves the platform, the setup, and the workspaces of th
   "$(printf '%s\n' "platform: foo-ros1" "setup: my-lab-foo-bench" "workspaces: ./ros1/openrosde_catkin_ws ./${OPENROSDE_TEST_FOO_DIR}/ros1/foo_catkin_ws ./${OPENROSDE_TEST_LAB_DIR}/ros/my_lab_catkin_ws ./ros1/user_catkin_ws")" \
   "$(openrosde-test-print-paths | grep -E '^(platform|setup|workspaces):')"
 
+# Check a platform written before the new layout, whose own workspace in 'ros/' is still built before its other one.
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/extensions/openrosde-platform-qux/ros/a_tools_catkin_ws/src" "${OPENROSDE_TEST_ROOT_DIR}/extensions/openrosde-platform-qux/ros/qux_catkin_ws/src"
+openrosde-test-create-extension openrosde-platform-qux
+openrosde-test-write-platform-template extensions/openrosde-platform-qux qux
+openrosde-test-select-template extensions/openrosde-platform-qux/env/qux.env
+openrosde-test-check "builds the workspace of a platform in 'ros/' first, and each workspace once" \
+  "./ros1/openrosde_catkin_ws ./extensions/openrosde-platform-qux/ros/qux_catkin_ws ./extensions/openrosde-platform-qux/ros/a_tools_catkin_ws ./ros1/user_catkin_ws" \
+  "$(openrosde-test-print-path workspaces)"
+rm -rf "${OPENROSDE_TEST_ROOT_DIR}/extensions/openrosde-platform-qux"
+
+# Check a device whose overlay and panes still hold the old name of a platform, which are taken for that platform on ROS 1 alone.
+openrosde-test-create-extension openrosde-device-baz
+openrosde-test-write-file extensions/openrosde-device-baz/docker/docker-compose-foo.yaml "services: {}"
+openrosde-test-write-file extensions/openrosde-device-baz/tmux/foo.panes "*  extra  shell"
+OPENROSDE_TEST_DEVICE_REPORT=""
+for OPENROSDE_TEST_PLATFORM_NAME in foo-ros1 foo-ros2 bar-ros2; do
+  openrosde-test-select-template "${OPENROSDE_TEST_FOO_DIR}/env/${OPENROSDE_TEST_PLATFORM_NAME}.env"
+  echo "OPENROSDE_ROBOT_EXTENSIONS=openrosde-device-baz" >> "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"
+  OPENROSDE_TEST_DEVICE_REPORT="${OPENROSDE_TEST_DEVICE_REPORT}${OPENROSDE_TEST_PLATFORM_NAME}: $(openrosde-test-print-paths | grep -E '^(overlays|panes):' | grep -o 'openrosde-device-baz/[^ ]*' | tr '\n' ' ')"$'\n'
+done
+openrosde-test-check "takes the files of a device named after the old name of a platform for that platform on ROS 1 alone" \
+  "$(printf '%s\n' "foo-ros1: openrosde-device-baz/docker/docker-compose-foo.yaml openrosde-device-baz/tmux/foo.panes " "foo-ros2: " "bar-ros2: ")" \
+  "${OPENROSDE_TEST_DEVICE_REPORT%$'\n'}"
+rm -rf "${OPENROSDE_TEST_ROOT_DIR}/extensions/openrosde-device-baz"
+
 ################################################################################
 
 # Check the settings of a '.env.custom' written before the new names, which keep their values under the names of today.
@@ -85,6 +110,13 @@ echo "OPENROSDE_ROS_REMOTE_HOSTNAME=localhost" >> "${OPENROSDE_TEST_ROOT_DIR}/.e
 openrosde-test-run bash -c 'source ./scripts/load-openrosde-env.bash test > /dev/null 2>&1; echo "${OPENROSDE_ROS_REMOTE_HOSTNAME}"'
 openrosde-test-check "prefers the setting of today when a file sets both" \
   "localhost" \
+  "${OPENROSDE_TEST_OUTPUT}"
+
+# Check a script of an extension that still reads the old settings, which hold the values of today, with '.env.custom' or without.
+openrosde-test-write-file .env.custom "OPENROSDE_ROBOT_PLATFORM=foo-ros1" "OPENROSDE_ROBOT_SETUP=foo-ros1" "OPENROSDE_ROS_REMOTE_HOSTNAME=foo-robot.local" "OPENROSDE_ROS2_DOMAIN_ID=30"
+openrosde-test-run bash -c 'source ./scripts/load-openrosde-env.bash test 2> warnings.txt > /dev/null; echo "${OPENROSDE_ROS_MASTER_HOSTNAME} ${OPENROSDE_ROS_DOMAIN_ID}"; cat warnings.txt; rm warnings.txt .env.custom; source ./.env; source ./scripts/load-env-custom.bash .; echo "${OPENROSDE_ROS_MASTER_HOSTNAME} ${OPENROSDE_ROS_DOMAIN_ID}"'
+openrosde-test-check "gives the old settings the values of today, without a warning" \
+  "$(printf '%s\n' "foo-robot.local 30" "localhost 0")" \
   "${OPENROSDE_TEST_OUTPUT}"
 
 ################################################################################

@@ -36,6 +36,9 @@ export OPENROSDE_TEST_NODES_DIR
 cat > "${OPENROSDE_TEST_STUB_DIR}/roslaunch" <<'EOF'
 #!/bin/bash
 echo "roslaunch $*" >> "${OPENROSDE_TEST_COMMAND_LOG}"
+if [ "${OPENROSDE_TEST_COUNT_ARGUMENTS}" = "true" ]; then
+  echo "$# arguments: roslaunch $*" >> "${OPENROSDE_TEST_COMMAND_LOG}"
+fi
 if [ "$1" = "--nodes" ]; then
   if [ -f "${OPENROSDE_TEST_NODES_DIR}/$3.fail" ]; then
     echo "roslaunch file contains multiple nodes named [/twice]." >&2
@@ -110,7 +113,24 @@ openrosde-test-run bash ./.github/scripts/print-ci-matrices.bash
 openrosde-test-check "tests every setup with the extension of the override when 'OPENROSDE_CI_EXTRA_EXTENSIONS' adds it to every setup" \
   "$(( $(echo "${OPENROSDE_TEST_CORE_PLATFORM_NAMES}" | grep -c .) + 2 )) setups, $(( $(echo "${OPENROSDE_TEST_CORE_PLATFORM_NAMES}" | grep -c .) + 1 )) platforms, status 0" \
   "$(echo "$(openrosde-test-print-matrices | grep -c '^test-.*-workspaces-job:') setups, $(openrosde-test-print-matrices | grep -c '^build-.*-image-job:') platforms, status ${OPENROSDE_TEST_EXIT_CODE}")"
-unset OPENROSDE_CI_EXTENSION_OVERRIDE OPENROSDE_CI_EXTRA_EXTENSIONS
+
+# Check the setups that a workflow names, by the name of today or the old one, among those that activate the extension.
+openrosde-test-write-platform-template "${OPENROSDE_TEST_ROVER_DIR}" crawler-ros1
+OPENROSDE_TEST_SETUPS_REPORT=""
+for OPENROSDE_CI_SETUPS in "acme-rover-lab crawler" "rover rover" "rover nowhere" 'rover" $(touch pwned) "'; do
+  export OPENROSDE_CI_SETUPS
+  openrosde-test-run bash ./.github/scripts/print-ci-matrices.bash
+  OPENROSDE_TEST_SETUPS_REPORT="${OPENROSDE_TEST_SETUPS_REPORT}$(openrosde-test-print-matrices | sed -e 's/: .* on / on /' | grep -v '^platform-images=' | tr '\n' '|')"$'\n'
+done
+openrosde-test-check "keeps only the setups that 'OPENROSDE_CI_SETUPS' names, and fails on one that does not activate the extension" \
+  "$(printf '%s\n' \
+    "build-crawler-ros1-image-job on openrosde-base-ros1|build-rover-image-job on openrosde-base-ros1|test-acme-rover-lab-workspaces-job on rover|test-crawler-ros1-workspaces-job on crawler-ros1|status 0|" \
+    "build-rover-image-job on openrosde-base-ros1|test-rover-workspaces-job on rover|status 0|" \
+    "Error: No setup of the core or of a cloned extension that activates 'openrosde-device-qux' is named 'nowhere', which 'OPENROSDE_CI_SETUPS' names.|status 1|" \
+    "Error: 'OPENROSDE_CI_SETUPS' may hold only names of setups separated by spaces, but it is 'rover\" \$(touch pwned) \"'.|status 1|")" \
+  "${OPENROSDE_TEST_SETUPS_REPORT%$'\n'}"
+rm "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_ROVER_DIR}/env/crawler-ros1.env"
+unset OPENROSDE_CI_EXTENSION_OVERRIDE OPENROSDE_CI_EXTRA_EXTENSIONS OPENROSDE_CI_SETUPS
 
 # Check that the script refuses a variable of the pipeline that the scripts would source in any other format than its own.
 OPENROSDE_TEST_FORMAT_REPORT=""
@@ -174,6 +194,18 @@ openrosde-test-check "checks every entry point of the platform and of the core o
   "$(printf '%s\n' "status 0" "Checked 8 launch entry points of 'rover'." "Checked the node names of 2 layouts of 'rover'." \
     "roslaunch --files openrosde_rover_launch rover_bringup_default_gazebo.launch" "roslaunch --files rover_tools rover_monitor_default.launch rate:=5")" \
   "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep -E '^(Error|Checked)'; openrosde-test-print-calls | grep -E '^roslaunch --files (openrosde_rover_launch rover_bringup_default_gazebo|rover_tools)')"
+
+# Check an argument whose quoted value holds spaces, which reaches 'roslaunch' in one piece, as in a pane, and one whose quotes do not close.
+OPENROSDE_TEST_SPACES_REPORT=""
+for OPENROSDE_TEST_PANE_ARGUMENT in "names:=\"['left', 'right']\"" "names:=\"left"; do
+  echo "*                  extra  rover_tools:rover_names_default.launch ${OPENROSDE_TEST_PANE_ARGUMENT} rate:=5" >> "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_ROVER_DIR}/tmux/rover.panes"
+  openrosde-test-run env OPENROSDE_TEST_COUNT_ARGUMENTS=true ${OPENROSDE_TEST_CHECK_LAUNCH} rover
+  OPENROSDE_TEST_SPACES_REPORT="${OPENROSDE_TEST_SPACES_REPORT}status ${OPENROSDE_TEST_EXIT_CODE}"$'\n'"$(openrosde-test-print-calls | grep 'rover_names_default' | grep '^[0-9]* arguments: roslaunch --files'; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Failed')"$'\n'
+  sed -i '$d' "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_ROVER_DIR}/tmux/rover.panes"
+done
+openrosde-test-check "keeps a quoted value with spaces in one piece, and fails on a quote that does not close" \
+  "$(printf '%s\n' "status 0" "5 arguments: roslaunch --files rover_tools rover_names_default.launch names:=['left', 'right'] rate:=5" "status 1" "Failed to split the arguments of 'rover_tools rover_names_default.launch names:=\"left rate:=5'.")" \
+  "$(echo "${OPENROSDE_TEST_SPACES_REPORT}" | grep .)"
 
 # Check that the shell configuration of the platform can name another launch package, as the shell of the container lets it.
 openrosde-test-write-file "${OPENROSDE_TEST_ROVER_DIR}/scripts/rover/initialize-bash-shell.bash" "OPENROSDE_LAUNCH_PACKAGE=acme_rover_launch"

@@ -88,20 +88,26 @@ while read -r OPENROSDE_PANE_FILE OPENROSDE_PANE_ARGS; do
     OPENROSDE_PANE_PACKAGE="${OPENROSDE_LAUNCH_PACKAGE}"
   fi
   OPENROSDE_PANE_LAUNCH="${OPENROSDE_PANE_FILE}${OPENROSDE_PANE_ARGS:+ ${OPENROSDE_PANE_ARGS}}"
+  # Split the arguments as the shell of a pane does, so that a quoted value with spaces stays in one piece.
+  if ! eval "OPENROSDE_PANE_LAUNCH_WORDS=(${OPENROSDE_PANE_LAUNCH})"; then
+    echo "Failed to split the arguments of '${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH}'."
+    OPENROSDE_FAILED_LAUNCH_FILES="${OPENROSDE_FAILED_LAUNCH_FILES}"$'\n'"  - ${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH}"
+    continue
+  fi
   OPENROSDE_CHECKED_LAUNCH_COUNT=$((OPENROSDE_CHECKED_LAUNCH_COUNT + 1))
   if [ "${OPENROSDE_ROS_VERSION}" = "2" ]; then
-    if ! ros2 launch --show-args ${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH} < /dev/null > /dev/null; then
+    if ! ros2 launch --show-args ${OPENROSDE_PANE_PACKAGE} "${OPENROSDE_PANE_LAUNCH_WORDS[@]}" < /dev/null > /dev/null; then
       echo "Failed to resolve '${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH}'."
       OPENROSDE_FAILED_LAUNCH_FILES="${OPENROSDE_FAILED_LAUNCH_FILES}"$'\n'"  - ${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH}"
     else
       OPENROSDE_LAUNCH_NODE_NAMES["${OPENROSDE_PANE_ENTRY}"]=""
       echo "Resolved '${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH}'."
     fi
-  elif ! roslaunch --files ${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH} < /dev/null > /dev/null; then
+  elif ! roslaunch --files ${OPENROSDE_PANE_PACKAGE} "${OPENROSDE_PANE_LAUNCH_WORDS[@]}" < /dev/null > /dev/null; then
     echo "Failed to resolve '${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH}'."
     OPENROSDE_FAILED_LAUNCH_FILES="${OPENROSDE_FAILED_LAUNCH_FILES}"$'\n'"  - ${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH}"
-  elif ! OPENROSDE_PANE_NODE_NAMES="$(roslaunch --nodes ${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH} < /dev/null)" \
-    || ! OPENROSDE_PANE_NODE_NAMES_AGAIN="$(roslaunch --nodes ${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH} < /dev/null)"; then
+  elif ! OPENROSDE_PANE_NODE_NAMES="$(roslaunch --nodes ${OPENROSDE_PANE_PACKAGE} "${OPENROSDE_PANE_LAUNCH_WORDS[@]}" < /dev/null)" \
+    || ! OPENROSDE_PANE_NODE_NAMES_AGAIN="$(roslaunch --nodes ${OPENROSDE_PANE_PACKAGE} "${OPENROSDE_PANE_LAUNCH_WORDS[@]}" < /dev/null)"; then
     echo "Failed to list the nodes of '${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH}', such as two nodes of one name."
     OPENROSDE_FAILED_LAUNCH_FILES="${OPENROSDE_FAILED_LAUNCH_FILES}"$'\n'"  - ${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH}"
   else

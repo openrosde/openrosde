@@ -142,11 +142,14 @@ function openrosde-find-setup-file () {
 # Tell whether an active root directory other than the core contributes a file named '<name>', such as 'tmux/<name>.panes' or 'docker/docker-compose-<name>.yaml'.
 # A file named after a platform or a setup that a template declares is only taken while that platform or setup is active, from any active root directory.
 # Every other file is taken, since one part is one unit.
+# A file may still hold the old name of a platform, such as 'tmux/ur5e.panes' of a device, which then counts as the name of today.
 function openrosde-select-extension-file () {
-  if [ -z "$1" ] || [ "$1" = "${OPENROSDE_ROBOT_PLATFORM}" ] || [ "$1" = "${OPENROSDE_ROBOT_SETUP}" ]; then
+  local OPENROSDE_FILE_OWNER_NAME
+  OPENROSDE_FILE_OWNER_NAME="$(openrosde-translate-platform-name "$1")"
+  if [ -z "$1" ] || [ "${OPENROSDE_FILE_OWNER_NAME}" = "${OPENROSDE_ROBOT_PLATFORM}" ] || [ "${OPENROSDE_FILE_OWNER_NAME}" = "${OPENROSDE_ROBOT_SETUP}" ]; then
     return 0
   fi
-  [[ "${OPENROSDE_DECLARED_PLATFORM_NAMES}${OPENROSDE_DECLARED_SETUP_NAMES}" != *" $1 "* ]]
+  [[ "${OPENROSDE_DECLARED_PLATFORM_NAMES}${OPENROSDE_DECLARED_SETUP_NAMES}" != *" ${OPENROSDE_FILE_OWNER_NAME} "* ]]
 }
 
 # Tell whether a template of a setup, given by its path, runs the active platform, which it may still call by its old name.
@@ -234,6 +237,10 @@ esac
 # 4. The user workspace of the core, if it holds packages.
 OPENROSDE_ROS_WORKSPACE_DIRS=("${OPENROSDE_LOOKUP_ROOT_DIR}/${OPENROSDE_ROS_WORKSPACE_FOLDER}/openrosde_${OPENROSDE_ROS_WORKSPACE_SUFFIX}")
 OPENROSDE_ROBOT_PLATFORM_ROS_WS="${OPENROSDE_ROBOT_PLATFORM_ROOT_DIR}/${OPENROSDE_ROS_WORKSPACE_FOLDER}/${OPENROSDE_ROBOT_PACKAGE_NAME}_${OPENROSDE_ROS_WORKSPACE_SUFFIX}"
+# A platform that still keeps its workspace in 'ros/' on ROS 1 has it built first too.
+if [ ! -d "${OPENROSDE_ROBOT_PLATFORM_ROS_WS}" ]; then
+  OPENROSDE_ROBOT_PLATFORM_ROS_WS="${OPENROSDE_ROBOT_PLATFORM_ROOT_DIR}/$(openrosde-print-old-workspace-folder)/${OPENROSDE_ROBOT_PACKAGE_NAME}_${OPENROSDE_ROS_WORKSPACE_SUFFIX}"
+fi
 if [ -d "${OPENROSDE_ROBOT_PLATFORM_ROS_WS}" ]; then
   OPENROSDE_ROS_WORKSPACE_DIRS+=("${OPENROSDE_ROBOT_PLATFORM_ROS_WS}")
 fi

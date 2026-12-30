@@ -7,6 +7,7 @@
 #   tests=<array>: one JSON object per test job, with 'job', 'setup', 'model-args', and the 'platform', 'root', and 'base' of the platform it runs, which are empty for the core alone.
 #   platform-images=<names>: the platform images that the publish job publishes, separated by spaces.
 # When 'OPENROSDE_CI_EXTENSION_OVERRIDE' names an extension to test at another version, the matrices hold only the setups that activate that extension, with the extensions of 'OPENROSDE_CI_EXTRA_EXTENSIONS' added to those they list, and only their platforms.
+# 'OPENROSDE_CI_SETUPS' then keeps the setups that it names alone, separated by spaces, by their names of today or of before 'ros1' and 'ros2', and one that does not activate the extension fails the script rather than being left out in silence.
 # It fails on any value with a character other than letters, digits, and '_.,/ -', since the workflows pass every value on to the scripts of the CI.
 #
 # Usage: bash ./.github/scripts/print-ci-matrices.bash
@@ -28,6 +29,7 @@ function openrosde-ci-check-variable-format () {
 }
 openrosde-ci-check-variable-format OPENROSDE_CI_EXTENSION_OVERRIDE '^([A-Za-z0-9_.-]+=[A-Za-z0-9][A-Za-z0-9._/-]*@[0-9a-f]{40})?$' "must read '<name>=<branch>@<commit>', with the full hash of the commit"
 openrosde-ci-check-variable-format OPENROSDE_CI_EXTRA_EXTENSIONS '^[A-Za-z0-9_. -]*$' "may hold only folder names separated by spaces"
+openrosde-ci-check-variable-format OPENROSDE_CI_SETUPS '^[A-Za-z0-9_. -]*$' "may hold only names of setups separated by spaces"
 
 # List the platforms and the setups, found by name, and fail when a listing fails, such as for a template that declares its setup with quotes, which would otherwise drop out of the pipeline.
 OPENROSDE_CI_PLATFORM_NAMES="$(bash "${OPENROSDE_ROOT_DIR}/scripts/list-robot-platforms.bash")" || {
@@ -70,6 +72,9 @@ function openrosde-ci-describe-setup () {
   )
 }
 
+# Load the functions of the loader, which find the folder of a platform and translate an old name.
+source "${OPENROSDE_ROOT_DIR}/scripts/load-extension-paths.bash" "${OPENROSDE_ROOT_DIR}"
+
 ################################################################################
 
 # Keep every setup, or only those that activate the extension of the override, and the platforms they run.
@@ -91,6 +96,19 @@ if [ -n "${OPENROSDE_CI_OVERRIDE_DIR}" ]; then
   if [ -z "${OPENROSDE_CI_TESTED_SETUPS}" ]; then
     echo "Error: No setup activates the extension '${OPENROSDE_CI_EXTENSION_OVERRIDE%%=*}' of 'OPENROSDE_CI_EXTENSION_OVERRIDE', so nothing would test it: name it in 'OPENROSDE_CI_EXTRA_EXTENSIONS' to add it to every setup." >&2
     exit 1
+  fi
+  # Keep only the setups that 'OPENROSDE_CI_SETUPS' names, if any.
+  if [ -n "${OPENROSDE_CI_SETUPS}" ]; then
+    OPENROSDE_CI_KEPT_SETUPS=""
+    for OPENROSDE_CI_SETUP_NAME in ${OPENROSDE_CI_SETUPS}; do
+      OPENROSDE_CI_SETUP_NAME="$(openrosde-translate-requested-name "${OPENROSDE_CI_SETUP_NAME}")"
+      if ! OPENROSDE_CI_KEPT_SETUP="$(printf '%s' "${OPENROSDE_CI_TESTED_SETUPS}" | awk -v name="${OPENROSDE_CI_SETUP_NAME}" '$1 == name { print; found = 1 } END { exit !found }')"; then
+        echo "Error: No setup of the core or of a cloned extension that activates '${OPENROSDE_CI_EXTENSION_OVERRIDE%%=*}' is named '${OPENROSDE_CI_SETUP_NAME}', which 'OPENROSDE_CI_SETUPS' names." >&2
+        exit 1
+      fi
+      OPENROSDE_CI_KEPT_SETUPS="${OPENROSDE_CI_KEPT_SETUPS}${OPENROSDE_CI_KEPT_SETUP}"$'\n'
+    done
+    OPENROSDE_CI_TESTED_SETUPS="$(printf '%s' "${OPENROSDE_CI_KEPT_SETUPS}" | sort -u)"$'\n'
   fi
   OPENROSDE_CI_TESTED_PLATFORMS="$(printf '%s' "${OPENROSDE_CI_TESTED_SETUPS}" | awk '{ print $2 }' | sort -u)"
 else
@@ -124,9 +142,6 @@ function openrosde-ci-print-platform-root () {
   fi
   echo "${OPENROSDE_CI_PLATFORM_ROOT_DIR}"
 }
-
-# Load the functions of the loader, which find the folder of a platform.
-source "${OPENROSDE_ROOT_DIR}/scripts/load-extension-paths.bash" "${OPENROSDE_ROOT_DIR}"
 
 # List the image job of every platform, built from the folder that holds it on the base image of the ROS that its template declares.
 # The sources of a base image are its folder and 'docker/openrosde-base', whose helper scripts and converter of robot meshes both base images copy.

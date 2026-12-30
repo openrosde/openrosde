@@ -81,6 +81,15 @@ function openrosde-translate-old-settings () {
   done
 }
 
+# Give every old setting the value of the setting of today, once all are read, for a script of an extension that still reads the old one.
+function openrosde-fill-old-settings () {
+  local OPENROSDE_NAME_PAIR OPENROSDE_NEW_NAME
+  for OPENROSDE_NAME_PAIR in ${OPENROSDE_OLD_SETTING_PAIRS}; do
+    OPENROSDE_NEW_NAME="${OPENROSDE_NAME_PAIR#*:}"
+    printf -v "${OPENROSDE_NAME_PAIR%%:*}" '%s' "${!OPENROSDE_NEW_NAME}"
+  done
+}
+
 ################################################################################
 
 # Keep the shell commands of the container that were named after Catkin, although they build the workspaces of ROS 2 too, each with a warning that gives its name of today.

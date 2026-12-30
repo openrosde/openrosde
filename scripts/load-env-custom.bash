@@ -10,6 +10,9 @@
 
 ################################################################################
 
+# Load the names of before 'ros1' and 'ros2'.
+source "$1/scripts/translate-old-names.bash"
+
 if [ -f "$1/.env.custom" ]; then
   source "$1/.env.custom"
 
@@ -25,6 +28,8 @@ if [ -f "$1/.env.custom" ]; then
   unset OPENROSDE_OLD_VARIABLES OPENROSDE_OLD_VARIABLE
 
   # Read the settings that still have their name of before 'ros1' and 'ros2'.
-  source "$1/scripts/translate-old-names.bash"
   openrosde-translate-old-settings "$1/.env.custom"
 fi
+
+# Keep the old names of these settings readable, whether '.env.custom' exists or not.
+openrosde-fill-old-settings
