@@ -15,12 +15,12 @@ class CommandError(Exception):
 
 
 class Command:
-    """The command 'openrosde' of one clone, for one Docker project, which no tool can change."""
+    """The command 'openrosde' of one clone, for one Docker project, by default the one that the command takes from the name of the user, which no tool can change."""
 
     # Seconds for a command to end by itself once it is asked to.
     END_TIMEOUT = 5
 
-    def __init__(self, repository_dir, project):
+    def __init__(self, repository_dir, project=None):
         self.repository_dir = repository_dir
         self.project = project
 
@@ -37,7 +37,7 @@ class Command:
         """Run a command, without a shell and without a terminal, and return the 'data' of its answer with its warnings."""
         try:
             process = await asyncio.create_subprocess_exec(
-                str(self.repository_dir / "openrosde"), *arguments, "--project", self.project, "--json",
+                str(self.repository_dir / "openrosde"), *arguments, *(("--project", self.project) if self.project else ()), "--json",
                 cwd=self.repository_dir, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, start_new_session=True,
             )
         except OSError as error:

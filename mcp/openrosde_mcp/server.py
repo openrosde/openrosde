@@ -139,12 +139,12 @@ def create_server(command, rosbridge, is_changing=False):
     async def stop_launch(launch: LaunchName) -> dict[str, Any]:
         """Stop a launch file of the open simulation, as 'Ctrl+C' does, and return its state. This is no emergency stop."""
         await check_simulation("stop its launch files")
-        return await run("stop", launch)
+        return await run("stop", launch, timeout=90)
 
     @server.tool(annotations=STOPPING)
     async def close_session() -> dict[str, Any]:
         """Stop every launch file of the open simulation, then close its session."""
         _, layout = await check_simulation("close it")
-        return await run("close", timeout=300) if layout else {"stopped": []}
+        return await run("close", timeout=900) if layout else {"stopped": []}
 
     return server
