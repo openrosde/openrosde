@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # This script checks that every FlexBE behavior of a setup on ROS 2 loads, and that its states follow and give up their goals as they should, inside the test container of the setup, with no network.
-# It runs 'ci/check-flexbe-behaviors.py', which builds the state machine of each behavior and starts none of them, then 'ci/check-flexbe-goals.py', which sends goals to an action of its own, so nothing moves.
+# It runs 'ci/check-flexbe-behaviors.py', which builds the state machine of each behavior and starts none of them, then 'ci/check-flexbe-goals.py' and 'ci/check-moveit-state.py', which send goals to actions of their own, so nothing moves.
 # On ROS 1 it does nothing, since the FlexBE App checks a behavior there.
 #
 # Usage: bash ./ci/check-flexbe-behaviors.bash
@@ -24,4 +24,5 @@ unset ROS_STATIC_PEERS
 OPENROSDE_CI_EXIT_CODE=0
 timeout 300 python3 "${OPENROSDE_CONTAINER_ROOT_DIR}/ci/check-flexbe-behaviors.py" "${OPENROSDE_CONTAINER_ROOT_DIR}" || OPENROSDE_CI_EXIT_CODE=1
 timeout 120 python3 "${OPENROSDE_CONTAINER_ROOT_DIR}/ci/check-flexbe-goals.py" || OPENROSDE_CI_EXIT_CODE=1
+timeout 120 python3 "${OPENROSDE_CONTAINER_ROOT_DIR}/ci/check-moveit-state.py" || OPENROSDE_CI_EXIT_CODE=1
 exit ${OPENROSDE_CI_EXIT_CODE}

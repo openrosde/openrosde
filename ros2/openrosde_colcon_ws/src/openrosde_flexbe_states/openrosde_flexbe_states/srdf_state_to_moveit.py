@@ -1,13 +1,15 @@
 """State that moves an arm to a pose that its SRDF names, with MoveIt."""
 
+import math
 import time
 import xml.etree.ElementTree as ElementTree
 
 from flexbe_core import EventState, Logger
-from flexbe_core.proxy import ProxySubscriberCached
+from flexbe_core.proxy import ProxyPublisher, ProxySubscriberCached
 from flexbe_core.proxy.qos import QOS_LATCH
 from moveit_msgs.action import MoveGroup
 from moveit_msgs.msg import Constraints, JointConstraint, MoveItErrorCodes
+from sensor_msgs.msg import JointState
 from std_msgs.msg import String
 
 from openrosde_flexbe_states.action_goal import ActionGoal
@@ -16,6 +18,8 @@ from openrosde_flexbe_states.action_goal import ActionGoal
 class SrdfStateToMoveit(EventState):
     """
     Move an arm to a pose that its SRDF names, with the arguments, the outcomes, and the output keys of the state of the same name on ROS 1.
+
+    MoveIt runs one motion at a time, so a state that starts during the motion of another waits for its end.
 
     -- config_name    string    Name of the pose, a 'group_state' of the SRDF.
     -- move_group     string    Group of joints to move, or an empty string for the first group that has the pose.
@@ -33,7 +37,7 @@ class SrdfStateToMoveit(EventState):
 
     <= reached                  The arm reached the pose.
     <= planning_failed          MoveIt is not available, refused the goal, or found no plan.
-    <= control_failed           The arm did not follow its plan.
+    <= control_failed           The arm did not follow its plan, or another goal of MoveIt came during its motion.
     <= param_error              No SRDF arrived, or it does not name the pose.
     """
 
@@ -43,6 +47,16 @@ class SrdfStateToMoveit(EventState):
     # Seconds that MoveIt may plan, and distance to the pose at which a joint has arrived, in radians or meters.
     PLANNING_TIME = 5.0
     JOINT_TOLERANCE = 0.001
+
+    # Distance to the pose, in radians or meters, beyond which a joint has not arrived, whatever MoveIt says.
+    ARRIVAL_TOLERANCE = 0.05
+
+    # Topic of the positions of the joints, and topic on which MoveIt takes the word 'stop' for the motion that it runs.
+    JOINT_TOPIC = '/joint_states'
+    STOP_TOPIC = '/trajectory_execution_event'
+
+    # State whose goal runs, for each action, since MoveIt takes a second goal badly: it calls the first one a success at once, while the arm moves on, and can crash at the end of that motion.
+    _busy_states = {}
 
     def __init__(self, config_name, move_group='', action_topic='/move_group', robot_name='', srdf_topic='/robot_description_semantic', speed_scaling=1.0):
         super().__init__(outcomes=['reached', 'planning_failed', 'control_failed', 'param_error'],
@@ -58,7 +72,11 @@ class SrdfStateToMoveit(EventState):
         self._speed_scaling = float(speed_scaling)
         self._enter_time = 0.0
         self._outcome = None
+        self._joints = {}
+        self._positions = {}
         self._goal = ActionGoal(self._action_topic, MoveGroup)
+        ProxySubscriberCached().subscribe(self.JOINT_TOPIC, JointState, callback=self._read_positions, inst_id=id(self))
+        self._stop_publisher = ProxyPublisher({self.STOP_TOPIC: String})
         self._subscriber = ProxySubscriberCached({self._srdf_topic: String}, qos=QOS_LATCH, inst_id=id(self))
 
     def on_enter(self, userdata):
@@ -78,16 +96,34 @@ class SrdfStateToMoveit(EventState):
             return self._send_goal(userdata)
         if self._goal.is_running():
             return None
+        self._release_action()
         result = self._goal.get_result()
         error_code = result.error_code.val if result is not None else None
         if self._goal.has_succeeded() and error_code == MoveItErrorCodes.SUCCESS:
-            return 'reached'
+            if self._has_arrived():
+                return 'reached'
+            Logger.logerr("MoveIt says that '%s' reached '%s', but its joints on '%s' are not there, such as when another program sent a goal to MoveIt too, so MoveIt has to stop.", self._move_group, self._config_name, self.JOINT_TOPIC)
+            self._stop_publisher.publish(self.STOP_TOPIC, String(data='stop'))
+            return 'control_failed'
         Logger.logwarn("MoveIt did not bring '%s' to '%s': %s, with the error code %s", self._move_group, self._config_name, self._goal.get_status_string(), error_code)
         return 'control_failed' if error_code == MoveItErrorCodes.CONTROL_FAILED else 'planning_failed'
 
+    def _read_positions(self, joint_state):
+        """Keep the position of each joint, since an arm and its gripper may each publish their own on the same topic."""
+        self._positions.update(zip(joint_state.name, joint_state.position))
+
+    def _has_arrived(self):
+        """Return whether every joint is at the pose, where a joint that turns without end may be some turns away."""
+        return all(name in self._positions and abs(math.remainder(self._positions[name] - position, math.tau)) <= self.ARRIVAL_TOLERANCE for name, position in self._joints.items())
+
+    def _release_action(self):
+        """Let the next state send its goal, for which 'ActionGoal' still waits until a canceled one has ended."""
+        if self._busy_states.get(self._action_topic) is self:
+            del self._busy_states[self._action_topic]
+
     def _send_goal(self, userdata):
         """Send the pose to MoveIt once the SRDF is there, and return the outcome of the state when that fails."""
-        if not self._goal.is_ready():
+        if self._busy_states.get(self._action_topic, self) is not self or not self._goal.is_ready():
             return None
         srdf = self._subscriber.get_last_msg(self._srdf_topic)
         if srdf is None:
@@ -101,6 +137,7 @@ class SrdfStateToMoveit(EventState):
             Logger.logwarn("The SRDF of '%s' does not give the pose '%s': %s", self._srdf_topic, self._config_name, error)
             return 'param_error'
 
+        self._joints = joints
         self._move_group = move_group
         userdata.config_name = self._config_name
         userdata.move_group = move_group
@@ -125,6 +162,7 @@ class SrdfStateToMoveit(EventState):
         goal.planning_options.planning_scene_diff.robot_state.is_diff = True
         try:
             self._goal.send(goal)
+            self._busy_states[self._action_topic] = self
         except Exception as error:  # pylint: disable=broad-except
             Logger.logwarn("Could not send the pose '%s' to '%s': %s", self._config_name, self._action_topic, error)
             return 'planning_failed'
@@ -142,9 +180,11 @@ class SrdfStateToMoveit(EventState):
 
     def on_exit(self, userdata):
         self._goal.cancel()
+        self._release_action()
 
     def on_pause(self):
         self._goal.cancel()
+        self._release_action()
 
     def on_resume(self, userdata):
         if self._outcome is None:
@@ -152,3 +192,4 @@ class SrdfStateToMoveit(EventState):
 
     def on_stop(self):
         self._goal.cancel()
+        self._release_action()
