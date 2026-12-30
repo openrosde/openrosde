@@ -30,7 +30,7 @@ OpenRoSDE, read "Open Robotic SDE", is the open-source reference implementation 
 ## 🤖 Supported Robot Platforms
 
 Each canonical platform lives in a repository of its own, which OpenRoSDE finds by name once it is cloned into `extensions/`, as the [Quick Start](#-quick-start) shows.
-Every platform runs ROS 1 Noetic, apart from `turtlebot3-ros2` and `ur5e-ros2`, which run the same robots on ROS 2 Lyrical, as the [ROS 2](docs/ros2.md) guide describes.
+A platform that ends with `-ros1` runs ROS 1 Noetic, and one that ends with `-ros2` runs ROS 2 Lyrical, as the [ROS 2](docs/ros2.md) guide describes.
 
 | Platform | Robot | Repository | Documentation |
 | --- | --- | --- | --- |
@@ -42,6 +42,8 @@ Every platform runs ROS 1 Noetic, apart from `turtlebot3-ros2` and `ur5e-ros2`, 
 | `sciurus17-ros1` | [RT Sciurus17](https://rt-net.jp/products/sciurus17/) | [https://github.com/openrosde/openrosde-platform-sciurus17](https://github.com/openrosde/openrosde-platform-sciurus17) | [docs/robot-platforms/sciurus17-ros1.md](https://github.com/openrosde/openrosde-platform-sciurus17/blob/main/docs/robot-platforms/sciurus17-ros1.md) |
 | `cobotta-ros1` | [Denso COBOTTA](https://www.denso-wave.com/en/robot/product/collaborative/cobotta.html) | [https://github.com/openrosde/openrosde-platform-cobotta](https://github.com/openrosde/openrosde-platform-cobotta) | [docs/robot-platforms/cobotta-ros1.md](https://github.com/openrosde/openrosde-platform-cobotta/blob/main/docs/robot-platforms/cobotta-ros1.md) |
 | `hsr-ros1` | [Toyota HSR (Human Support Robot)](https://github.com/hsr-project) | [https://github.com/openrosde/openrosde-platform-hsr](https://github.com/openrosde/openrosde-platform-hsr) | [docs/robot-platforms/hsr-ros1.md](https://github.com/openrosde/openrosde-platform-hsr/blob/main/docs/robot-platforms/hsr-ros1.md) |
+| `kachaka-ros2` | [Preferred Robotics Kachaka](https://kachaka.life/) on ROS 2 | [https://github.com/openrosde/openrosde-platform-kachaka](https://github.com/openrosde/openrosde-platform-kachaka) | [docs/robot-platforms/kachaka-ros2.md](https://github.com/openrosde/openrosde-platform-kachaka/blob/main/docs/robot-platforms/kachaka-ros2.md) |
+| `reachy-mini-ros2` | [Pollen Robotics Reachy Mini](https://github.com/pollen-robotics/reachy_mini) on ROS 2 | [https://github.com/openrosde/openrosde-platform-reachy-mini](https://github.com/openrosde/openrosde-platform-reachy-mini) | [docs/robot-platforms/reachy-mini-ros2.md](https://github.com/openrosde/openrosde-platform-reachy-mini/blob/main/docs/robot-platforms/reachy-mini-ros2.md) |
 
 ## 🔌 Supported Devices
 
@@ -340,6 +342,8 @@ Each platform repository records the licenses of its platform in its `NOTICE`, a
 | `cobotta-ros1` | [https://github.com/openrosde/openrosde-platform-cobotta/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-cobotta/blob/main/NOTICE) | `denso_cobotta_ros` and the four patches of the platform under GPL-2.0-or-later |
 | `ur5e-ros1` | [https://github.com/openrosde/openrosde-platform-ur5e/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-ur5e/blob/main/NOTICE) | The default kinematics of `ur_description` under BSD 3-Clause, and the meshes of some UR models in the image `ur5e-ros1-devel` under the terms of Universal Robots A/S |
 | `hsr-ros1` | [https://github.com/openrosde/openrosde-platform-hsr/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-hsr/blob/main/NOTICE) | `tmc_wrs_binary` in the image `hsr-ros1-devel` under BSD 3-Clause Clear, and `hsrb_meshes` under CC BY-NC-ND 4.0 |
+| `kachaka-ros2` | [https://github.com/openrosde/openrosde-platform-kachaka/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-kachaka/blob/main/NOTICE) | `kachaka-api` of Preferred Robotics, with the patches of the platform, under Apache-2.0 |
+| `reachy-mini-ros2` | [https://github.com/openrosde/openrosde-platform-reachy-mini/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-reachy-mini/blob/main/NOTICE) | The driver of the SocialMinds Lab, the robot model and the recorded motions of Pollen Robotics, and MuJoCo, under Apache-2.0 |
 | All | [ROS Noetic](https://www.ros.org/), [ROS 2 Lyrical](https://docs.ros.org/en/lyrical/), [Gazebo](http://gazebosim.org/), [FlexBE](http://flexbe.github.io/), and platform-specific upstream packages | Per upstream (BSD, Apache 2.0, MIT, etc.) |
 | All | [ROS#](https://github.com/siemens/ros-sharp) `file_server` and `file_server2` `2.3.1` (Siemens AG), built from source in the base images with the patches of `docker/openrosde-base-ros1/patches/ros-sharp/` and `docker/openrosde-base-ros2/patches/ros-sharp/` | [Apache 2.0](https://github.com/siemens/ros-sharp/blob/2.3.1/LICENSE.md) |
 | All | [`trimesh`](https://github.com/mikedh/trimesh) and [`pycollada`](https://github.com/pycollada/pycollada) in the converter of robot meshes of the base images | [MIT](https://github.com/mikedh/trimesh/blob/main/LICENSE.md) and [BSD 3-Clause](https://github.com/pycollada/pycollada/blob/master/COPYING) |
