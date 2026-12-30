@@ -38,4 +38,4 @@ repositories:
   openrosde-platform-ur5e:
     type: git
     url: https://github.com/openrosde/openrosde-platform-ur5e.git
-    version: fdb9f3717200873fb9c71486d841befb2b4f5fb9
+    version: 6a75a5491548c51e4c0b11282fed09054037e587
