@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The tab `dashboard` opens first in every `tmux` session, shows the setup, the container, and the state of every launch file on one screen, and starts, stops, and restarts them with one key (#20).
 - Every pane of a session records the state of its launch file in `.openrosde/sessions/`, with the log of the current run and of the previous one, which the borders of the panes and the tabs show (#19).
 - `OPENROSDE_GZ_PARTITION` names the partition of Gazebo on ROS 2, by default one for each Docker project of each machine, so that two simulations on one network never mix their clocks and their robots (#21).
+- `README.md` shows a silhouette of each robot and device, drawn for OpenRoSDE in the colors of its logo (#31).
 
 ### Changed
 
