@@ -34,8 +34,8 @@ repositories:
   openrosde-platform-turtlebot3:
     type: git
     url: https://github.com/openrosde/openrosde-platform-turtlebot3.git
-    version: 550dc06c444548b950368c397f0cdee6858c7260
+    version: d8789c3a099c2e6ac4ccf1a6f9614babc6b4e776
   openrosde-platform-ur5e:
     type: git
     url: https://github.com/openrosde/openrosde-platform-ur5e.git
-    version: 87cf7afa029b765964353e9f71ba8b06e67a4ac0
+    version: 8568e37fe19b4f8fa50042a820da45c000d01d10
