@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Check that the goal watchdog cancels the goals of a client that goes silent, and no other goal.
 
-It serves the action '/openrosde_ci/count' itself, whose goals only wait until they are canceled, and plays the client of 'rosbridge' that publishes the heartbeat.
+It serves the action '/openrosde_ci/count' itself, whose goals only wait until they are canceled, and plays the client that publishes the heartbeat, first as a node, then through 'rosbridge', with its goal, a slow service, and its heartbeat on one connection.
 
-Usage: python3 ./ci/check-goal-watchdog.py, after 'goal_watchdog_default.launch.xml' started for that action, as 'ci/check-goal-watchdog.bash' does.
+Usage: python3 ./ci/check-goal-watchdog.py, after 'goal_watchdog_default.launch.xml' started for that action and 'rosbridge_server_default.launch.xml' beside it, as 'ci/check-goal-watchdog.bash' does.
 """
+import asyncio
+import json
 import sys
 import threading
 import time
@@ -17,9 +19,12 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from std_msgs.msg import Bool
+from std_srvs.srv import Trigger
+from tornado import websocket
 
 ACTION = "/openrosde_ci/count"
 HEARTBEAT = "/goal_watchdog/heartbeat"
+SLOW_SERVICE = "/openrosde_ci/wait"
 
 # Seconds without a heartbeat after which the watchdog cancels, as 'ci/check-goal-watchdog.bash' sets it, and seconds that it may take beyond them.
 TIMEOUT = 1.0
@@ -35,15 +40,25 @@ class Check(Node):
         self.server = ActionServer(self, Fibonacci, ACTION, self.wait_for_cancel, cancel_callback=lambda _: CancelResponse.ACCEPT, callback_group=group)
         self.client = ActionClient(self, Fibonacci, ACTION, callback_group=group)
         self.heartbeat = self.create_publisher(Bool, HEARTBEAT, 10)
+        self.running_goals = 0
+        self.slow_service = self.create_service(Trigger, SLOW_SERVICE, self.wait_for_nothing, callback_group=group)
 
     def wait_for_cancel(self, goal):
+        self.running_goals += 1
         while not (goal.is_cancel_requested or self.is_ending):
             time.sleep(0.02)
         if goal.is_cancel_requested:
             goal.canceled()
         else:
             goal.abort()
+        self.running_goals -= 1
         return Fibonacci.Result()
+
+    def wait_for_nothing(self, _, response):
+        """Answer after the timeout of the watchdog, as a slow service does."""
+        time.sleep(TIMEOUT + MARGIN)
+        response.success = True
+        return response
 
     def report(self, is_right, text):
         print(f"  {'ok  ' if is_right else 'FAIL'}  {text}", flush=True)
@@ -97,6 +112,43 @@ class Check(Node):
         self.report(seconds is not None, "cancels again for a client that comes back and goes silent again")
         if seconds is None:
             self.wait(self.goal_handle.cancel_goal_async(), 5)
+
+        asyncio.run(self.run_through_rosbridge())
+
+    async def connect(self):
+        """Connect to 'rosbridge', which may still start."""
+        for _ in range(60):
+            try:
+                return await websocket.websocket_connect("ws://localhost:9090")
+            except OSError:
+                await asyncio.sleep(0.5)
+        raise RuntimeError("'rosbridge' does not answer on port 9090.")
+
+    async def run_through_rosbridge(self):
+        """Drive as an application does, whose goal and slow service must not hold back its heartbeat."""
+        connection = await self.connect()
+
+        async def send(op, **fields):
+            await connection.write_message(json.dumps({"op": op, **fields}))
+
+        async def wait_for_goals(count, seconds):
+            start = time.monotonic()
+            while self.running_goals != count and time.monotonic() - start < seconds:
+                await asyncio.sleep(0.01)
+            return time.monotonic() - start if self.running_goals == count else None
+
+        await send("advertise", topic=HEARTBEAT, type="std_msgs/msg/Bool")
+        await asyncio.sleep(1)
+        await send("send_action_goal", id="goal", action=ACTION, action_type="example_interfaces/action/Fibonacci", args={"order": 1})
+        await send("call_service", id="service", service=SLOW_SERVICE, type="std_srvs/srv/Trigger")
+        is_started = await wait_for_goals(1, 5) is not None
+        for _ in range(round((TIMEOUT + 2 * MARGIN) * 10)):
+            await send("publish", topic=HEARTBEAT, msg={"data": True})
+            await asyncio.sleep(0.1)
+        self.report(is_started and self.running_goals == 1, "leaves the goal of a client of 'rosbridge' running while its heartbeat comes on the same connection, beside a slow service")
+        connection.close()
+        seconds = await wait_for_goals(0, TIMEOUT + MARGIN)
+        self.report(is_started and seconds is not None, f"cancels the goal once that client loses its connection ({'never' if seconds is None else f'{seconds:.1f} s'} after)")
 
 
 def main():
