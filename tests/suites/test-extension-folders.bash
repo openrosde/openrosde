@@ -112,7 +112,7 @@ openrosde-test-check "builds every workspace with the jobs of 'OPENROSDE_BUILD_J
 openrosde-test-run bash ./scripts/update-git-submodules.bash
 openrosde-test-check "updates the submodules of every clone and applies the patches of each" \
   "$(printf '%s\n' "git -C . submodule update --init --recursive" "git -C ./${OPENROSDE_TEST_BAZ_DIR} submodule update --init --recursive" "git -C ./${OPENROSDE_TEST_BAR_DIR} submodule update --init --recursive" "git -C ./${OPENROSDE_TEST_FOO_DIR} submodule update --init --recursive" "git -C ./${OPENROSDE_TEST_FOO_DIR}/ros1/foo_catkin_ws/src/foo_driver apply --check ./${OPENROSDE_TEST_FOO_DIR}/patches/ros1/foo_catkin_ws/src/foo_driver/0001-fix-foo-driver.patch")" \
-  "$(openrosde-test-print-calls | grep -E '^git -C [^ ]+ (submodule|apply --check)')"
+  "$(openrosde-test-print-calls | grep -E '^git -C [^ ]+ (submodule update|apply --check)')"
 
 ################################################################################
 

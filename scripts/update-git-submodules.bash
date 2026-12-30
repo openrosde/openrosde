@@ -3,6 +3,7 @@
 # This script updates all Git submodules and applies any pending patch files, in the core, in every extension cloned into 'extensions/', and in every part of an extension in 'extensions/<extension>/parts/'.
 # It is called by 'SETUP-DEVEL-MACHINE.bash' on initial setup and by 'SWITCH-ROBOT-SETUP.bash' on every switch of a setup or a platform.
 # It goes on with the other repositories when one fails, and then ends with the exit code 1.
+# It also warns about a file of a submodule that an earlier version of a repository patched and that no patch covers any more, since Git hides such a file and keeps its old content.
 #
 # Usage: bash ./scripts/update-git-submodules.bash
 
@@ -10,6 +11,27 @@
 
 # Resolve the OpenRoSDE root directory.
 OPENROSDE_ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Warn about the files of the Git submodules of a repository, given as argument, that 'scripts/apply-submodule-patches.bash' once hid from Git and that no patch of the repository or of its parts covers any more.
+function openrosde-warn-about-hidden-files () {
+  local OPENROSDE_SUBMODULE_PATH OPENROSDE_PATCHES_DIR OPENROSDE_HIDDEN_FILES
+  while read -r OPENROSDE_SUBMODULE_PATH; do
+    OPENROSDE_HIDDEN_FILES="$(git -C "$1/${OPENROSDE_SUBMODULE_PATH}" ls-files -v | sed -n 's/^S //p' | sort)"
+    if [ -z "${OPENROSDE_HIDDEN_FILES}" ]; then
+      continue
+    fi
+    OPENROSDE_PATCHES_DIR="$1/patches/${OPENROSDE_SUBMODULE_PATH}"
+    if [[ "${OPENROSDE_SUBMODULE_PATH}" =~ ^(parts/[^/]+)/(.*)$ ]]; then
+      OPENROSDE_PATCHES_DIR="$1/${BASH_REMATCH[1]}/patches/${BASH_REMATCH[2]}"
+    fi
+    OPENROSDE_HIDDEN_FILES="$(comm -23 <(echo "${OPENROSDE_HIDDEN_FILES}") <(find "${OPENROSDE_PATCHES_DIR}" -maxdepth 1 -name '*.patch' -type f -exec git -C "$1/${OPENROSDE_SUBMODULE_PATH}" apply --numstat {} \; 2>/dev/null | cut -f 3 | sort -u))"
+    if [ -n "${OPENROSDE_HIDDEN_FILES}" ]; then
+      echo "Warning: Git hides these files of '$1/${OPENROSDE_SUBMODULE_PATH}', which no patch covers any more, so they may keep the content of an earlier version:" >&2
+      echo "${OPENROSDE_HIDDEN_FILES}" | sed 's/^/  - /' >&2
+      echo "Clear each with 'git -C <submodule> update-index --no-skip-worktree <file>' and 'git -C <submodule> checkout -- <file>', unless you hid it yourself." >&2
+    fi
+  done < <(git -C "$1" submodule --quiet foreach --recursive 'echo "${displaypath}"')
+}
 
 ################################################################################
 
@@ -31,6 +53,7 @@ for OPENROSDE_REPOSITORY_ROOT_DIR in "${OPENROSDE_ROOT_DIR}" "${OPENROSDE_ROOT_D
         bash "${OPENROSDE_ROOT_DIR}/scripts/apply-submodule-patches.bash" "${OPENROSDE_PART_ROOT_DIR}" || OPENROSDE_UPDATE_EXIT_CODE=1
       fi
     done
+    openrosde-warn-about-hidden-files "${OPENROSDE_REPOSITORY_ROOT_DIR}"
   fi
 done
 exit "${OPENROSDE_UPDATE_EXIT_CODE}"

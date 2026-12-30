@@ -272,7 +272,7 @@ openrosde-test-check "updates the submodules of every clone and applies the patc
     "git -C ./${OPENROSDE_TEST_ACME_DIR} submodule update --init --recursive" \
     "git -C ./${OPENROSDE_TEST_BENCH_DIR}/ros1/acme_bench_catkin_ws/src/acme_driver apply --check ./${OPENROSDE_TEST_BENCH_DIR}/patches/ros1/acme_bench_catkin_ws/src/acme_driver/0001-fix-acme-driver.patch" \
     "git -C ./${OPENROSDE_TEST_GRIPPER_DIR} submodule update --init --recursive")" \
-  "$(openrosde-test-print-calls | grep -E '^git -C [^ ]+ (submodule|apply --check)')"
+  "$(openrosde-test-print-calls | grep -E '^git -C [^ ]+ (submodule update|apply --check)')"
 
 ################################################################################
 

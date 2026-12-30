@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# This test suite checks 'scripts/update-git-submodules.bash' and 'scripts/apply-submodule-patches.bash' with the real 'git', on a repository made for the test with a patched submodule: that the patches apply once, and that a file that differs, a patch that no longer fits, and an update that Git refuses are reported.
+# This test suite checks 'scripts/update-git-submodules.bash' and 'scripts/apply-submodule-patches.bash' with the real 'git', on a repository made for the test with a patched submodule: that the patches apply once, and that a file that differs, a patch that no longer fits, an update that Git refuses, and a file that a removed patch left behind are reported.
 #
 # Usage: bash ./tests/run.bash test-submodule-patches
 
@@ -76,6 +76,19 @@ openrosde-test-run bash ./scripts/update-git-submodules.bash
 openrosde-test-check "fails on a patch that does not fit the pinned version any more, and names it" \
   "1 Error: The patch '0001-raise-driver-speed.patch' does not fit the version of 'ros1/lab_catkin_ws/src/driver' that is checked out." \
   "${OPENROSDE_TEST_EXIT_CODE} $(echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error: The patch')"
+
+################################################################################
+
+# Check a repository that drops its patches, whose files Git would hide with their old content for ever.
+rm "${OPENROSDE_TEST_LAB_DIR}/patches/ros1/lab_catkin_ws/src/driver/"*.patch
+git -C "${OPENROSDE_TEST_DRIVER_DIR}" update-index --no-skip-worktree driver.txt
+openrosde-test-run bash ./scripts/update-git-submodules.bash
+openrosde-test-check "warns about no file while Git shows every file of a submodule" "0 0" "${OPENROSDE_TEST_EXIT_CODE} $(echo "${OPENROSDE_TEST_OUTPUT}" | grep -c '^Warning')"
+git -C "${OPENROSDE_TEST_DRIVER_DIR}" update-index --skip-worktree driver.txt
+openrosde-test-run bash ./scripts/update-git-submodules.bash
+openrosde-test-check "warns about a file that Git hides and that no patch covers any more" \
+  "$(printf '%s\n' "0" "Warning: Git hides these files of '${OPENROSDE_TEST_LAB_DIR}/ros1/lab_catkin_ws/src/driver', which no patch covers any more, so they may keep the content of an earlier version:" "  - driver.txt")" \
+  "$(echo "${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep -A 1 '^Warning')"
 
 ################################################################################
 
