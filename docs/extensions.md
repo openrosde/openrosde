@@ -396,6 +396,7 @@ Anything else is a detail of the core that may change in any release, such as th
 | `NavigateToPoseState`, `SrdfStateToMoveit` | `ros2/openrosde_colcon_ws/src/openrosde_flexbe_states/README.md` | The FlexBE states of `openrosde_flexbe_states` on ROS 2 |
 | `ci/check-in-container.bash` | `ci/run-extension-checks.bash` | The check of an extension, which gets the setup as its argument, with the workspaces sourced and no network, and fails with any exit code but `0` |
 | `ci/test-ros-workspaces.bash`, `ci/check-no-motion.bash` | `.github/workflows/extension.yml` | The scripts that a private pipeline runs, as [Testing an Extension](#-testing-an-extension) describes |
+| `ci-logs/` | `ci/test-ros-workspaces.bash` | The folder at the root of the core that a pipeline keeps as an artifact, with the list of the converted meshes, and with the logs of every workspace once the script fails |
 | `OPENROSDE_CI_IMAGE_REGISTRY`, `OPENROSDE_CI_IMAGE_TAG`, `OPENROSDE_CI_EXTRA_EXTENSIONS` | `ci/test-ros-workspaces.bash` | The images that `ci/test-ros-workspaces.bash` reads, and the folder names that it adds to the extensions of the setup |
 
 `tests/suites/test-extension-interface.bash` checks that each of these files still names what the table says, so that a change of the interface is made on purpose.
