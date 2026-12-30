@@ -6,7 +6,7 @@ This file contains instructions for AI coding agents working on this project.
 
 This project is OpenRoSDE, read "Open Robotic SDE", the open-source reference implementation of the Software Development Environment (SDE) for collaborative robotics research (see `README.md` for details).
 It provides a containerized, multi-platform development environment based on Docker, ROS, and Gazebo that supports multiple robot platforms (TurtleBot3, UR5e, Fetch, Sciurus17, COBOTTA, HSR) through a shared configuration system, with every platform in a repository of its own, cloned into `extensions/`.
-It is being split into a platform-agnostic core with extensions, as [OpenRoSDE Split](#openrosde-split) describes, so read that section before changing anything.
+It is a platform-agnostic core with extensions, as [OpenRoSDE Split](#openrosde-split) describes, so read that section before changing anything.
 
 ### Tool Chain
 
@@ -29,33 +29,33 @@ It is being split into a platform-agnostic core with extensions, as [OpenRoSDE S
 
 ## OpenRoSDE Split
 
-On 2026-10-10 the maintainers approved the split of the SDE into OpenRoSDE, read "Open Robotic SDE": a platform-agnostic open core, with platforms, devices, and extensions around it, composed into setups.
-The steps were tracked as issues 37 to 42 of the milestone `Split the SDE into the OpenRoSDE core and its extensions`, and the ROS 2 work in the milestone `Run OpenRoSDE on ROS 2 beside ROS 1`, in the GitLab archive at `https://gitlab.com/coarobo/SDE`.
-The issues still open moved to GitHub on 2026-10-16: the ROS 2 work is #2, the rest of the split, the retirement of Terminator included, is #3, and the follow-up of the review of the CI is #4.
+OpenRoSDE, read "Open Robotic SDE", is a platform-agnostic open core, with platforms, devices, and extensions around it, composed into setups.
+The open work is #2 for ROS 2, #3 for the rest of the split, including the retirement of Terminator, and #4 for the follow-up of the review of the CI.
+The earlier issues and milestones are in the GitLab archive, at `https://gitlab.com/coarobo/SDE`.
 
 ### Target Shape
 
 - The core keeps the entry scripts, `scripts/`, `gitlab-ci/`, the `openrosde-base` image, the generic Docker Compose files, and `ros/openrosde_catkin_ws/` with FlexBE and `openrosde_launch`.
-- Every file named after a platform (`env/<platform>.env`, `docker/<platform>-devel/`, `docker/docker-compose-<platform>.yaml`, `ros/<platform>_catkin_ws/`, `terminator/<platform>.config`, `docs/robot-platforms/<platform>.md`, and its patches) moves to the repository of that platform, or to a device or a setup where it belongs to one.
-- A platform is one robot as sold, with its public drivers, and each canonical robot moves to an `openrosde-platform-<name>` repository: `turtlebot3`, `fetch`, `sciurus17`, `cobotta`, `hsr`, and the plain Universal Robots UR5e.
+- Every file named after a platform (`env/<platform>.env`, `docker/<platform>-devel/`, `docker/docker-compose-<platform>.yaml`, `ros/<platform>_catkin_ws/`, `terminator/<platform>.config`, `docs/robot-platforms/<platform>.md`, and its patches) lives in the repository of that platform, or in a device or a setup where it belongs to one.
+- A platform is one robot as sold, with its public drivers, and each canonical robot lives in an `openrosde-platform-<name>` repository: `turtlebot3`, `fetch`, `sciurus17`, `cobotta`, `hsr`, and the plain Universal Robots UR5e.
   All six live in `https://github.com/openrosde/openrosde-platform-<name>`, each starting from one import commit that names the commit of the GitLab archive it comes from.
   The UR5e there is the plain robot, fixed to `world` with nothing on its flange, whose description package a setup replaces to mount its devices, as `docs/robot-platforms/ur5e.md` of `openrosde-platform-ur5e` describes.
   The package that `OPENROSDE_UR5E_DESCRIPTION_PACKAGE` names holds `urdf/ur5e_<environment>.xacro`, `config/ur5e/ur5e_<environment>.srdf`, `config/ur5e/ur5e_calibration.yaml`, and `config/rviz/ur5e_rviz_default.rviz`, and its xacro files call the macro `openrosde_ur5e` of `urdf/inc/ur5e_macro.xacro` of `openrosde_ur5e_launch`, so the robot is described once for every setup.
-- A device is one upstream driver of hardware anyone can buy, such as a gripper, a camera, or an input device, with every model that driver supports, which names no robot and moves to a public `openrosde-device-<driver>` repository: first `openrosde-device-onrobot` for the OnRobot RG and VG grippers with the gripper action shim, `openrosde-device-realsense` for the RealSense cameras, and `openrosde-device-spacenav` for the 3Dconnexion SpaceMouse.
+- A device is one upstream driver of hardware anyone can buy, such as a gripper, a camera, or an input device, with every model that driver supports, which names no robot and lives in a public `openrosde-device-<driver>` repository: `openrosde-device-onrobot` for the OnRobot RG and VG grippers with the gripper action shim, `openrosde-device-realsense` for the RealSense cameras, and `openrosde-device-spacenav` for the 3Dconnexion SpaceMouse.
 - A setup is one installation of a robot: it pins its platform, devices, and extensions, mounts the devices in the robot description, and holds the calibration, addresses, serial numbers, poses, layouts, and runbook of that installation alone.
   Each platform ships a default setup with the plain robot, and the user selects a setup rather than a platform.
 - A setup is a template that any extension holds, named `<owner>-<platform>-<place>`, so one private extension of a company can hold its packages and the setups of all its robots.
-- The Coarobo UR5e bench is the first setup, in the private extension of Coarobo, beside the bindings of Coarobo Sightline and Coarobo Viewport and the FastSAM segmentation, which have all left the core and its user layer, and the setup of a client takes the same shape in a private extension of that client.
-- The Unity ROS TCP Endpoint left the core on 2026-10-15, once Coarobo Sightline reached the Fetch and the UR5e through `rosbridge` alone, so `openrosde_launch:rosbridge_server_default.launch` on port `9090` is the one transport the core provides to web and Unity clients.
+- The setups of a company, the bindings of its products, and the packages that it alone uses live in a private extension of that company, and never in the core or its user layer.
+- `openrosde_launch:rosbridge_server_default.launch` on port `9090` is the one transport the core provides to web and Unity clients, and the core holds no Unity ROS TCP Endpoint.
 - The user layer stays in the core as the template every extension starts from.
-- Terminator gives way to `tmux` sessions built by `RUN-TMUX-SESSION.bash` from the panes each part declares, which ran on a real UR5e on 2026-10-16 (#5), and leaves the core with #3.
+- Terminator gives way to `tmux` sessions built by `RUN-TMUX-SESSION.bash` from the panes each part declares, which have run on a real UR5e (#5), and leaves the core with #3.
 - The repository moved to GitHub as OpenRoSDE, `https://github.com/openrosde/openrosde`, under the Apache License 2.0 from version 3.0.0, with a `NOTICE` that keeps the MIT notice of the earlier code, while `https://gitlab.com/coarobo/SDE` stays as an archive, since papers cite it.
 - ROS 2 comes beside ROS 1 and never replaces it, since robots such as the Fetch run only on ROS 1, and each platform declares the ROS it runs, as [ROS 2](#ros-2) describes (#2).
 
 ### Rules During the Split
 
-- Keep every platform building and running on ROS 1 at every step, since the Coarobo UR5e bench runs its demos from `dev`.
-- Add no Coarobo setup or product binding to the core, to a platform, or to a device, since they live in the private extension of Coarobo.
+- Keep every platform building and running on ROS 1 at every step, since real robots run from `dev`.
+- Add no setup or product binding of a company to the core, to a platform, or to a device, since they live in the private extension of that company.
 - Design every mechanism so that a private setup or extension, cloned from a private repository of a client, works exactly as a public one does.
   Hard-code no Git group, registry, or host, and give the setups and extensions of Coarobo no special case.
 - `LICENSE` and the `<license>` of every `package.xml` of this repository are the Apache License 2.0 since the move to GitHub in version 3.0.0, with a `NOTICE` that keeps the MIT notice of the earlier versions.
@@ -74,19 +74,14 @@ Open an issue before changing a topic name, a message type, a port, or the launc
 - Port `9090` of `rosbridge`: `openrosde_launch:rosbridge_server_default.launch`.
 - The robot model: `robot_description` through `/rosapi/get_param`, and its meshes as GLB files through the service `/file_server/get_file` of the ROS# node `file_server` that `rosbridge_server_default.launch` starts, as [Robot Models](docs/robot-models.md) describes.
 
-The other interfaces of the products, such as the gripper action, the camera relays, and the bridge of `/cmd_vel` of the UR5e bench, are started by the setups that use them, from public devices and the private bindings of Coarobo, under the same contract.
-
-### Parallel Work
-
-- Coarobo Sightline and Coarobo Viewport are developed in their own repositories, often by other agents at the same time as one working here.
-- An agent working here owns this repository and the extension repositories of the split, and leaves those two repositories to their own sessions.
-- Coarobo Sightline reaches robots through `rosbridge`, as Coarobo Viewport does, so that it no longer depends on OpenRoSDE and runs on ROS 1 and ROS 2 alike.
+The other interfaces of the products, such as the gripper action, the camera relays, and the bridge of `/cmd_vel`, are started by the setups that use them, under the same contract.
 
 ## Directory Structure
 
 - `docker/`: Docker images and container scripts.
   - `openrosde-base/`: Shared base image of ROS 1 (`Dockerfile`, helper `scripts/`, which both base images copy, and the patches of ROS# in `patches/ros-sharp/`).
   - `openrosde-base-ros2/`: Shared base image of ROS 2 (`Dockerfile`, and the patches of ROS# for `file_server2` in `patches/ros-sharp/`).
+  - `openrosde-mesh2glb/`: Image of the converter that turns the robot meshes into GLB files.
   - `user-devel/`: User overlay image (Layer 3, runtime container, which inherits from `${OPENROSDE_ROBOT_PLATFORM}-devel`, built locally only).
   - `docker-compose.yaml`: Base service definitions (defines `openrosde-base`, `openrosde-platform`, and `openrosde`).
   - `docker-compose-nvidia.yaml`: Nvidia GPU overlay.
@@ -96,9 +91,9 @@ The other interfaces of the products, such as the gripper action, the camera rel
   - `openrosde_catkin_ws/`: Shared workspace (FlexBE packages, `openrosde_launch/`).
   - `user_catkin_ws/`: User overlay workspace (`openrosde_user_launch/`, `openrosde_user_behaviors/`). Platform-agnostic.
 - `ros2/`: colcon workspaces of the platforms on ROS 2.
-  - `openrosde_colcon_ws/`: Shared workspace (`openrosde_launch/` with `rosbridge_server_default.launch.xml` and `rqt_suite_default.launch.xml`).
+  - `openrosde_colcon_ws/`: Shared workspace (the submodule `flexbe_webui`, and `openrosde_launch/` with `flexbe_webui_default.launch.xml`, `rosbridge_server_default.launch.xml`, and `rqt_suite_default.launch.xml`).
   - `user_colcon_ws/`: User overlay workspace (`openrosde_user_launch/` with `user_example_default.launch.xml`). Platform-agnostic.
-- `scripts/`: Shared shell scripts (`load-openrosde-env.bash`, `load-openrosde-settings.bash`, `load-env-custom.bash`, `load-extension-paths.bash`, `build-extension-layers.bash`, `list-robot-platforms.bash`, `list-robot-setups.bash`, `generate-mesh-glbs.bash`, `print-tmux-splash.bash`, `update-git-submodules.bash`, `apply-submodule-patches.bash`), and the optional scripts of each setup or platform in `scripts/<setup or platform>/`.
+- `scripts/`: Shared shell scripts (`load-openrosde-env.bash`, `load-openrosde-settings.bash`, `load-env-custom.bash`, `load-extension-paths.bash`, `build-extension-layers.bash`, `list-robot-platforms.bash`, `list-robot-setups.bash`, `generate-mesh-glbs.bash`, `print-tmux-splash.bash`, `update-git-submodules.bash`, `apply-submodule-patches.bash`, `copy-shared-rules.bash`), and the optional scripts of each setup or platform in `scripts/<setup or platform>/`.
 - `patches/`: Patches of the Git submodules, mirroring the submodule paths.
 - `env/`: `user.env` (user overlay reference template) and `openrosde-ros2.env` (the settings of ROS 2, which the template of a platform on ROS 2 repeats and the CI tests the core alone with), while every platform holds its own template in its repository.
 - `extensions/`: Extensions, each a Git repository cloned into `extensions/<extension>/` and ignored by the Git of the core, apart from `README.md`, such as the canonical platforms `openrosde-platform-<platform>/` with the layout of the core.
@@ -129,7 +124,7 @@ You have expertise in Docker, ROS, Bash scripting, and Linux system administrati
 OpenRoSDE supports multiple robot platforms through a single codebase controlled by the `OPENROSDE_ROBOT_PLATFORM` variable in `.env`:
 
 - A shared base Docker image contains common tools and dependencies: `openrosde-base` for the platforms on ROS 1, and `openrosde-base-ros2` for those on ROS 2, which `OPENROSDE_ROS_VERSION` of the template of the platform selects.
-- Platform-specific images (`turtlebot3-devel`, `ur5e-devel`, `fetch-devel`, `sciurus17-devel`, `cobotta-devel`, `hsr-devel`) extend the base with robot-specific packages, each built from the folder that holds its platform, and the CI of the core still publishes them all under `OPENROSDE_DOCKER_REGISTRY`.
+- Platform-specific images (`turtlebot3-devel`, `turtlebot3-ros2-devel`, `ur5e-devel`, `fetch-devel`, `sciurus17-devel`, `cobotta-devel`, `hsr-devel`) extend the base with robot-specific packages, each built from the folder that holds its platform, and the CI of the core still publishes them all under `OPENROSDE_DOCKER_REGISTRY`.
 - A user overlay image (`user-devel`) extends the selected platform image and is the actual runtime container. It is platform-agnostic and built locally only, as `openrosde-local/<setup>/user-devel:latest`, a name that no `docker push` can publish.
 - The active extensions may add Docker layers (`docker/<name>-devel/Dockerfile`, `FROM ${OPENROSDE_PARENT_IMAGE}`) between the platform image and the user overlay, built locally only by `scripts/build-extension-layers.bash`, in the order of the active folders, as `openrosde-local/<setup>/<name>-devel:latest`, and `OPENROSDE_USER_PARENT_IMAGE` names the last one (see `docs/extensions.md`).
   Never tag a local layer or the user overlay with the name of a registry, since one `docker push` would then publish it.
@@ -190,7 +185,7 @@ Components:
 `OPENROSDE_USER_*` defaults live in the top-level `.env` and in every per-platform `env/*.env` template (so platform switching does not erase the user-overlay defaults).
 `scripts/load-openrosde-env.bash` exports every `OPENROSDE_*` variable, the `OPENROSDE_USER_*` ones included, so it can be interpolated by `docker-compose-user.yaml`.
 In the `tmux` sessions, the window `user` of `tmux/openrosde.panes` runs the user-overlay starter (`openrosde_user_launch:user_example_default.launch`, or `user_example_default.launch.xml` on ROS 2) and a shell in the container.
-Until #3 removes Terminator, the user overlay also reuses the platform Terminator layout: `RUN-TERMINATOR-TERMINAL.bash` always opens `terminator/${OPENROSDE_ROBOT_PLATFORM}.config`, and Number 12 (`terminal25`) of every platform layout is pre-wired to the user-overlay starter (`openrosde_user_launch:user_example_default.launch`).
+Until #3 removes Terminator, the user overlay also reuses the platform Terminator layout: `RUN-TERMINATOR-TERMINAL.bash` opens `terminator/<setup>.config`, or else `terminator/<platform>.config`, and Number 12 (`terminal25`) of every platform layout is pre-wired to the user-overlay starter (`openrosde_user_launch:user_example_default.launch`).
 The remaining spare panes (Numbers 8-11) are free shells reserved for additional user-overlay launches.
 
 ### Tmux Sessions
@@ -265,7 +260,6 @@ All custom environment variables use the `OPENROSDE_` prefix. Examples:
 - Add a header comment block after the shebang describing the script's purpose, usage, and arguments.
 - Use 80-character `#` lines as section separators.
 - Add a comment before each logical block explaining its purpose.
-- Write one sentence per line in comments.
 - Use single quotes `' '` around code-related references in comments (e.g., `# Load the default environment variables from the '.env' file:`).
 - Use `${VARIABLE}` syntax (with curly braces) for all variable references.
 - Prefix all custom variables with `OPENROSDE_` (e.g., `OPENROSDE_ROBOT_PLATFORM`, not `PLATFORM`).
@@ -280,6 +274,7 @@ All custom environment variables use the `OPENROSDE_` prefix. Examples:
 - Use `> /dev/null 2>&1` to suppress both stdout and stderr (e.g., cleanup commands, background pre-start).
 - Use `2>/dev/null` to suppress only stderr when stdout is still needed (e.g., conditional checks like `docker manifest inspect`).
 - Use `& wait $!` to run a command in the background and wait for completion (e.g., pre-starting the Docker container before launching Terminator).
+- Apply these rules to new code, and leave an existing name or fallback as it is unless the task is to change it.
 
 Example header:
 
@@ -381,17 +376,16 @@ On ROS 2, launch files live in the `openrosde_<platform>_launch` package of a co
 ### ROS Packages
 
 ROS packages (e.g., `openrosde_ur5e_teleop` in `ur5e_catkin_ws` of `openrosde-platform-ur5e`) extend the standard launch-only pattern with Python nodes and config files.
-They follow the same `package.xml` and `README.md` conventions above, and additionally:
+Every `package.xml` uses format 2 or later, declares the license `Apache-2.0`, and holds the URLs of its repository, every package has a `README.md`, and a package with Python nodes additionally has:
 
 - `CMakeLists.txt`: Includes `catkin_install_python` for Python node scripts.
 
-When a `openrosde_<platform>_launch` package itself needs Python helper nodes (e.g., a gripper joint-state publisher), it follows the same `openrosde_<platform>_teleop` extension pattern:
+When a launch package itself needs Python helper nodes, such as `openrosde_onrobot_launch` of `openrosde-device-onrobot`, it follows the same pattern:
 
-- `scripts/`: Python node scripts (e.g., `publish-gripper-joint-states.py`).
+- `scripts/`: Python node scripts (e.g., `onrobot_rg_joint_states.py`).
 - `CMakeLists.txt`: Includes `catkin_install_python` for the scripts.
-- `package.xml`: Adds `rospy` and any message-package exec depends (e.g., `sensor_msgs`, `onrobot_rg_control`).
+- `package.xml`: Adds `rospy` and any message package as an exec depend (e.g., `sensor_msgs`).
 - The `urdf/` folder holds OpenRoSDE-owned xacro files that extend or replace the upstream robot URDF.
-- The `description/` folder holds third-party description fragments (meshes, xacros) vendored into the package.
 - A `<component>_description_default_<environment>.launch` adapter file is used when the upstream driver's `robot_description_file` arg requires a launch file that accepts a `kinematics_params` arg.
 
 ### FlexBE Behaviors Packages
@@ -442,8 +436,6 @@ Platform-specific behavior guidelines:
 - Use `- ` (dash + space) for unordered list items.
 - Use `1. `, `2. `, `3. ` (sequential numbers) for ordered list items.
 - Align continuation content (code blocks, paragraphs, nested lists) with the text of the parent list item: 2 spaces after `- `, 4 spaces after `N. `.
-- Write one sentence per line for cleaner Git diffs.
-- Use backticks `` ` ` `` around inline code, file names, commands, variables, functions, and paths.
 - Use GitHub alerts for callout blocks: `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`.
   Each continuation line must be prefixed with `> `.
 - Use `shell` as the language identifier for shell code blocks.
@@ -453,11 +445,10 @@ Platform-specific behavior guidelines:
   Wrap code-related names in single quotes `' '` inside labels.
   Use sentence capitalization for labels and edge text.
 - Use `#[optional-arg]` and `<required-arg>` syntax in command usage examples.
-- Use Title Case for all headers (e.g., `## Adding a New Platform`, `### Step 1: Create the Environment Template`). Articles (`a`, `an`, `the`), short prepositions (`in`, `of`, `at`), and short conjunctions (`and`, `or`, `if`) are lowercase unless they are the first word.
-- Do not use em dashes (`—`), en dashes (`–`), or semicolons (`;`) in prose. Use a comma, a period, or a colon (`:`) instead, or rephrase mid-sentence asides as separate clauses or parenthetical notes. The plain ASCII hyphen `-` remains fine for kebab-case identifiers, CLI flags, and bullet markers.
-- Do not use thematic breaks (`---`). Use blank lines and heading levels to separate sections instead.
+- Do not use thematic breaks (`---`).
+  Use blank lines and heading levels to separate sections instead.
 - Keep `README.md` concise with links to detailed guides in `docs/`.
-- Platform-specific documentation goes in `docs/robot-platforms/`.
+- Platform-specific documentation goes in `docs/robot-platforms/` of the repository of the platform.
 - Use badges following the `[![Label](badge-url)](link-url)` pattern.
 - Prefix product names with their maker name (e.g., Universal Robots UR5e, OnRobot RG2, Intel RealSense D435i, Robotis TurtleBot3, 3Dconnexion SpaceMouse).
 - Reference the host machine as "Ubuntu development machine".
@@ -503,6 +494,7 @@ All submodules use `ignore = dirty` in `.gitmodules`.
 
 Current submodules:
 - Shared (`openrosde_catkin_ws`): `flexbe_behavior_engine`, `flexbe_app`, `flexbe_generic_states`.
+- Shared on ROS 2 (`openrosde_colcon_ws`): `flexbe_webui`.
 - The platforms and devices in repositories of their own declare their submodules in their own `.gitmodules`: `fetch_gazebo` in `openrosde-platform-fetch`, `sciurus17_ros` and `sciurus17_description` in `openrosde-platform-sciurus17`, `denso_cobotta_ros` in `openrosde-platform-cobotta`, and `onrobot` and `roboticsgroup_upatras_gazebo_plugins` in `openrosde-device-onrobot`, at the commits that this repository pinned.
 - UR5e (`openrosde-platform-ur5e`): no submodules, since the plain robot needs only the packages of its image.
 - TurtleBot3 on ROS 2 (`openrosde-platform-turtlebot3`): `turtlebot3` of ROBOTIS in `ros2/turtlebot3_colcon_ws/src/`, at the tag `2.3.7`, with a patch for Lyrical, since no distribution releases it for Lyrical.
@@ -533,7 +525,7 @@ OpenRoSDE runs ROS 1 and ROS 2 side by side (#2), and `docs/ros2.md` is the guid
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full step-by-step guide.
 The platforms are found by name: `scripts/list-robot-platforms.bash` lists every `env/<platform>.env` that declares `OPENROSDE_ROBOT_PLATFORM=<platform>` alone on its line, with no quotes and no trailing comment, and the rest of the extension system of the [OpenRoSDE Split](#openrosde-split) (#3) changes this section again.
 A new platform goes into an extension repository of its own with the layout of the core, cloned into `extensions/` (see `docs/extensions.md`), where it needs no registration at all, rather than into the core.
-Start from a copy of a platform repository, such as `https://github.com/openrosde/openrosde-platform-turtlebot3`, with its `LICENSE`, `NOTICE`, `README.md`, `.gitignore`, and `.github/workflows/test-with-openrosde.yml`, which tests it with the core through `extension.yml`.
+Start from a copy of a platform repository, such as `https://github.com/openrosde/openrosde-platform-turtlebot3`, with its `LICENSE`, `NOTICE`, `README.md`, `AGENTS.md`, `.gitignore`, and `.github/workflows/test-with-openrosde.yml`, which tests it with the core through `extension.yml`.
 When adding a platform named `<platform>`, create these files in its repository:
 
 - `env/<platform>.env`: environment template, which declares `OPENROSDE_ROBOT_PLATFORM=<platform>` and `OPENROSDE_ROBOT_SETUP=<platform>`, since it is the default setup of the platform.
@@ -576,13 +568,9 @@ Then list a public platform in the files of this repository that name the public
 - Verify Docker images build successfully with `bash ./BUILD-DOCKER-IMAGE.bash`.
 - Verify Catkin workspaces build inside the container with `openrosde-reset-catkin-workspaces`.
 - Check for hardcoded paths: `grep -rn '/root/OpenRoSDE' --include='*.bash' --include='*.yaml' --include='*.yml' --include='Dockerfile' .`
-- Run the test suites of the scripts with `bash ./tests/run.bash`, which needs Docker on the Ubuntu development machine, or runs directly inside a Debian container with `tmux` installed, and add a suite to `tests/suites/` for every change of the loader or the entry scripts.
-
-## Real Robots
-
-- Never publish a topic, call a service or an action, or start a node or a launch file that can move a real robot or its gripper, unless a person is with the robot and has asked for it.
-- Check a change in Gazebo first, and leave the test on the real robot to a person standing by it.
-- The Coarobo UR5e bench runs its demos from `dev`, so a change merged into `dev` reaches a real robot.
+  The defaults in `.github/`, `gitlab-ci/`, `tests/`, and the two base Dockerfiles are expected, and any other match is an error.
+- Run the test suites of the scripts with `bash ./tests/run.bash`, which needs only Docker on the host, or runs directly inside a Debian container with `tmux` installed, and add a suite to `tests/suites/` for every change of the loader or the entry scripts.
+- Check the shell scripts with `bash ./.github/scripts/check-shell-scripts.bash`, which needs Docker and Bash 4.4 or later, and leave actionlint to `checks.yml` where it is not installed.
 
 ## Deployment Considerations
 
@@ -593,8 +581,8 @@ Then list a public platform in the files of this repository that name the public
   `gitlab-ci/generate-ci-pipeline.bash` fails when `scripts/list-robot-platforms.bash` or `scripts/list-robot-setups.bash` fails, such as for a template that declares its name with quotes, rather than leaving that platform or setup out of the pipeline.
 - `ci.yml` calls `checks.yml` on every push to `dev` or `main` and every release tag of `openrosde/openrosde` that changes something that goes into an image or a workspace, then builds or reuses the images in the registry that `OPENROSDE_CI_REGISTRY_IMAGE` names, `ghcr.io/openrosde`, tests every setup and the core alone, and publishes the images.
   A change of the documentation alone runs no image job, and a pull request builds no image, so its images and workspaces are tested once it is merged into `dev`.
-- `gitlab-ci/extensions.repos` pins each public extension at a tag or a commit, with an anonymous HTTPS URL, and every job clones it again from the same pins, never with a token of the job, so a public run can never read a private repository.
-  A platform enters it in the same pull request that removes it from the core.
+- `gitlab-ci/extensions.repos` pins each public platform, and no device, at a tag or a commit, with an anonymous HTTPS URL, and every job clones it again from the same pins, never with a token of the job, so a public run can never read a private repository.
+  A new public platform enters it in a pull request of the core, and the pin moves once a change of the platform is merged.
   Update its pins by hand, never with `vcs export` of the whole `extensions/` folder, which would add the private clones of the checkout, and keep its layout, which `gitlab-ci/clone-extensions.bash` checks.
 - The jobs run on GitHub-hosted runners, and a job that builds or pulls the base images frees disk space first with `.github/actions/free-disk-space`.
 - Jobs hand their images to each other through the registry only, so nothing is kept on the runner between jobs.
@@ -618,36 +606,100 @@ Then list a public platform in the files of this repository that name the public
 - Docker images are pushed to `OPENROSDE_DOCKER_REGISTRY`, `ghcr.io/openrosde/` by default, which serves them to anyone without a token, so never write a registry token in a script.
 - Image traceability: each image embeds `OPENROSDE_DOCKER_IMAGE_VERSION` from the Dockerfile's Git commit hash, and the labels `org.opencontainers.image.revision` and `org.opencontainers.image.source`.
 
-## Versioning & Commits
+<!-- shared-conventions:start -->
 
-- Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) for all commit messages and pull request titles.
-- Follow [Semantic Versioning](https://semver.org/) for releases.
-- Follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) for `CHANGELOG.md`.
-- Follow the [Make a README](https://www.makeareadme.com/) guidelines for `README.md` structure.
+## Shared Conventions
+
+These rules are the same in every repository of OpenRoSDE, for people and AI agents alike.
+This copy is complete, so nothing outside this repository is needed to follow it.
+Its source is `AGENTS.md` of `openrosde/openrosde`, at https://github.com/openrosde/openrosde/blob/dev/AGENTS.md.
+The maintainers update every copy at once from that source, so propose a change there, and never edit a copy.
+Another section of this file can add to these rules or name an exception, and that section then wins.
+
+### Permission & Review
+
+- Ask the person you work for before every `git add`, `git commit`, `git push`, `git merge`, `git rebase`, `git reset`, and branch deletion, and show the diff first.
+- Ask before opening, editing, closing, or merging an issue or a pull request, and before publishing a tag or a release, since everything here is public.
+- Treat a permission as given for one change only, never for the next one, and never a finished task as permission to commit it.
+- Leave every change in the working tree until a person has reviewed it, then summarize what changed and propose the commit message.
+- Check `git status` and the current branch before starting, and ask before switching branches in a working tree that holds changes you did not make.
+- Never stash, reset, restore, check out over, or clean a change that you did not make.
+
+### Unattended Work
+
+- Treat every session as attended unless the request says otherwise, and ask as Permission & Review describes.
+- Take a request to work unattended, whether for an hour or overnight, as the permission to commit and push on the branches of that task, never on `dev` or `main`, and to open its pull requests, without asking for each step.
+- Set aside during unattended work every merge into `dev` or `main`, tag, release, deletion of a branch or of data, use of a real device, and command that can move a real robot, unless the request names it, then carry on with the rest and list in the final report what waits for a person.
+- Count as a real device any hardware outside the simulation, such as a robot, its computer, a gripper, or a camera.
+
+### Branches & Commits
+
+- Land every change on `dev`, through a pull request from a branch of its own that starts from the latest `dev` of the remote.
+- Leave `main` to the maintainers, since it holds the released or published state, and `dev` reaches it only through a pull request that a maintainer asks for, such as the one of a release.
+- Never push to `dev` or `main`, which change only through pull requests, since GitHub does not stop the account of a maintainer.
+- Never force push to `dev` or `main`, and never rewrite published history.
+- Write a commit message as a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/), `type: subject` or `type(scope): subject`, with one of the types `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, or `revert`, and an imperative, lowercase subject with no final period.
+- Mark a breaking change with `!` after the type and a `BREAKING CHANGE:` footer.
+- Keep one logical change per commit.
+- Close a commit written by an agent with a `Co-authored-by: <agent and model> <noreply address>` trailer after a blank line, as [GitHub documents it](https://docs.github.com/en/pull-requests/committing-changes-to-your-project/creating-and-editing-commits/creating-a-commit-with-multiple-authors), while the person who asked for the work stays the author.
+- Name a branch `<type>/<description>`, as [Conventional Branch](https://conventionalbranch.org/) does, with the type of a Conventional Commit and a lowercase, hyphenated description that opens with a verb in the imperative mood, such as `feat/add-extension-parts` or `fix/allow-anonymous-pull`.
+- Name a release branch `release/vX.Y.Z`, the one name without a verb.
+- Leave a branch that already exists under its name.
+- Never put a secret, such as a token, a password, or an API key, in a tracked file, a commit message, or a log, and stop and ask when a value looks like one.
+
+### Pull Requests & Issues
+
+- Read the Shared Workflow before opening a pull request or an issue, in `CONTRIBUTING.md` of this repository, or, where it holds none, in the default of the organization, at https://github.com/openrosde/.github/blob/main/CONTRIBUTING.md.
+- Title a pull request as a Conventional Commit, and describe it with the sections Summary, Changes, Testing, Related, and Changelog.
+- Add one line under `## [Unreleased]` of `CHANGELOG.md` in a repository that keeps one, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and write `None` under Changelog in one that keeps none.
+- Title an issue with a plain descriptive sentence, never in the format of a commit, and categorize it with the labels of the repository.
+
+### Real Robots
+
+- Never publish a topic, call a service or an action, or start a node or a launch file that can move a real robot or its gripper, unless a person is with the robot and has asked for it.
+- Never run a script or open a layout that reaches the computer of a real robot or starts its drivers, such as `BRINGUP-ROS-ROBOT.bash`, `RESTART-CHRONY-SERVICE.bash`, or a `default-realworld` layout, unless a person is with the robot and has asked for it.
+- Check a change in Gazebo first, and leave the test on the real robot to a person standing by it.
+
+### Working Rules
+
+- Change only what was asked, match the style of the file, and never reflow or reformat a line that the change does not touch.
+- Make a script safe to run twice, and guard every step that deletes or overwrites something.
+- Run the checks of the repository before reporting a change as done, and say plainly what was not checked.
+- Never invent a fact, a version, a path, a link, or a citation.
+- Update the documentation in the same change as the behavior it describes.
+
+### Writing Style
+
+- Write US English.
+- Write one sentence per line in Markdown, comments, commit bodies, and GitHub texts, and never wrap a sentence to fit a width.
+- Use no em dash, en dash, or semicolon in prose, and use a comma, a colon, parentheses, or a new sentence instead, while the hyphen stays in compound words, identifiers, and CLI flags.
+- Put code in backticks in Markdown and GitHub texts, such as a file name, a path, a command, a variable, a function, or a ROS package, and use single quotes for it only in the comments of a Bash script or a launch file.
+- Write a heading in Title Case, with articles, short prepositions, and short conjunctions in lowercase unless they open it.
+- State in a guide or a document only what holds today, and leave history to the changelog and the commits.
+- Link a convention or a standard to its official website wherever a document relies on it, such as [Semantic Versioning](https://semver.org/), so that a reader or an agent can follow the link to the rules themselves.
+
+<!-- shared-conventions:end -->
 
 ## GitHub Workflow
 
 The project is hosted at <https://github.com/openrosde/openrosde>.
-See [`CONTRIBUTING.md`](CONTRIBUTING.md#github-project-organization) for the full human-facing description.
+The Shared Workflow of [`CONTRIBUTING.md`](CONTRIBUTING.md#shared-workflow) describes its branches, pull requests, issues, milestones, and changelog for people, and this section adds what holds for the core alone.
 
-Agent rules:
+- Real robots run from `dev`, so a change merged into `dev` reaches one.
+- Omit the scope of a commit message and of a pull request title, since this repository holds no platform, and every platform takes its commits in its own repository, apart from `chore(release): vX.Y.Z` of a release.
+- Add the number of the pull request to its line of `CHANGELOG.md`, such as `- Add HSR platform support (#42).`.
+- Leave a release to the maintainers, who merge `dev` into `main` through the pull request `chore(release): vX.Y.Z` when one is due, as [Releases](CONTRIBUTING.md#releases) describes.
+- A release is tagged `vX.Y.Z` on `main` and published on GitHub with `gh release create`, with notes from the matching section of `CHANGELOG.md`, while its epic milestone stays open.
 
-- Default branch is `main`, which holds the releases.
-  `dev` is the protected integration branch, where agents work and from which the Coarobo UR5e bench runs its demos.
-- Short-lived branches are named `<type>/<slug>` after the Conventional Commit type (e.g., `feat/extension-parts`, `fix/registry-anonymous-pull`), branch from the latest `dev`, and merge back into `dev` through a PR.
-- `dev` merges into `main` through a PR when the maintainers decide that a release is due.
-- Ask the maintainer before every `git add`, commit, merge, rebase, reset, push, or branch deletion, and show the diff first.
-- Never stash, reset, restore, check out over, or clean work that someone else left in a working tree.
-- End every commit an agent writes with a `Co-authored-by: <agent and model> <noreply address>` trailer after a blank line, as [GitHub documents it](https://docs.github.com/en/pull-requests/committing-changes-to-your-project/creating-and-editing-commits/creating-a-commit-with-multiple-authors), while the maintainer stays the author.
-- Commit messages and PR titles use Conventional Commits: `type(scope): subject`.
-  - Allowed types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
-  - Omit the scope, since this repository holds no platform, and every platform takes its commits in its own repository, apart from `chore(release): vX.Y.Z` of a release.
-  - Subject is imperative, lowercase, no trailing period.
-- PR descriptions follow the structure documented in [`CONTRIBUTING.md`](CONTRIBUTING.md#pull-requests). Sections: Summary, Changes, Testing, Related, Changelog (which `CHANGELOG.md` subsection the change belongs to: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`).
-- Issue titles are plain descriptive English, not Conventional Commit format. Categorize issues and PRs with the labels of the repository (`bug`, `enhancement`, `documentation`, `question`, `good first issue`).
-- Milestones are long-lived thematic epics with a verb-first descriptive title (e.g., `Refactor OpenRoSDE into a multi-platform reference implementation`), not per-release versions. A release belongs to the epic milestone that contains its work.
-- Every PR adds a one-line entry under the matching subsection of `## [Unreleased]` in `CHANGELOG.md`, referencing its PR number (e.g., `- Add HSR platform support (#42).`).
-- Releases are tagged `vX.Y.Z` on `main` and published on GitHub via `gh release create`, with notes sourced from the matching `CHANGELOG.md` section, while the epic milestone stays open.
-- Never force-push to `main`. Never rewrite published history. PR title and description edits are safe and do not touch Git history.
-- Do not use semicolons (`;`), en dashes (`–`), or em dashes (`—`) in any GitHub text: issue titles/descriptions, milestone titles/descriptions, PR titles/descriptions. Use a full stop or a new sentence instead of a semicolon. Use `: ` or a plain hyphen `-` instead of a dash.
-- Use backticks for code identifiers (file names, commands, environment variables, functions, ROS packages, paths) in all GitHub text: issue titles/descriptions, milestone titles/descriptions, PR titles/descriptions. Do not use single quotes for code identifiers in GitHub text. Single quotes are reserved for Bash and ROS launch-file comments.
+## Shared Rule Copies
+
+This repository is the source of the two blocks that every repository of OpenRoSDE carries.
+Shared Conventions stands above, between the lines `<!-- shared-conventions:start -->` and `<!-- shared-conventions:end -->`, and every `AGENTS.md` carries a copy.
+Shared Workflow stands in [`CONTRIBUTING.md`](CONTRIBUTING.md#shared-workflow), between the lines `<!-- shared-workflow:start -->` and `<!-- shared-workflow:end -->`, and `CONTRIBUTING.md` of `.github` and `docs/project/contributing.md` of `openrosde-docs` carry a copy.
+
+- Change a shared rule here, in a pull request into `dev`, and never in a copy.
+- Compare the copies with `bash ./scripts/copy-shared-rules.bash`, which reads every clone named `.github` or `openrosde-*` beside this repository and every clone named `openrosde-*` in `extensions/`, writes nothing, and fails on a copy that differs or lacks its markers.
+- Update the copies with `bash ./scripts/copy-shared-rules.bash --write`, which replaces only the lines between the markers and never stages or commits, then open one pull request per repository.
+- Give a new repository an `AGENTS.md` with the two marker lines of Shared Conventions, placed by hand, since the script never adds a block to a file without its markers.
+- Write the markers of a page in MDX as `{/* shared-workflow:start */}` and `{/* shared-workflow:end */}`, since MDX reads no HTML comment.
+- Keep in the other sections of a file only what is specific to its repository, and name there any exception to a shared rule.

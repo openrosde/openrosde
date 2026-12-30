@@ -5,84 +5,99 @@ This guide describes how to contribute to the project, with a focus on the most 
 
 ## General Contribution Guidelines
 
-- Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) for all commit messages and pull request titles.
-- Follow [Semantic Versioning](https://semver.org/) for releases.
-- Follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) for `CHANGELOG.md` updates.
-- Keep commits focused: one logical change per commit.
-- Open a GitHub issue before starting non-trivial work so the maintainers can give early feedback.
-- Submit changes via a pull request (PR) from a feature branch into `dev`.
+- Follow the [Shared Workflow](#shared-workflow) below, which every repository of OpenRoSDE carries, from the first branch to the changelog.
 - Read [`AGENTS.md`](AGENTS.md) for coding conventions, code style rules, and architecture details: these apply to both human contributors and AI agents.
 
-## GitHub Project Organization
+## Shared Workflow
 
-The project is hosted at [https://github.com/openrosde/openrosde](https://github.com/openrosde/openrosde) and works on two long-lived branches: `dev` for the work in progress, and `main` for the releases.
+<!-- shared-workflow:start -->
 
-### Branches
+This workflow is the same in every repository of OpenRoSDE.
+This copy is complete, and it goes with the Shared Conventions that the `AGENTS.md` of every repository carries, for people and AI agents alike.
+Its source is `CONTRIBUTING.md` of `openrosde/openrosde`, at https://github.com/openrosde/openrosde/blob/dev/CONTRIBUTING.md.
+The maintainers update every copy at once from that source, so propose a change there, and never edit a copy.
+Another section of this file, or the guide of a repository, can add to this workflow or name an exception, and then wins.
 
-- `main`: the default branch, which holds the releases.
-  All releases are tagged on `main`, and `dev` merges into it for each release.
-- `dev`: the integration branch, which every change targets.
-  The CI publishes its images as `dev`, and the robots of the maintainers run their demonstrations from it.
-- Both are protected: direct pushes are not allowed, and all changes land via pull requests.
-- Feature branches: short-lived, named `<type>/<slug>` after the Conventional Commit type, with a kebab-case slug.
-  Examples: `feat/extension-parts`, `fix/registry-anonymous-pull`, `docs/update-readme`.
-  Always branch from the latest `dev`.
-  A change that builds on another one still in review branches from it, and its pull request targets that branch until it is merged.
+### Branch Flow
+
+- `main` is the default branch, and holds the released or published state of a repository, such as the releases of the core or the website.
+- `dev` is the integration branch, where every change lands first.
+- `dev` and `main` are protected: a change reaches them only through a pull request, and nobody pushes to them directly, including the maintainers, whose accounts GitHub does not stop.
+- In the core, `dev` reaches `main` at a release, as Releases of its `CONTRIBUTING.md` describes.
+- In a repository that makes no versioned release, `dev` reaches `main` through a pull request that a maintainer asks for.
+- A branch for a change is short-lived and named `<type>/<description>` after the type of a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/), with a lowercase, hyphenated description that opens with an imperative verb, as [Conventional Branch](https://conventionalbranch.org/) does, such as `feat/add-extension-parts`, `fix/allow-anonymous-pull`, or `docs/update-readme`.
+- A release branch is named `release/vX.Y.Z`, the one name without a verb.
+- Start a branch from the latest `dev`, and open its pull request into `dev`.
+- A change that builds on another one still in review branches from it, and its pull request targets that branch until it is merged.
+
+### Commit Review
+
+- Write a commit message as a Conventional Commit, `type: subject` or `type(scope): subject`, with one of the types `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, or `revert`, and an imperative, lowercase subject with no final period.
+- Keep one logical change per commit.
+- Review every change before committing it, and let an AI agent stage, commit, or push only after a person has reviewed the diff and approved it, or has asked for unattended work.
+- Close a commit written by an AI agent with a `Co-authored-by` trailer that names the agent and its model.
+- Review the pull request of unattended work as a diff that nobody has read yet.
 
 ### Pull Requests
 
-- **Title**: Conventional Commits format `type(scope): subject`.
-  Allowed types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
-  Omit the scope, since this repository holds no platform, and every platform takes its changes in its own repository, apart from `chore(release): vX.Y.Z` of a release.
-  Subject is imperative, lowercase, no trailing period.
-  Example: `docs: adopt Keep a Changelog and document the GitHub workflow`.
-- **Description**: use the following structure.
-  Cover each section when relevant.
-  Omit sections that do not apply.
-  1. **Summary**: one paragraph explaining what changes and why.
-  2. **Changes**: bullet list of notable file or behavior changes.
-  3. **Testing**: commands run and platforms verified.
-  4. **Related**: `Closes #N`, `Refs #N`, or `None`.
-  5. **Changelog**: which `CHANGELOG.md` subsection the change belongs to (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`), and the one-line entry being added.
-- Merge commits are preserved (no squash) so the per-commit history of the feature branch lands on `dev`.
-- After merging, delete the source branch.
+- Open an issue before starting work that is not trivial, so that the maintainers can give early feedback.
+- Title a pull request as a Conventional Commit, such as `feat: add the setups of extensions`.
+- Describe a pull request with the sections below, leaving out those that do not apply:
+  1. Summary, one paragraph on what changes and why.
+  2. Changes, a list of the notable changes of files or behavior.
+  3. Testing, the commands run and the platforms verified.
+  4. Related, the issues it closes or refers to, as `Closes #N` and `Refs #N`, or `None`.
+  5. Changelog, the subsection of `CHANGELOG.md` and the line added there, or `None` in a repository that keeps no `CHANGELOG.md`.
+- Merge with a merge commit and no squash, so that the history of the branch lands on `dev`.
+- Delete the branch of a change after its merge, and never `dev`.
 
-### Issues
+### Issues & Labels
 
-- Use plain descriptive titles, not Conventional Commit format.
-  Issues describe a problem or request.
-  Commits describe a change.
-  Example: `Gripper does not respond on UR5e realworld bringup` (good), `fix(ur5e): gripper does not respond` (avoid).
-  Report an issue of a platform in its own repository, such as [https://github.com/openrosde/openrosde-platform-fetch/issues](https://github.com/openrosde/openrosde-platform-fetch/issues) for the Fetch.
-- Categorize with the labels of the repository rather than title prefixes, such as `bug`, `enhancement`, `documentation`, `question`, and `good first issue`.
-- Link issues to the milestone of the release that will include the fix or feature.
-- Close issues automatically by referencing them from the `## Related` section of the merging PR with `Closes #N`.
-  Use `Refs #N` to link without closing.
+- Title an issue with a plain descriptive sentence, never in the format of a commit, since an issue describes a problem or a request and a commit describes a change.
+- Title an issue `Gripper does not respond on UR5e realworld bringup`, for example, rather than `fix(ur5e): gripper does not respond`.
+- Report an issue of a platform or a device in its own repository, and an issue of the scripts, the images, or the CI in the core.
+- Categorize an issue with the labels of the repository rather than a prefix in its title, such as `bug`, `enhancement`, `documentation`, `question`, and `good first issue`.
+- Refer to an issue from the section Related of a pull request, with `Closes #N` for one that it resolves and `Refs #N` to link one without closing it.
+- Close an issue by hand once its pull request is merged into `dev`, since GitHub closes it by itself only from a pull request into the default branch, `main`.
 
-### Style for GitHub Text
+### GitHub Texts
 
-These rules apply to all GitHub issue, milestone, and pull request titles and descriptions:
+- Write every title, description, and comment of an issue, a pull request, or a milestone in the Writing Style of the Shared Conventions.
+- Use backticks for code, such as a file name, a command, an environment variable, a function, a ROS package, or a path, and never single quotes, which stay for the comments of Bash scripts and launch files.
+- Use no semicolon, en dash, or em dash, and write a comma, a colon, parentheses, or a new sentence instead.
 
-- Use backticks for code identifiers: file names, commands, environment variables, functions, ROS packages, paths.
-  Do not use single quotes for code identifiers (single quotes are reserved for Bash and ROS launch-file comments inside the repository).
-- Do not use semicolons (`;`), en dashes (`–`), or em dashes (`—`).
-  Use a full stop or a new sentence instead of a semicolon.
-  Use `: ` or a plain hyphen `-` instead of a dash.
+### Epic Milestones
 
-### Milestones
+- Name a milestone as a long-lived epic, with a descriptive title that opens with a verb, such as `Port OpenRoSDE to ROS 2 on Ubuntu 26.04 LTS`, and never after the version of a release.
+- Link an issue, a pull request, or a release to the epic milestone that contains its work, where one exists, and leave the creation of a milestone to the maintainers.
+- Keep a milestone open until its epic is complete, whatever releases come out meanwhile.
 
-- Name milestones as long-lived thematic epics with a verb-first descriptive title (e.g., `Port OpenRoSDE to ROS 2 on Ubuntu 26.04 LTS`), not after individual release versions.
-- A release belongs to the epic milestone that contains its work.
-  Link the release and its pull requests to that epic.
-- Keep epic milestones open until the epic itself is complete.
-  Do not close an epic when one of its releases is published.
+### Changelog & Versions
 
-### Changelog
+- Keep `CHANGELOG.md`, in a repository that has one, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version releases with [Semantic Versioning](https://semver.org/).
+- Keep a section `## [Unreleased]` at the top of `CHANGELOG.md`, with the subsections `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, and `Security`, leaving out the empty ones.
+- Add one line per pull request to the matching subsection of `[Unreleased]`, with the number of the pull request, such as `- Add the setups of extensions (#23).`.
+- Rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD` at a release, and open an empty `[Unreleased]` above it.
+- Leave history to the commits and the pull requests in a repository without a `CHANGELOG.md`.
 
-- The `CHANGELOG.md` file at the repository root follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-- Maintain an `## [Unreleased]` section at the top with subsections `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security` (omit empty subsections).
-- Each PR should add a one-line entry to the appropriate subsection of `[Unreleased]` referencing its PR number, e.g. `- Add the setups of extensions (#23).`.
-- At release time, the `[Unreleased]` section is renamed to `[X.Y.Z] - YYYY-MM-DD` and a fresh `[Unreleased]` section is created.
+<!-- shared-workflow:end -->
+
+## GitHub Project Organization
+
+The project is hosted at [https://github.com/openrosde/openrosde](https://github.com/openrosde/openrosde), and this section adds to the Shared Workflow what holds for the core alone.
+
+- The CI publishes the images of `dev` as `dev`, and the robots of the maintainers run their demonstrations from it.
+- Every release is tagged on `main`, and `dev` merges into it for each release.
+- Omit the scope of a commit message and of a pull request title, since this repository holds no platform, and every platform takes its changes in its own repository, apart from `chore(release): vX.Y.Z` of a release.
+- The core keeps a `CHANGELOG.md` at its root, so every pull request adds its line there.
+
+### Shared Rule Copies
+
+The core is the source of the two blocks that every repository of OpenRoSDE carries: the Shared Conventions of [`AGENTS.md`](AGENTS.md#shared-conventions) and the [Shared Workflow](#shared-workflow) above, each between its two marker lines.
+
+- Change a shared rule in the core, in a pull request into `dev`, and never in a copy.
+- Compare every copy with the core, in the clones of the OpenRoSDE repositories beside the core and in `extensions/`, with `bash ./scripts/copy-shared-rules.bash`, which writes nothing and fails on a copy that differs or lacks its markers.
+- Update the copies with `bash ./scripts/copy-shared-rules.bash --write`, which never stages or commits, then open one pull request per repository, as [Shared Rule Copies](AGENTS.md#shared-rule-copies) of `AGENTS.md` describes.
 
 ### Releases
 
@@ -91,7 +106,7 @@ The release notes mirror the corresponding `CHANGELOG.md` section.
 
 Release procedure (per release):
 
-1. On a release branch (`release/vX.Y.Z`) from `dev`, update `CHANGELOG.md`: rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD` and add a new empty `[Unreleased]` section, then merge it into `dev`.
+1. On a release branch (`release/vX.Y.Z`) from `dev`, update `CHANGELOG.md`: rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD` and add a new empty `[Unreleased]` section, then merge it into `dev` through a pull request.
 2. Open a PR from `dev` to `main` titled `chore(release): vX.Y.Z`, get it reviewed, and merge it, which makes the CI publish the images as `main`.
 3. Tag the merge commit, which makes the CI publish the images of the release as `vX.Y.Z`, retagged from the `main` images whose sources are identical:
 
@@ -152,15 +167,16 @@ cd extensions/openrosde-platform-<platform>
 Copy the repository files of the closest platform, then adapt them to your platform:
 
 ```shell
-cp ../openrosde-platform-cobotta/{LICENSE,NOTICE,README.md,.gitignore} .
+cp ../openrosde-platform-cobotta/{LICENSE,NOTICE,README.md,AGENTS.md,.gitignore} .
 mkdir -p .github/workflows && cp ../openrosde-platform-cobotta/.github/workflows/test-with-openrosde.yml .github/workflows/
 ```
 
 - `LICENSE`: the Apache License 2.0 of the public platforms, or the license of your choice.
 - `NOTICE`: the copyright line of the platform and the notices of the third-party software it fetches or its image installs.
 - `README.md`: what the platform holds, how to clone it, how the CI tests it, and its third-party software, in the structure that every platform repository shares.
+- `AGENTS.md`: the rules of the repository for people and AI agents, with the Shared Conventions between their two marker lines, which stay word for word, and the sections of the platform around them.
 - `.gitignore`: the files that `catkin build` creates in the workspace, which the `.gitignore` of the core does not reach.
-- `.github/workflows/test-with-openrosde.yml`: the workflow that tests the platform with the core on every push to `main` and every pull request, through the reusable workflow `extension.yml` of the core, as [docs/extensions.md](docs/extensions.md#-testing-an-extension) describes.
+- `.github/workflows/test-with-openrosde.yml`: the workflow that tests the platform with the core on every push to `dev` or `main` and every pull request, through the reusable workflow `extension.yml` of the core, as [docs/extensions.md](docs/extensions.md#-testing-an-extension) describes.
 
 The commands of the steps below run in the folder of the platform repository.
 
@@ -291,7 +307,7 @@ The core scripts run the optional scripts of a platform from `scripts/<platform>
 | `ci/check-in-container.bash` | The CI of the core, in the container of every setup of the platform, with no network | Checks of the platform beyond the build and the launch entry points, such as `ci/check-rosbridge.bash` of `openrosde-platform-fetch` |
 
 Each script runs with every `OPENROSDE_*` variable that `scripts/load-openrosde-env.bash` exports.
-The launch package of the platform is always `openrosde_<platform>_launch`, so it needs no registration.
+The launch package of the platform is `openrosde_<platform>_launch`, unless `scripts/<platform>/initialize-bash-shell.bash` sets another `OPENROSDE_LAUNCH_PACKAGE`, so it needs no registration.
 
 ### Step 10: List a Public Platform in the Core
 
@@ -332,7 +348,7 @@ bash ./tests/run.bash
 
 ### Step 12: Publish the Platform
 
-1. Commit the platform on `main` of its repository, and push it.
+1. Commit the first version of the platform on `main` of its new repository once a person has approved it, push it, create `dev` from it, and send every later change through a pull request into `dev`.
 2. For a public platform, open a pull request of the core that lists it, as Step 10 describes, with the title `feat: add the <Platform Name> platform` and the structure documented in [Pull Requests](#pull-requests).
 3. Add a `- Add the <Platform Name> platform from its own repository (#N).` entry under `### Added` in the `## [Unreleased]` section of `CHANGELOG.md` of the core.
 
