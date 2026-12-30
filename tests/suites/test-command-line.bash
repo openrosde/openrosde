@@ -440,6 +440,12 @@ touch "${OPENROSDE_TEST_COMMAND_LOG%/*}/old-image"
 openrosde-test-run bash -c "bash ./openrosde doctor --project test --json 2> /dev/null"
 openrosde-test-check "names an extension whose layer the image lacks" "warning bash ./BUILD-DOCKER-IMAGE.bash" "$(openrosde-test-print-json "[check['state'] + ' ' + check['fix'] for check in answer['data']['checks'] if check['name'] == 'extension_image'][0]")"
 
+# Check that the doctor asks for the tool that looks up a host name only when the setup names its robot by one.
+OPENROSDE_TEST_HOSTNAME_CHECKS="$(openrosde-test-print-json "[check['name'] for check in answer['data']['checks']].count('avahi-resolve')")"
+echo 'OPENROSDE_ROBOT_HOSTNAME=rover.local' >> "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"
+openrosde-test-run bash -c "bash ./openrosde doctor --project test --json 2> /dev/null"
+openrosde-test-check "asks for 'avahi-resolve' only with a host name of the robot" "0 1" "${OPENROSDE_TEST_HOSTNAME_CHECKS} $(openrosde-test-print-json "[check['name'] for check in answer['data']['checks']].count('avahi-resolve')")"
+
 ################################################################################
 
 # Check that the end of a session ends its idle shells in the container alone, and leaves a shell that runs a program or a script that waits, or that belongs to another session.

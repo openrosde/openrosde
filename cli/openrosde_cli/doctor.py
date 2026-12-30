@@ -42,8 +42,10 @@ def run_checks(settings):
             is_held = bool(parent_layers) and child_layers[:len(parent_layers)] == parent_layers
             add("extension_image", "ok" if is_held else "warning", f"The image '{settings.image}' {'holds' if is_held else 'does not hold'} the layer '{image}'.", None if is_held else "bash ./BUILD-DOCKER-IMAGE.bash")
 
-    # The tools of the entry scripts.
+    # The tools of the entry scripts, where only a setup that names its robot by a host name looks that name up.
     for tool, purpose, severity in (("git", "every script", "error"), ("tmux", "RUN-TMUX-SESSION.bash", "error"), ("xhost", "the windows of the container", "warning"), ("avahi-resolve", "a robot whose host name ends with '.local'", "warning"), ("vcs", "a setup that clones its extensions", "warning")):
+        if tool == "avahi-resolve" and not os.environ.get("OPENROSDE_ROBOT_HOSTNAME"):
+            continue
         is_found = bool(shutil.which(tool))
         package = {"xhost": "x11-xserver-utils", "vcs": "vcstool", "avahi-resolve": "avahi-utils"}.get(tool, tool)
         add(tool, "ok" if is_found else severity, f"'{tool}' is {'installed' if is_found else 'missing'}, for {purpose}.", None if is_found else f"sudo apt-get install {package}")
