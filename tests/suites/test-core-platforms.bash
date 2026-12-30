@@ -55,7 +55,7 @@ for OPENROSDE_TEST_PLATFORM_NAME in ${OPENROSDE_TEST_PLATFORM_NAMES}; do
   if grep -qxF "OPENROSDE_ROS_VERSION=2" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_PLATFORM_ROOT}/env/${OPENROSDE_TEST_PLATFORM_NAME}.env"; then
     OPENROSDE_TEST_EXPECTED_WORKSPACES="./ros2/openrosde_colcon_ws $(cd "${OPENROSDE_TEST_ROOT_DIR}" && ls -d "${OPENROSDE_TEST_PLATFORM_ROOT}"/ros2/*_colcon_ws | tr '\n' ' ')./ros2/user_colcon_ws"
   else
-    OPENROSDE_TEST_EXPECTED_WORKSPACES="./ros1/openrosde_catkin_ws ${OPENROSDE_TEST_PLATFORM_ROOT}/ros1/${OPENROSDE_TEST_PLATFORM_NAME}_catkin_ws ./ros1/user_catkin_ws"
+    OPENROSDE_TEST_EXPECTED_WORKSPACES="./ros1/openrosde_catkin_ws ${OPENROSDE_TEST_PLATFORM_ROOT}/ros1/${OPENROSDE_TEST_PLATFORM_NAME%-ros1}_catkin_ws ./ros1/user_catkin_ws"
   fi
 
   # The switch copies the template of the platform to '.env.custom' and updates the Git submodules of the core first.

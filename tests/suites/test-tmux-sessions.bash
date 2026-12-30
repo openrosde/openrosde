@@ -16,14 +16,16 @@ openrosde-test-create-copy
 OPENROSDE_TEST_PLATFORM_RECORDS="$(openrosde-test-print-core-platforms | sed 's/$/ ./')"
 for OPENROSDE_TEST_PLATFORM_NAME in cobotta fetch hsr sciurus17 turtlebot3 ur5e; do
   if openrosde-test-copy-cloned-extension "openrosde-platform-${OPENROSDE_TEST_PLATFORM_NAME}"; then
-    OPENROSDE_TEST_PLATFORM_RECORDS="${OPENROSDE_TEST_PLATFORM_RECORDS}"$'\n'"${OPENROSDE_TEST_PLATFORM_NAME} extensions/openrosde-platform-${OPENROSDE_TEST_PLATFORM_NAME}"
+    for OPENROSDE_TEST_ENV_FILE in "${OPENROSDE_TEST_ROOT_DIR}/extensions/openrosde-platform-${OPENROSDE_TEST_PLATFORM_NAME}"/env/*.env; do
+      OPENROSDE_TEST_ENV_NAME="$(basename "${OPENROSDE_TEST_ENV_FILE}" .env)"
+      if grep -qxF "OPENROSDE_ROBOT_PLATFORM=${OPENROSDE_TEST_ENV_NAME}" "${OPENROSDE_TEST_ENV_FILE}"; then
+        OPENROSDE_TEST_PLATFORM_RECORDS="${OPENROSDE_TEST_PLATFORM_RECORDS}"$'\n'"${OPENROSDE_TEST_ENV_NAME} extensions/openrosde-platform-${OPENROSDE_TEST_PLATFORM_NAME}"
+      fi
+    done
   else
     echo "Skipping the platform '${OPENROSDE_TEST_PLATFORM_NAME}', which is not cloned into 'extensions/openrosde-platform-${OPENROSDE_TEST_PLATFORM_NAME}/'."
   fi
 done
-if [ -f "${OPENROSDE_TEST_ROOT_DIR}/extensions/openrosde-platform-turtlebot3/env/turtlebot3-ros2.env" ]; then
-  OPENROSDE_TEST_PLATFORM_RECORDS="${OPENROSDE_TEST_PLATFORM_RECORDS}"$'\n'"turtlebot3-ros2 extensions/openrosde-platform-turtlebot3"
-fi
 
 # Create the platform 'crawler' on ROS 2, with a container shell in its window 'robot'.
 openrosde-test-create-extension openrosde-platform-crawler
