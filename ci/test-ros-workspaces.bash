@@ -110,7 +110,16 @@ for OPENROSDE_CI_PATCHED_ROOT_DIR in "${PWD}/" "${PWD}"/extensions/*/ "${PWD}"/e
 done
 
 # Build the Docker layers of the setup on top of the image, without pushing them, and test in the last one.
-if [ "${#OPENROSDE_EXTENSION_DOCKERFILES[@]}" -gt 0 ]; then
+# The core alone has none, so it builds the user overlay of 'docker/user-devel/' instead, which every user builds and no other job does.
+if [[ "$1" = openrosde-ros[12] ]]; then
+  docker build \
+    --build-arg "OPENROSDE_PLATFORM_IMAGE=${OPENROSDE_CI_TEST_IMAGE}" \
+    --build-arg "OPENROSDE_ROS_DISTRO=${OPENROSDE_ROS_DISTRO}" \
+    -f ./docker/user-devel/Dockerfile \
+    -t "openrosde-local/$1/user-devel:latest" \
+    . || exit 1
+  OPENROSDE_CI_TEST_IMAGE="openrosde-local/$1/user-devel:latest"
+elif [ "${#OPENROSDE_EXTENSION_DOCKERFILES[@]}" -gt 0 ]; then
   source ./scripts/build-extension-layers.bash "${OPENROSDE_CI_TEST_IMAGE}" || exit 1
   OPENROSDE_CI_TEST_IMAGE="${OPENROSDE_USER_PARENT_IMAGE}"
 fi
@@ -140,7 +149,11 @@ if ! docker exec "${OPENROSDE_CI_CONTAINER_NAME}" /opt/mesh2glb/.venv/bin/python
   echo "Error: The converter of robot meshes, which the base images of OpenRoSDE hold in '/opt/mesh2glb', could not run in the image '${OPENROSDE_CI_TEST_IMAGE}'."
   exit 1
 fi
-awk -F '\t' '{ count[$6 ~ /^ERROR/ ? "failed" : $6]++ } $6 ~ /^ERROR/ { print "Warning: " $1 "/" $2 ": " $6 } END { printf "Converted %d meshes of the test container, and could not convert %d.\n", count["ok"], count["failed"] }' ci-logs/mesh-glbs.tsv
+awk -F '\t' '{ count[$6 ~ /^ERROR/ ? "failed" : $6]++ } $6 ~ /^ERROR/ { print "Warning: " $1 "/" $2 ": " $6 } END { printf "Converted %d meshes of the test container, and could not convert %d.\n", count["ok"], count["failed"]; exit count["failed"] > 0 && count["ok"] == 0 }' ci-logs/mesh-glbs.tsv
+if [ "$?" -ne 0 ]; then
+  echo "Error: The converter of robot meshes converted no mesh at all in the image '${OPENROSDE_CI_TEST_IMAGE}'."
+  exit 1
+fi
 
 # Reset and build the workspaces, with the settings loaded and exported as in a shell of the container.
 docker exec "${OPENROSDE_CI_CONTAINER_NAME}" bash -c "source ${OPENROSDE_CONTAINER_ROOT_DIR}/scripts/load-openrosde-settings.bash ${OPENROSDE_CONTAINER_ROOT_DIR} && bash ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/reset-ros-workspaces.bash"

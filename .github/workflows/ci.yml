@@ -153,11 +153,12 @@ jobs:
       - name: Free disk space
         uses: ./.github/actions/free-disk-space
 
-      - name: Log in to the registry
-        uses: ./.github/actions/log-in-to-registry
-
+      # Clone before the login, since the clones install packages of Python, which must not find the token of the registry.
       - name: Clone the extensions
         uses: ./.github/actions/clone-extensions
+
+      - name: Log in to the registry
+        uses: ./.github/actions/log-in-to-registry
 
       - name: Build or reuse the image
         env:
@@ -199,11 +200,11 @@ jobs:
       - name: Free disk space
         uses: ./.github/actions/free-disk-space
 
-      - name: Log in to the registry
-        uses: ./.github/actions/log-in-to-registry
-
       - name: Clone the extensions
         uses: ./.github/actions/clone-extensions
+
+      - name: Log in to the registry
+        uses: ./.github/actions/log-in-to-registry
 
       - name: Check the GLB files of the converter
         run: bash ./.github/scripts/run-ci-script.bash ./ci/check-mesh-glbs.bash
@@ -254,11 +255,11 @@ jobs:
       - name: Free disk space
         uses: ./.github/actions/free-disk-space
 
-      - name: Log in to the registry
-        uses: ./.github/actions/log-in-to-registry
-
       - name: Clone the extensions
         uses: ./.github/actions/clone-extensions
+
+      - name: Log in to the registry
+        uses: ./.github/actions/log-in-to-registry
 
       - name: Test the workspaces
         env:
@@ -302,6 +303,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
+      actions: read
       contents: read
       packages: write
     steps:
@@ -309,6 +311,17 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # A run keeps its number when it is started again, so an older run never puts its images over those that a newer run of the same branch has published.
+      - name: Check that no newer run has published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          OPENROSDE_CI_NEWEST_RUN_NUMBER="$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow ci.yml --branch "${GITHUB_REF_NAME}" --status success --limit 1 --json number --jq '.[0].number // 0')"
+          if [ "${OPENROSDE_CI_NEWEST_RUN_NUMBER}" -gt "${GITHUB_RUN_NUMBER}" ]; then
+            echo "Error: The run ${OPENROSDE_CI_NEWEST_RUN_NUMBER} of '${GITHUB_REF_NAME}' has published newer images than this run ${GITHUB_RUN_NUMBER}."
+            exit 1
+          fi
 
       - name: Log in to the registry
         uses: ./.github/actions/log-in-to-registry

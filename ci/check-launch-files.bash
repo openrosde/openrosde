@@ -3,7 +3,7 @@
 # This script checks, inside the container of a setup, every launch entry point of its 'tmux' sessions, as part of the CI.
 # The entry points are the panes of the pane files that 'RUN-TMUX-SESSION.bash' opens for the setup, as 'scripts/load-extension-paths.bash' lists them in 'OPENROSDE_TMUX_PANES_FILES': the panes of the setup or else of its platform, of the active extensions, and of the core, in every layout, each with its own arguments.
 # 'roslaunch --files' resolves a launch file, its includes, packages, arguments, and conditions, and 'roslaunch --nodes' lists the nodes it would start, both without starting any node, so the check moves nothing.
-# On ROS 2, 'ros2 launch --show-args' loads a launch file, with its package, its arguments, and the launch files it includes, and prints its arguments without starting any node, which ROS 2 offers in place of both, so the node names are not compared there.
+# On ROS 2, 'resolve-launch-file.py' visits a launch file with its arguments, its conditions, and the launch files it includes, and looks for every program that it would run, without starting any, while the node names are not compared, since two nodes of one name do not stop each other there.
 # A pane that names no package runs the launch package of the platform, 'OPENROSDE_LAUNCH_PACKAGE', which the shell configuration of the setup or of its platform may change, as in a shell of the container.
 # The check fails when neither the setup nor its platform has a pane file, since its sessions would then open the panes of the core alone.
 # It also fails when two panes of one layout start a node of the same name, since the second one would shut the first one down, unless an allowlist names that node for that layout.
@@ -16,6 +16,9 @@
 # <robot-setup>: The setup whose entry points to check, selected in '.env.custom', such as 'ur5e-ros1', whose Catkin or colcon workspaces are already built, or 'openrosde-ros1' or 'openrosde-ros2' for the panes of the core alone on ROS 1 or ROS 2, with no platform.
 
 ################################################################################
+
+# Resolve the folder of the scripts of the CI, before the settings below name the folder of the container.
+OPENROSDE_CI_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Load the environment that a shell of the container has: the settings of the setup, the launch package of the platform, the shell configuration of the setup or of its platform, ROS, and the workspaces.
 source ${OPENROSDE_CONTAINER_ROOT_DIR}/scripts/load-openrosde-settings.bash ${OPENROSDE_CONTAINER_ROOT_DIR}
@@ -96,12 +99,13 @@ while read -r OPENROSDE_PANE_FILE OPENROSDE_PANE_ARGS; do
   fi
   OPENROSDE_CHECKED_LAUNCH_COUNT=$((OPENROSDE_CHECKED_LAUNCH_COUNT + 1))
   if [ "${OPENROSDE_ROS_VERSION}" = "2" ]; then
-    if ! ros2 launch --show-args ${OPENROSDE_PANE_PACKAGE} "${OPENROSDE_PANE_LAUNCH_WORDS[@]}" < /dev/null > /dev/null; then
+    if ! OPENROSDE_RESOLVE_REPORT="$(python3 "${OPENROSDE_CI_DIR}/resolve-launch-file.py" ${OPENROSDE_PANE_PACKAGE} "${OPENROSDE_PANE_LAUNCH_WORDS[@]}" < /dev/null)"; then
+      echo "${OPENROSDE_RESOLVE_REPORT}" | grep '^Error'
       echo "Failed to resolve '${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH}'."
       OPENROSDE_FAILED_LAUNCH_FILES="${OPENROSDE_FAILED_LAUNCH_FILES}"$'\n'"  - ${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH}"
     else
       OPENROSDE_LAUNCH_NODE_NAMES["${OPENROSDE_PANE_ENTRY}"]=""
-      echo "Resolved '${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH}'."
+      echo "Resolved '${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH}', which starts $(echo "${OPENROSDE_RESOLVE_REPORT}" | tail -n 1)."
     fi
   elif ! roslaunch --files ${OPENROSDE_PANE_PACKAGE} "${OPENROSDE_PANE_LAUNCH_WORDS[@]}" < /dev/null > /dev/null; then
     echo "Failed to resolve '${OPENROSDE_PANE_PACKAGE} ${OPENROSDE_PANE_LAUNCH}'."
@@ -188,7 +192,7 @@ if [ "${OPENROSDE_CHECKED_LAUNCH_COUNT}" -eq 0 ]; then
 fi
 echo "Checked ${OPENROSDE_CHECKED_LAUNCH_COUNT} launch entry points of '$1'."
 if [ "${OPENROSDE_ROS_VERSION}" = "2" ]; then
-  echo "Left out the node names of the ${OPENROSDE_CHECKED_LAYOUT_COUNT} layouts of '$1', which ROS 2 cannot list without starting the nodes."
+  echo "Left out the node names of the ${OPENROSDE_CHECKED_LAYOUT_COUNT} layouts of '$1', since two nodes of one name do not stop each other on ROS 2."
 else
   echo "Checked the node names of ${OPENROSDE_CHECKED_LAYOUT_COUNT} layouts of '$1'."
 fi

@@ -400,14 +400,23 @@ openrosde-test-add-stub git
 
 ################################################################################
 
-# Check the tags that may be published.
+# Check the tags that may be published, of images that the registry does not hold yet.
 OPENROSDE_TEST_PUBLISH_REPORT=""
 for OPENROSDE_TEST_PUBLISHED_TAG in dev main v3.0.0 v3.0 v3.0.0-rc.1 feat-foo; do
-  openrosde-test-run bash ./ci/publish-ci-images.bash "${OPENROSDE_TEST_PUBLISHED_TAG}" openrosde-base-ros1
+  OPENROSDE_TEST_FAILING_CALL="imagetools inspect" openrosde-test-run bash ./ci/publish-ci-images.bash "${OPENROSDE_TEST_PUBLISHED_TAG}" openrosde-base-ros1
   OPENROSDE_TEST_PUBLISH_REPORT="${OPENROSDE_TEST_PUBLISH_REPORT}${OPENROSDE_TEST_PUBLISHED_TAG} ${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-calls | grep -c '^docker buildx imagetools create')"$'\n'
 done
 openrosde-test-check "publishes 'dev', 'main', and a release, and refuses any other tag" \
   "$(printf '%s\n' "dev 0 1" "main 0 1" "v3.0.0 0 1" "v3.0 1 0" "v3.0.0-rc.1 1 0" "feat-foo 1 0")" \
+  "${OPENROSDE_TEST_PUBLISH_REPORT%$'\n'}"
+OPENROSDE_TEST_PUBLISH_REPORT=""
+for OPENROSDE_TEST_MISSING_IMAGE in openrosde-base-ros2 nothing; do
+  OPENROSDE_TEST_FAILING_CALL="inspect ${OPENROSDE_TEST_REGISTRY}/${OPENROSDE_TEST_MISSING_IMAGE}:v3.0.0" OPENROSDE_CI_REGISTRY_IMAGE="${OPENROSDE_TEST_REGISTRY}" \
+    openrosde-test-run bash ./ci/publish-ci-images.bash v3.0.0 openrosde-base-ros1 openrosde-base-ros2
+  OPENROSDE_TEST_PUBLISH_REPORT="${OPENROSDE_TEST_PUBLISH_REPORT}${OPENROSDE_TEST_MISSING_IMAGE} missing: ${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-calls | grep -c '^docker buildx imagetools create') $(echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error')"$'\n'
+done
+openrosde-test-check "publishes the rest of a release that stopped halfway, and never a release again" \
+  "$(printf '%s\n' "openrosde-base-ros2 missing: 0 2 " "nothing missing: 1 0 Error: The images of the release 'v3.0.0' are published already, and a release never changes.")" \
   "${OPENROSDE_TEST_PUBLISH_REPORT%$'\n'}"
 
 ################################################################################
@@ -460,6 +469,13 @@ OPENROSDE_TEST_FAILING_CALL="generate-mesh-glbs.py" openrosde-test-run bash ./ci
 openrosde-test-check "fails before building the workspaces when the image holds no converter of robot meshes" \
   "$(printf '%s\n' "status 1" "Error: The converter of robot meshes, which the base images of OpenRoSDE hold in '/opt/mesh2glb', could not run in the image '${OPENROSDE_TEST_REGISTRY}/ur5e-devel:pipeline-7'." "0 builds")" \
   "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error'; echo "$(openrosde-test-print-calls | grep -c 'reset-ros-workspaces') builds")"
+cp "${OPENROSDE_TEST_STUB_DIR}/docker" "${OPENROSDE_TEST_WORK_DIR}/docker.before"
+sed -i 's#^case #[[ "$*" == *generate-mesh-glbs.py* ]] \&\& printf "pkg\\tarm.dae\\t0\\t0\\t0\\tERROR broken\\n"\n&#' "${OPENROSDE_TEST_STUB_DIR}/docker"
+openrosde-test-run bash ./ci/test-ros-workspaces.bash ur5e
+openrosde-test-check "fails before building the workspaces when the converter converts no mesh at all" \
+  "$(printf '%s\n' "status 1" "Error: The converter of robot meshes converted no mesh at all in the image '${OPENROSDE_TEST_REGISTRY}/ur5e-devel:pipeline-7'." "0 builds")" \
+  "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error'; echo "$(openrosde-test-print-calls | grep -c 'reset-ros-workspaces') builds")"
+cp "${OPENROSDE_TEST_WORK_DIR}/docker.before" "${OPENROSDE_TEST_STUB_DIR}/docker"
 OPENROSDE_TEST_FAILING_CALL="reset-ros-workspaces" openrosde-test-run bash ./ci/test-ros-workspaces.bash ur5e
 openrosde-test-check "runs no check when the workspaces fail to build, and keeps the logs of every workspace of the setup" \
   "$(printf '%s\n' "status 1" \
@@ -501,10 +517,12 @@ openrosde-test-check "fails when no template declares the setup" \
 
 # Check the core alone, in the base image, with no platform.
 openrosde-test-run bash ./ci/test-ros-workspaces.bash openrosde-ros1
-openrosde-test-check "tests the core alone on ROS 1 in the base image of ROS 1, with no platform and no extension" \
+openrosde-test-check "tests the core alone on ROS 1 in the user overlay on the base image of ROS 1, with no platform and no extension" \
   "$(printf '%s\n' "status 0" "OPENROSDE_ROBOT_PLATFORM=" "OPENROSDE_ROBOT_SETUP=" "OPENROSDE_ROBOT_EXTENSIONS=" \
-    "--env OPENROSDE_ROBOT_PLATFORM= --env OPENROSDE_ROBOT_SETUP= --env OPENROSDE_ROBOT_EXTENSIONS= --env OPENROSDE_CONTAINER_ROOT_DIR=/root/OpenRoSDE --env OPENROSDE_BUILD_JOBS= ${OPENROSDE_TEST_REGISTRY}/openrosde-base-ros1:pipeline-7 sleep infinity")" \
-  "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; grep '^OPENROSDE_ROBOT_' "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"; openrosde-test-print-calls | grep '^docker create ' | grep -o -e '--env OPENROSDE_ROBOT_PLATFORM=.*')"
+    "--env OPENROSDE_ROBOT_PLATFORM= --env OPENROSDE_ROBOT_SETUP= --env OPENROSDE_ROBOT_EXTENSIONS= --env OPENROSDE_CONTAINER_ROOT_DIR=/root/OpenRoSDE --env OPENROSDE_BUILD_JOBS= openrosde-local/openrosde-ros1/user-devel:latest sleep infinity" \
+    "overlay on ${OPENROSDE_TEST_REGISTRY}/openrosde-base-ros1:pipeline-7 with noetic")" \
+  "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; grep '^OPENROSDE_ROBOT_' "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"; openrosde-test-print-calls | grep '^docker create ' | grep -o -e '--env OPENROSDE_ROBOT_PLATFORM=.*'
+    openrosde-test-print-calls | sed -n 's#^docker build .*OPENROSDE_PLATFORM_IMAGE=\([^ ]*\) .*OPENROSDE_ROS_DISTRO=\([^ ]*\) -f ./docker/user-devel/Dockerfile .*#overlay on \1 with \2#p')"
 
 ################################################################################
 

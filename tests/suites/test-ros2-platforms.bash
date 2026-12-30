@@ -183,21 +183,28 @@ openrosde-test-select-template "${OPENROSDE_TEST_FOO_DIR}/env/foo-ros2.env"
 
 ################################################################################
 
-# Check the launch entry points of the platform on ROS 2, which 'ros2 launch --show-args' resolves without starting any node.
+# Check the launch entry points of the platform on ROS 2, with a stand-in for the script that resolves them, which needs ROS 2.
+openrosde-test-write-file ci/resolve-launch-file.py \
+  "import os, sys" \
+  "call = ' '.join(['resolve', *sys.argv[1:]])" \
+  "print(call, file=open(os.environ['OPENROSDE_TEST_COMMAND_LOG'], 'a'))" \
+  "failing_call = os.environ.get('OPENROSDE_TEST_FAILING_CALL')" \
+  "print('Error: no such file' if failing_call and failing_call in call else '3 programs')" \
+  "sys.exit(1 if failing_call and failing_call in call else 0)"
 openrosde-test-run env OPENROSDE_CONTAINER_ROOT_DIR="${OPENROSDE_TEST_ROOT_DIR}" bash ./ci/check-launch-files.bash foo-ros2
-openrosde-test-check "resolves every entry point of the platform and of the core on ROS 2 with 'ros2 launch --show-args', in the launch package of the platform, and no 'roslaunch'" \
-  "$(printf '%s\n' "status 0" "Checked 6 launch entry points of 'foo-ros2'." "Left out the node names of the 2 layouts of 'foo-ros2', which ROS 2 cannot list without starting the nodes." \
-    "ros2 launch --show-args openrosde_foo_launch foo_bringup_default_gazebo.launch.xml" \
-    "ros2 launch --show-args openrosde_foo_launch foo_rviz_default.launch.py use_sim_time:=false" \
-    "ros2 launch --show-args openrosde_launch flexbe_webui_default.launch.xml" "ros2 launch --show-args openrosde_launch rosbridge_server_default.launch.xml" \
-    "ros2 launch --show-args openrosde_launch rqt_suite_default.launch.xml" \
-    "ros2 launch --show-args openrosde_user_launch user_example_default.launch.xml" \
+openrosde-test-check "resolves every entry point of the platform and of the core on ROS 2, in the launch package of the platform, with no 'roslaunch'" \
+  "$(printf '%s\n' "status 0" "Checked 6 launch entry points of 'foo-ros2'." "Left out the node names of the 2 layouts of 'foo-ros2', since two nodes of one name do not stop each other on ROS 2." \
+    "resolve openrosde_foo_launch foo_bringup_default_gazebo.launch.xml" \
+    "resolve openrosde_foo_launch foo_rviz_default.launch.py use_sim_time:=false" \
+    "resolve openrosde_launch flexbe_webui_default.launch.xml" "resolve openrosde_launch rosbridge_server_default.launch.xml" \
+    "resolve openrosde_launch rqt_suite_default.launch.xml" \
+    "resolve openrosde_user_launch user_example_default.launch.xml" \
     "0 roslaunch calls")" \
-  "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep -E '^(Error|Checked|Left out)'; openrosde-test-print-calls | grep '^ros2 launch' | sort; echo "$(openrosde-test-print-calls | grep -c '^roslaunch') roslaunch calls")"
+  "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep -E '^(Error|Checked|Left out)'; openrosde-test-print-calls | grep '^resolve ' | sort; echo "$(openrosde-test-print-calls | grep -c '^roslaunch') roslaunch calls")"
 OPENROSDE_TEST_FAILING_CALL="foo_rviz_default" openrosde-test-run env OPENROSDE_CONTAINER_ROOT_DIR="${OPENROSDE_TEST_ROOT_DIR}" bash ./ci/check-launch-files.bash foo-ros2
-openrosde-test-check "fails when 'ros2 launch --show-args' cannot load an entry point" \
-  "$(printf '%s\n' "status 1" "  - openrosde_foo_launch foo_rviz_default.launch.py use_sim_time:=false")" \
-  "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^  - ')"
+openrosde-test-check "fails when an entry point does not resolve on ROS 2, and says why" \
+  "$(printf '%s\n' "status 1" "Error: no such file" "  - openrosde_foo_launch foo_rviz_default.launch.py use_sim_time:=false")" \
+  "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep -E '^(Error|  - )')"
 
 ################################################################################
 
@@ -209,10 +216,10 @@ mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros2/foo_bar_colc
 openrosde-test-select-template "${OPENROSDE_TEST_FOO_DIR}/env/foo-bar-ros2.env"
 openrosde-test-run env OPENROSDE_CONTAINER_ROOT_DIR="${OPENROSDE_TEST_ROOT_DIR}" bash ./ci/check-launch-files.bash foo-bar-ros2
 openrosde-test-check "names the workspace and the launch package of a robot whose name holds a '-' with '_', in the launch check and in a shell of the container" \
-  "$(printf '%s\n' "status 0" "ros2 launch --show-args openrosde_foo_bar_launch foo_bar_bringup_default_simulation.launch.xml" \
+  "$(printf '%s\n' "status 0" "resolve openrosde_foo_bar_launch foo_bar_bringup_default_simulation.launch.xml" \
     "workspaces: ./ros2/openrosde_colcon_ws ./${OPENROSDE_TEST_FOO_DIR}/ros2/foo_bar_colcon_ws ./${OPENROSDE_TEST_FOO_DIR}/ros2/abc_colcon_ws ./${OPENROSDE_TEST_FOO_DIR}/ros2/foo_colcon_ws ./ros2/user_colcon_ws" \
     "openrosde_foo_bar_launch")" \
-  "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; openrosde-test-print-calls | grep '^ros2 launch.*foo_bar'; openrosde-test-print-paths | grep '^workspaces:'
+  "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; openrosde-test-print-calls | grep '^resolve .*foo_bar'; openrosde-test-print-paths | grep '^workspaces:'
     openrosde-test-run bash -c 'export OPENROSDE_CONTAINER_ROOT_DIR="${PWD}" OPENROSDE_DOCKER_IMAGE_VERSION=def5678; source ./docker/openrosde-base/scripts/initialize-bash-shell.bash > /dev/null 2>&1; echo "${OPENROSDE_LAUNCH_PACKAGE}"'; echo "${OPENROSDE_TEST_OUTPUT}")"
 rm -r "${OPENROSDE_TEST_ROOT_DIR:?}/${OPENROSDE_TEST_FOO_DIR}/env/foo-bar-ros2.env" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/tmux/foo-bar-ros2.panes" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros2/foo_bar_colcon_ws" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros2/abc_colcon_ws"
 openrosde-test-select-template "${OPENROSDE_TEST_FOO_DIR}/env/foo-ros2.env"
@@ -226,10 +233,10 @@ grep -E '^OPENROSDE_ROS_(VERSION|DISTRO)=' "${OPENROSDE_TEST_ROOT_DIR}/env/openr
 openrosde-test-run env OPENROSDE_CONTAINER_ROOT_DIR="${OPENROSDE_TEST_ROOT_DIR}" bash ./ci/check-launch-files.bash openrosde-ros2
 openrosde-test-check "checks the panes of the core alone on ROS 2, with no platform" \
   "$(printf '%s\n' "status 0" "Checked 4 launch entry points of 'openrosde-ros2'." \
-    "ros2 launch --show-args openrosde_launch flexbe_webui_default.launch.xml" "ros2 launch --show-args openrosde_launch rosbridge_server_default.launch.xml" \
-    "ros2 launch --show-args openrosde_launch rqt_suite_default.launch.xml" \
-    "ros2 launch --show-args openrosde_user_launch user_example_default.launch.xml")" \
-  "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep -E '^(Error|Checked)'; openrosde-test-print-calls | grep '^ros2 launch' | sort)"
+    "resolve openrosde_launch flexbe_webui_default.launch.xml" "resolve openrosde_launch rosbridge_server_default.launch.xml" \
+    "resolve openrosde_launch rqt_suite_default.launch.xml" \
+    "resolve openrosde_user_launch user_example_default.launch.xml")" \
+  "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep -E '^(Error|Checked)'; openrosde-test-print-calls | grep '^resolve ' | sort)"
 cp "${OPENROSDE_TEST_WORK_DIR}/env.custom.before" "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"
 
 ################################################################################
@@ -303,12 +310,14 @@ export CI=true OPENROSDE_CI_IMAGE_REGISTRY="${OPENROSDE_TEST_REGISTRY}" OPENROSD
 unset JOB_CPUS
 rm -f "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"
 OPENROSDE_CI_ROBOT_MODEL_ARGS=--fragments openrosde-test-run bash ./ci/test-ros-workspaces.bash openrosde-ros2
-openrosde-test-check "tests the core alone on ROS 2 in the base image of ROS 2, gives the meshes of its distribution their GLBs before building, and passes the arguments of the robot model check" \
+openrosde-test-check "tests the core alone on ROS 2 in the user overlay on the base image of ROS 2, gives the meshes of its distribution their GLBs before building, and passes the arguments of the robot model check" \
   "$(printf '%s\n' "status 0" "OPENROSDE_ROBOT_PLATFORM=" "OPENROSDE_ROBOT_SETUP=" "OPENROSDE_ROBOT_EXTENSIONS=" "OPENROSDE_ROS_VERSION=2" "OPENROSDE_ROS_DISTRO=lyrical" \
     "Testing the core alone on ROS 2, with no platform and no extension." \
-    "${OPENROSDE_TEST_REGISTRY}/openrosde-base-ros2:pipeline-7 sleep infinity" \
+    "overlay on ${OPENROSDE_TEST_REGISTRY}/openrosde-base-ros2:pipeline-7 with lyrical" \
+    "openrosde-local/openrosde-ros2/user-devel:latest sleep infinity" \
     "glbs of lyrical" "reset" "check-robot-model.bash --fragments")" \
   "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; grep '^OPENROSDE_RO' "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Testing'
+    openrosde-test-print-calls | sed -n 's#^docker build .*OPENROSDE_PLATFORM_IMAGE=\([^ ]*\) .*OPENROSDE_ROS_DISTRO=\([^ ]*\) -f ./docker/user-devel/Dockerfile .*#overlay on \1 with \2#p'
     openrosde-test-print-calls | grep '^docker create ' | grep -o '[^ ]* sleep infinity$'
     openrosde-test-print-calls | sed -n -e "s#^docker exec openrosde-ci-openrosde-ros2 /opt/mesh2glb/.* /opt/ros/\([a-z]*\)/share .*#glbs of \1#p" -e 's#^docker exec openrosde-ci-openrosde-ros2 bash -c source .*reset-ros-workspaces.bash$#reset#p' -e 's#^docker exec openrosde-ci-openrosde-ros2 bash /root/OpenRoSDE/ci/\(check-robot-model.bash.*\)$#\1#p')"
 rm -f "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"
