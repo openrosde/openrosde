@@ -50,6 +50,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Breaking:** `RUN-TERMINATOR-TERMINAL.bash` and the Terminator layouts are gone, since a `tmux` session opens the same panes from the pane files (#3).
   Migration: run `bash ./RUN-TMUX-SESSION.bash` with the same layout, and move the commands of a Terminator layout of your own to `tmux/<setup>.panes`, as `docs/extensions.md` describes.
 - The image `openrosde-mesh2glb` is gone, since both base images now hold the converter of robot meshes in `/opt/mesh2glb/`, with a Python environment of its own (#27).
+- `SETUP-DEVEL-MACHINE.bash` no longer removes the retired `nvidia-docker` with every container that used it, since the Nvidia Container Toolkit replaced it long ago.
 - The files that only GitLab CI used are gone, the two pipelines and the script that generated them, since `.github/scripts/print-ci-matrices.bash` lists the jobs of the platforms and the setups itself (#13).
 
 ### Fixed
