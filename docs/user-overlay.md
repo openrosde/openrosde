@@ -2,12 +2,12 @@
 
 The **user overlay** is Layer 3 of the OpenRoSDE image stack:
 
-- **Layer 1**, `openrosde-base`: shared Ubuntu 20.04, ROS Noetic, Gazebo, and FlexBE toolchain, built once and shared by all platforms, or `openrosde-base-ros2` for a platform on ROS 2, as [ROS 2](ros2.md) describes.
+- **Layer 1**, `openrosde-base-ros1`: shared Ubuntu 20.04, ROS Noetic, Gazebo, and FlexBE toolchain, built once and shared by all platforms, or `openrosde-base-ros2` for a platform on ROS 2, as [ROS 2](ros2.md) describes.
 - **Layer 2**, `<platform>-devel`: robot-specific packages for the platform selected by `OPENROSDE_ROBOT_PLATFORM`, pulled from the registry.
 - **Layer 3**, `user-devel`: your customization layer, always built locally on top of Layer 2, or on top of the last Docker layer of the active extensions, as [Extensions](extensions.md) describes.
 
 ```
-openrosde-base (L1)  ->  <platform>-devel (L2)  ->  user-devel (L3, this layer)
+openrosde-base-ros1 (L1)  ->  <platform>-devel (L2)  ->  user-devel (L3, this layer)
 ```
 
 It lets you add your own ROS packages, system dependencies, and environment variables without forking OpenRoSDE or touching any platform files, and the tab `user` of every `tmux` session runs its starter.
@@ -20,9 +20,9 @@ The user overlay is platform-agnostic: the same overlay rebuilds on top of which
 | --- | --- |
 | [`docker/user-devel/Dockerfile`](../docker/user-devel/Dockerfile) | User Docker layer. Add your `apt-get` or `pip3` dependencies here. |
 | [`docker/docker-compose-user.yaml`](../docker/docker-compose-user.yaml) | User Docker Compose overlay. Add extra `environment:` and `volumes:` here. |
-| [`ros/user_catkin_ws/`](../ros/user_catkin_ws/) | User Catkin workspace. Drop your packages under `src/`. |
-| [`ros/user_catkin_ws/src/openrosde_user_launch/`](../ros/user_catkin_ws/src/openrosde_user_launch/) | Starter launch package with `user_example_default.launch` and a `config/` directory (`rviz/`, `maps/`) for your assets. |
-| [`ros/user_catkin_ws/src/openrosde_user_behaviors/`](../ros/user_catkin_ws/src/openrosde_user_behaviors/) | Starter FlexBE behaviors package with `User Example Behavior`. |
+| [`ros1/user_catkin_ws/`](../ros1/user_catkin_ws/) | User Catkin workspace. Drop your packages under `src/`. |
+| [`ros1/user_catkin_ws/src/openrosde_user_launch/`](../ros1/user_catkin_ws/src/openrosde_user_launch/) | Starter launch package with `user_example_default.launch` and a `config/` directory (`rviz/`, `maps/`) for your assets. |
+| [`ros1/user_catkin_ws/src/openrosde_user_behaviors/`](../ros1/user_catkin_ws/src/openrosde_user_behaviors/) | Starter FlexBE behaviors package with `User Example Behavior`. |
 | [`ros2/user_colcon_ws/src/openrosde_user_launch/`](../ros2/user_colcon_ws/src/openrosde_user_launch/) | Starter launch package of the platforms on ROS 2, with `user_example_default.launch.xml`, which a colcon workspace builds, as [ROS 2](ros2.md) describes. |
 | [`env/user.env`](../env/user.env) | User overlay environment template (reference only). |
 
@@ -39,7 +39,7 @@ bash ./RUN-DOCKER-CONTAINER.bash
 Inside the container, build the workspaces of the core, the platform, the active extensions, and the user overlay:
 
 ```shell
-openrosde-reset-catkin-workspaces
+openrosde-reset-ros-workspaces
 ```
 
 Then check that the user package is discoverable:
@@ -55,35 +55,31 @@ To run your user-overlay launches alongside the full platform stack, open the `t
 bash ./RUN-TMUX-SESSION.bash
 ```
 
-Its tab `user` runs `openrosde_user_launch:user_example_default.launch`, or `user_example_default.launch.xml` on ROS 2, beside a shell in the container, from the panes of the core in `tmux/openrosde.panes` or `tmux/openrosde-ros2.panes`, as [Advanced Usage](advanced-usage.md) describes.
+Its tab `user` runs `openrosde_user_launch:user_example_default.launch`, or `user_example_default.launch.xml` on ROS 2, beside a shell in the container, from the panes of the core in `tmux/openrosde-ros1.panes` or `tmux/openrosde-ros2.panes`, as [Advanced Usage](advanced-usage.md) describes.
 Each pane waits for a key before it launches, so the starter runs only when you ask for it.
-
-Until [#3](https://github.com/openrosde/openrosde/issues/3) removes Terminator, the Terminator layout of the platform still opens with `bash ./RUN-TERMINATOR-TERMINAL.bash`.
-Number 12 (`terminal25`) of every platform layout is pre-wired to `openrosde_user_launch:user_example_default.launch`, and the spare panes, Numbers 8 to 11, are free shells where you can run any additional user-overlay command.
-To replace the pre-wired entry, edit the `terminator/<platform>.config` of the platform and update the `command =` line under `[[[terminal25]]]`.
 
 In the FlexBE App on ROS 1, which the tab `tools` starts, load and execute `User Example Behavior` to confirm the FlexBE setup.
 
 ## ➕ Adding Your Own ROS Package
 
-1. Create your package under [`ros/user_catkin_ws/src/`](../ros/user_catkin_ws/src/) (you can also `git clone` an existing package there).
+1. Create your package under [`ros1/user_catkin_ws/src/`](../ros1/user_catkin_ws/src/) (you can also `git clone` an existing package there).
 2. Inside the container, rebuild the user workspace:
 
     ```shell
-    openrosde-build-catkin-workspaces
+    openrosde-build-ros-workspaces
     ```
 
 3. Source the new package and run it:
 
     ```shell
-    source "${OPENROSDE_CONTAINER_ROOT_DIR}/ros/user_catkin_ws/devel/setup.bash"
+    source "${OPENROSDE_CONTAINER_ROOT_DIR}/ros1/user_catkin_ws/devel/setup.bash"
     rosrun <your_package> <your_node>
     ```
 
 The user workspace is automatically:
 
-- Sourced at container startup ([`source-catkin-workspaces.bash`](../docker/openrosde-base/scripts/source-catkin-workspaces.bash)).
-- Rebuilt by `openrosde-reset-catkin-workspaces` ([`reset-catkin-workspaces.bash`](../docker/openrosde-base/scripts/reset-catkin-workspaces.bash)).
+- Sourced at container startup ([`source-ros-workspaces.bash`](../docker/openrosde-base/scripts/source-ros-workspaces.bash)).
+- Rebuilt by `openrosde-reset-ros-workspaces` ([`reset-ros-workspaces.bash`](../docker/openrosde-base/scripts/reset-ros-workspaces.bash)).
 - Added to `ROS_PACKAGE_PATH` ([`initialize-bash-shell.bash`](../docker/openrosde-base/scripts/initialize-bash-shell.bash)).
 
 ## ➕ Adding a System Dependency

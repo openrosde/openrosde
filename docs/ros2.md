@@ -11,7 +11,7 @@ config:
 ---
 flowchart TD
     template["Template of the platform<br/>'env/#lt;platform#gt;.env'"]
-    template -->|"'OPENROSDE_ROS_VERSION=1' (default)"| ros1["'openrosde-base'<br/>Ubuntu 20.04, ROS Noetic<br/>'ros/#lt;name#gt;_catkin_ws', 'roslaunch'"]
+    template -->|"'OPENROSDE_ROS_VERSION=1' (default)"| ros1["'openrosde-base-ros1'<br/>Ubuntu 20.04, ROS Noetic<br/>'ros1/#lt;name#gt;_catkin_ws', 'roslaunch'"]
     template -->|"'OPENROSDE_ROS_VERSION=2'"| ros2["'openrosde-base-ros2'<br/>Ubuntu 26.04, ROS 2 Lyrical<br/>'ros2/#lt;name#gt;_colcon_ws', 'ros2 launch'"]
     ros1 --> bridge["'rosbridge' on port 9090<br/>with the file service of the robot model"]
     ros2 --> bridge
@@ -31,24 +31,23 @@ OPENROSDE_ROS_DISTRO=lyrical
 | Item | ROS 1 | ROS 2 |
 | --- | --- | --- |
 | Settings | `OPENROSDE_ROS_VERSION=1`, `OPENROSDE_ROS_DISTRO=noetic`, the defaults of `.env` | `OPENROSDE_ROS_VERSION=2`, `OPENROSDE_ROS_DISTRO=lyrical`, set by the template |
-| Base image | `openrosde-base`: Ubuntu 20.04, ROS Noetic, CUDA 11.2, Gazebo Classic | `openrosde-base-ros2`: Ubuntu 26.04, ROS 2 Lyrical Luth, Gazebo Jetty through `ros_gz` |
-| Workspaces | `ros/<name>_catkin_ws`, built with `catkin build` | `ros2/<name>_colcon_ws`, built with `colcon build` |
-| Workspaces of the core | `ros/openrosde_catkin_ws` and `ros/user_catkin_ws` | `ros2/openrosde_colcon_ws` and `ros2/user_colcon_ws` |
+| Base image | `openrosde-base-ros1`: Ubuntu 20.04, ROS Noetic, CUDA 11.2, Gazebo Classic | `openrosde-base-ros2`: Ubuntu 26.04, ROS 2 Lyrical Luth, Gazebo Jetty through `ros_gz` |
+| Workspaces | `ros1/<name>_catkin_ws`, built with `catkin build` | `ros2/<name>_colcon_ws`, built with `colcon build` |
+| Workspaces of the core | `ros1/openrosde_catkin_ws` and `ros1/user_catkin_ws` | `ros2/openrosde_colcon_ws` and `ros2/user_colcon_ws` |
 | Launch files | `roslaunch`, `.launch` | `ros2 launch`, `.launch.xml` or `.launch.py` |
-| Panes of the core | `tmux/openrosde.panes` | `tmux/openrosde-ros2.panes` |
-| Network | A ROS master, at `OPENROSDE_ROS_MASTER_HOSTNAME` | No master: the domain `OPENROSDE_ROS_DOMAIN_ID` and the discovery of ROS 2 |
+| Panes of the core | `tmux/openrosde-ros1.panes` | `tmux/openrosde-ros2.panes` |
+| Network | A ROS master, at `OPENROSDE_ROS_REMOTE_HOSTNAME` | No master: the domain `OPENROSDE_ROS2_DOMAIN_ID` and the discovery of ROS 2 |
 | Robot model | `robot_description` as a parameter, `file_server/GetBinaryFile` | `robot_description` as a transient local topic, `file_server2/srv/GetBinaryFile` |
 | FlexBE | Behavior engine and FlexBE App | Behavior engine and FlexBE WebUI, built from its submodule, which supersedes the FlexBE App |
-| Terminator | Layouts of the platform, until [#3](https://github.com/openrosde/openrosde/issues/3) removes them | None, `RUN-TMUX-SESSION.bash` only |
 
-Both base images share the helper scripts of `docker/openrosde-base/scripts/`, which read the ROS of the platform from the settings, so the shell functions keep their names on ROS 2, such as `openrosde-build-catkin-workspaces`, which builds the colcon workspaces there.
+Both base images share the helper scripts of `docker/openrosde-base/scripts/`, which read the ROS of the platform from the settings, so the shell functions keep their names on ROS 2, such as `openrosde-build-ros-workspaces`, which builds the colcon workspaces there.
 `scripts/load-extension-paths.bash` derives `OPENROSDE_BASE_IMAGE_NAME`, `OPENROSDE_ROS_WORKSPACE_FOLDER`, and `OPENROSDE_ROS_WORKSPACE_SUFFIX` from `OPENROSDE_ROS_VERSION`, and the entry scripts stop on any version other than `1` or `2`.
 
 ## ➕ Adding a Platform on ROS 2
 
 A platform on ROS 2 takes the layout of any platform, as the [Extensions](extensions.md) guide describes, with these differences:
 
-1. Its template `env/<platform>.env` sets `OPENROSDE_ROS_VERSION=2` and `OPENROSDE_ROS_DISTRO=lyrical`, and may set `OPENROSDE_ROS_DOMAIN_ID`.
+1. Its template `env/<platform>.env` sets `OPENROSDE_ROS_VERSION=2` and `OPENROSDE_ROS_DISTRO=lyrical`, and may set `OPENROSDE_ROS2_DOMAIN_ID`.
 2. Its `docker/<platform>-devel/Dockerfile` builds on `ARG OPENROSDE_BASE_IMAGE=ghcr.io/openrosde/openrosde-base-ros2:main`, which the build and the CI replace with the base image of ROS 2.
 3. Its packages live in colcon workspaces, `ros2/<name>_colcon_ws/src/`, with the sources that no distribution releases as Git submodules pinned by commit, and patches for Lyrical in `patches/ros2/<name>_colcon_ws/src/<submodule>/`.
 4. Its panes in `tmux/<platform>.panes` name launch files of ROS 2, such as `turtlebot3_bringup_default_gazebo.launch.py`, in its launch package.
@@ -61,16 +60,16 @@ The loader then takes the workspaces, the Docker Compose overlay, and the panes 
 
 ROS 2 has no master, so the shell of the container sets the domain and the discovery instead:
 
-- `local_mode` keeps the discovery on this machine, with `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`, the default when `OPENROSDE_ROS_MASTER_HOSTNAME` is `localhost`.
-- `remote_mode` extends it to the local network, with `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET` and the robot as a static peer in `ROS_STATIC_PEERS`, from `OPENROSDE_ROS_MASTER_HOSTNAME`.
-- `ROS_DOMAIN_ID` comes from `OPENROSDE_ROS_DOMAIN_ID`, `0` by default, which the robot must share.
+- `local_mode` keeps the discovery on this machine, with `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`, the default when `OPENROSDE_ROS_REMOTE_HOSTNAME` is `localhost`.
+- `remote_mode` extends it to the local network, with `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET` and the robot as a static peer in `ROS_STATIC_PEERS`, from `OPENROSDE_ROS_REMOTE_HOSTNAME`.
+- `ROS_DOMAIN_ID` comes from `OPENROSDE_ROS2_DOMAIN_ID`, `0` by default, which the robot must share.
 
 > [!IMPORTANT]
 > The nodes of the robot must run the same middleware as the container, Fast DDS by default, in the same domain, and a ROS 2 distribution whose messages match those of Lyrical.
 
 ## 🧱 Colcon Workspaces
 
-- `openrosde-reset-catkin-workspaces` updates `rosdep` for Lyrical, removes the `build/`, `install/`, and `log/` spaces of every colcon workspace, then builds them all in order, and `openrosde-build-catkin-workspaces` builds them again.
+- `openrosde-reset-ros-workspaces` updates `rosdep` for Lyrical, removes the `build/`, `install/`, and `log/` spaces of every colcon workspace, then builds them all in order, and `openrosde-build-ros-workspaces` builds them again.
 - `colcon build` runs without `--symlink-install`, since the file service of the robot model refuses a file whose real path leaves the share folder of its package, which a symbolic link into `src/` does.
 - A colcon workspace serves its meshes from its install space, so build it again after `bash ./scripts/generate-mesh-glbs.bash` adds a GLB, as [Robot Models](robot-models.md) describes.
 - `OPENROSDE_BUILD_JOBS` caps the packages that `colcon build` builds at once, and the jobs of `make` while the load stays below it.
@@ -79,8 +78,8 @@ ROS 2 has no master, so the shell of the container sets the domain and the disco
 
 - `build-base-ros2-image-job` builds or reuses `openrosde-base-ros2`, whose sources are `docker/openrosde-base-ros2/` and the shared scripts of `docker/openrosde-base/scripts/`, and the image of a platform on ROS 2 builds on it.
 - `test-core-ros2-workspaces-job` tests the core alone on ROS 2, with the settings of `env/openrosde-ros2.env`, and `robot-model-fragments-job` tests it again through a `rosbridge` that splits every message above 1,000,000 bytes into `fragment` messages, which the check reassembles byte for byte.
-- `gitlab-ci/check-launch-files.bash` loads every launch entry point of the panes with `ros2 launch --show-args`, which starts no node, while the node names of two panes are not compared, since ROS 2 cannot list them without starting the nodes.
-- `gitlab-ci/check-no-motion.bash` also fails on any `ros2 launch` beyond `--show-args`, `--show-arguments`, `-s`, `--print`, `--print-description`, or `-p`, and on any `ros2 run`, `ros2 topic pub`, `ros2 service call`, `ros2 action send_goal`, `ros2 bag play`, or `ros2 lifecycle set`, apart from the simulations that an allowlist names.
+- `ci/check-launch-files.bash` loads every launch entry point of the panes with `ros2 launch --show-args`, which starts no node, while the node names of two panes are not compared, since ROS 2 cannot list them without starting the nodes.
+- `ci/check-no-motion.bash` also fails on any `ros2 launch` beyond `--show-args`, `--show-arguments`, `-s`, `--print`, `--print-description`, or `-p`, and on any `ros2 run`, `ros2 topic pub`, `ros2 service call`, `ros2 action send_goal`, `ros2 bag play`, or `ros2 lifecycle set`, apart from the simulations that an allowlist names.
 
 ## 📌 Pinned Versions
 
@@ -95,5 +94,4 @@ ROS 2 has no master, so the shell of the container sets the domain and the disco
 
 - No FlexBE App is released for ROS 2 Lyrical, so ROS 2 takes the [FlexBE WebUI](https://github.com/FlexBE/flexbe_webui), its successor, built from the submodule `ros2/openrosde_colcon_ws/src/flexbe_webui` with the dependencies that the image installs, and started by the first pane of the window `tools` with `openrosde_launch:flexbe_webui_default.launch.xml`.
 - The WebUI opens in a desktop window, or, with `headless:=true`, in any browser at `http://127.0.0.1:8000`, whose address and port the arguments `host` and `port` change.
-- The platforms on ROS 2 have no Terminator layout, and `RUN-TERMINATOR-TERMINAL.bash` points to `RUN-TMUX-SESSION.bash` for them.
 - The first platform on ROS 2 is `turtlebot3-ros2` of `openrosde-platform-turtlebot3`, while the other canonical platforms run on ROS 1.

@@ -59,7 +59,7 @@ Set up the environment of the Ubuntu development machine with the following inst
     bash ./SETUP-DEVEL-MACHINE.bash
     ```
 
-    The execution of `SETUP-DEVEL-MACHINE.bash` requires `sudo` permissions to install the tools that allow virtualization, i.e., [Docker](https://www.docker.com/) (with [Docker Compose](https://github.com/docker/compose)) and [Nvidia Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/index.html), together with [`tmux`](https://github.com/tmux/tmux/wiki), [`vcstool`](https://github.com/dirk-thomas/vcstool), and [Terminator](https://gnometerminator.blogspot.com/) until [#3](https://github.com/openrosde/openrosde/issues/3) removes it.
+    The execution of `SETUP-DEVEL-MACHINE.bash` requires `sudo` permissions to install the tools that allow virtualization, i.e., [Docker](https://www.docker.com/) (with [Docker Compose](https://github.com/docker/compose)) and [Nvidia Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/index.html), together with [`tmux`](https://github.com/tmux/tmux/wiki) and [`vcstool`](https://github.com/dirk-thomas/vcstool).
     System changes made with `sudo` are kept to a strict minimum.
 4. Reboot the system (or log out and back in) for the changes to users and groups to take effect:
 
@@ -70,7 +70,7 @@ Set up the environment of the Ubuntu development machine with the following inst
 > [!NOTE]
 > The `SETUP-DEVEL-MACHINE.bash` script is divided into two parts: system-wide installations (with `sudo`) and local user environment setup (without `sudo`).
 > The system-wide part makes changes that require a reboot or re-login to take effect.
-> However, if your system already has the necessary tools installed (Docker, Nvidia Container Toolkit, `tmux`, `vcstool`, and Terminator), you can skip the script and manually run `bash ./scripts/update-git-submodules.bash` from the OpenRoSDE root directory to initialize the Git submodules and apply patches.
+> However, if your system already has the necessary tools installed (Docker, Nvidia Container Toolkit, `tmux`, and `vcstool`), you can skip the script and manually run `bash ./scripts/update-git-submodules.bash` from the OpenRoSDE root directory to initialize the Git submodules and apply patches.
 
 > [!NOTE]
 > You do not need to reboot if your local user has already been added to the `docker` group.
@@ -107,7 +107,7 @@ Create a virtual environment using Docker (= Docker image) on the Ubuntu develop
     bash ./BUILD-DOCKER-IMAGE.bash #[docker-project]
     ```
 
-    This script pulls or builds the shared base image (`openrosde-base`), the converter of robot meshes (`openrosde-mesh2glb`), and the platform-specific image (`${OPENROSDE_ROBOT_PLATFORM}-devel`), builds the Docker layers of the extensions and the user overlay, then gives every robot mesh its GLB file, as [Robot Models](robot-models.md) describes.
+    This script pulls or builds the shared base image (`openrosde-base-ros1`, or `openrosde-base-ros2` for a platform on ROS 2) and the platform-specific image (`${OPENROSDE_ROBOT_PLATFORM}-devel`), builds the Docker layers of the extensions and the user overlay, then gives every robot mesh its GLB file, as [Robot Models](robot-models.md) describes.
     The registry serves the images without a login.
 
 > [!NOTE]
@@ -142,8 +142,8 @@ Enter a virtual instance of the Docker image (= Docker container) on the Ubuntu 
     openrosde-initialize-new-container
     ```
 
-    This function calls several scripts to download the required datasets and build the ROS environment (= Catkin workspace) inside the Docker container.
-    It will remove any existing Catkin workspace and build a new one inside `${OPENROSDE_CONTAINER_ROOT_DIR}/ros/`.
+    This function calls several scripts to download the required datasets and build the ROS environment (= Catkin or colcon workspaces) inside the Docker container.
+    It will remove any existing build of the workspaces and build them again inside `${OPENROSDE_CONTAINER_ROOT_DIR}/ros1/` on ROS 1, or `${OPENROSDE_CONTAINER_ROOT_DIR}/ros2/` on ROS 2.
     It will also automatically source the newly built ROS environment.
 3. From there, you have everything ready to start using OpenRoSDE to develop new features.
 4. Use `Ctrl+d` to exit the container at any time.
@@ -178,8 +178,5 @@ Run the terminals of the platform together in a [`tmux`](https://github.com/tmux
     Its first pane shows the OpenRoSDE wordmark and how to use the tabs and the panes, which `openrosde-help` prints again in any shell of the container.
 3. Each pane that runs a launch file waits for a key before it launches anything, as [Advanced Usage](advanced-usage.md) shows, so you choose when each one starts.
 4. Press `Ctrl+b` then `d` to detach from the session, which keeps running, and run the same command again to attach to it.
-
-> [!NOTE]
-> The Terminator layout of earlier releases still opens with `bash ./RUN-TERMINATOR-TERMINAL.bash #[docker-project] #[terminator-layout]`, until [#3](https://github.com/openrosde/openrosde/issues/3) removes it.
 
 For the tabs, the panes, and the other advanced features, refer to the [Advanced Usage](advanced-usage.md) guide.

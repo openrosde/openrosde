@@ -12,7 +12,7 @@ OpenRoSDE treats every extension the same way, and only what an extension holds 
 
 | Kind | What it holds | Named after | Example name |
 | --- | --- | --- | --- |
-| Platform | One robot as sold, with its public drivers: `env/<platform>.env`, `docker/<platform>-devel/`, `ros/<platform>_catkin_ws/` | The robot, lowercase, without its maker | `openrosde-platform-ur5e` |
+| Platform | One robot as sold, with its public drivers: `env/<platform>.env`, `docker/<platform>-devel/`, `ros1/<platform>_catkin_ws/` | The robot, lowercase, without its maker | `openrosde-platform-ur5e` |
 | Device | One upstream driver of hardware anyone can buy, such as a gripper, a camera, or an input device, with every model that driver supports, and naming no robot | The driver | `openrosde-device-realsense` |
 | Extension | Anything else added beside a platform, such as the bindings of a product, the packages of a lab, or the setups of a company | Its owner or its purpose | `my-lab-packages` |
 
@@ -35,14 +35,13 @@ extensions/<extension>/
   env/<platform>.env                     # Platform template, the default setup, which declares 'OPENROSDE_ROBOT_PLATFORM=<platform>' and 'OPENROSDE_ROBOT_SETUP=<platform>' (platforms only).
   env/<setup>.env                        # Setup template, which declares 'OPENROSDE_ROBOT_SETUP=<setup>', its platform, and its extensions (optional).
   env/<setup>.repos                      # Repositories of the setup for 'vcstool' (optional).
-  docker/<platform>-devel/Dockerfile     # Platform image, built on 'openrosde-base', or on 'openrosde-base-ros2' for a platform on ROS 2 (platforms only).
+  docker/<platform>-devel/Dockerfile     # Platform image, built on 'openrosde-base-ros1', or on 'openrosde-base-ros2' for a platform on ROS 2 (platforms only).
   docker/<name>-devel/Dockerfile         # Docker layer of a device or an extension, built on the image below it (optional).
   docker/docker-compose-<name>.yaml      # Docker Compose overlay: environment variables, volumes, devices.
-  ros/<name>_catkin_ws/src/              # One or more Catkin workspaces, for a platform on ROS 1.
+  ros1/<name>_catkin_ws/src/              # One or more Catkin workspaces, for a platform on ROS 1.
   ros2/<name>_colcon_ws/src/             # One or more colcon workspaces, for a platform on ROS 2, as 'docs/ros2.md' describes.
   scripts/<platform>/                    # Optional platform scripts (shell, bringup, Chrony), as for the core.
   tmux/<name>.panes                      # Panes of the 'tmux' session, in its standard windows 'robot' and 'extra'.
-  terminator/<platform>.config           # Terminator layouts of the platform, until 'tmux' replaces them (platforms only).
   patches/                               # Patches of the Git submodules of this extension.
   ci/check-in-container.bash             # Checks that the CI runs in the container of every setup that activates the extension (optional).
   ci/allowed-duplicate-nodes.txt         # Nodes that two panes of one layout may both start on purpose (optional).
@@ -55,12 +54,12 @@ extensions/<extension>/
 > The `**/` prefix also covers the workspaces of its parts:
 >
 > ```gitignore
-> **/ros/*_catkin_ws/CMakeLists.txt
-> **/ros/*_catkin_ws/.catkin_tools/
-> **/ros/*_catkin_ws/build/
-> **/ros/*_catkin_ws/devel/
-> **/ros/*_catkin_ws/logs/
-> **/ros/*_catkin_ws/src/CMakeLists.txt
+> **/ros1/*_catkin_ws/CMakeLists.txt
+> **/ros1/*_catkin_ws/.catkin_tools/
+> **/ros1/*_catkin_ws/build/
+> **/ros1/*_catkin_ws/devel/
+> **/ros1/*_catkin_ws/logs/
+> **/ros1/*_catkin_ws/src/CMakeLists.txt
 > **/ros2/*_colcon_ws/build/
 > **/ros2/*_colcon_ws/install/
 > **/ros2/*_colcon_ws/log/
@@ -76,8 +75,8 @@ extensions/<extension>/
   README.md                              # Files that OpenRoSDE never reads, such as 'README.md', 'LICENSE', 'docs/', and the tools of the extension.
   .gitmodules                            # Git submodules of every part.
   parts/acme-bench/                      # Setup of one robot: 'env/acme-ur5e-lab.env', 'env/acme-ur5e-lab.repos', 'tmux/acme-ur5e-lab.panes', and its workspaces and layers.
-  parts/acme-binding/                    # Packages added beside a platform, such as the bindings of a product: 'ros/', 'docker/', and 'tmux/'.
-  parts/acme-robot/                      # Private platform with its setups: 'env/<platform>.env', 'docker/<platform>-devel/', and 'ros/<platform>_catkin_ws/'.
+  parts/acme-binding/                    # Packages added beside a platform, such as the bindings of a product: 'ros1/' or 'ros2/', 'docker/', and 'tmux/'.
+  parts/acme-robot/                      # Private platform with its setups: 'env/<platform>.env', 'docker/<platform>-devel/', and 'ros1/<platform>_catkin_ws/'.
 ```
 
 - OpenRoSDE looks up the templates of every part right after those of its extension, so the platforms and setups of a part are listed and selected like any other.
@@ -85,17 +84,17 @@ extensions/<extension>/
 - A setup lists the parts it needs in `OPENROSDE_ROBOT_EXTENSIONS`, such as `"acme-binding"`, while the part that holds the setup and the part that holds the platform are active without being listed.
 - An active part counts as one unit: all its Catkin workspaces and Docker layers are used, and its files named after a platform or a setup only when that platform or setup is active.
 - The Git submodules of a part belong to the repository of the extension, which declares them in its `.gitmodules`, and each part keeps its own `patches/`, which mirror the submodule paths from the folder of the part.
-- Keep `env/`, `docker/`, `ros/`, and `tmux/` out of the folder of the extension itself, so that every unit lives in a part.
+- Keep `env/`, `docker/`, `ros1/`, `ros2/`, and `tmux/` out of the folder of the extension itself, so that every unit lives in a part.
 
 ## 🔎 How OpenRoSDE Finds Files
 
 - An environment template `env/<name>.env` is looked up in the core first, then in every cloned extension followed by its parts, in alphabetical order.
-- A file named after the setup, such as `scripts/<setup>/bringup-ros-robot.bash`, `terminator/<setup>.config`, or `tmux/<setup>.panes`, comes from the folder that holds the setup.
+- A file named after the setup, such as `scripts/<setup>/bringup-ros-robot.bash` or `tmux/<setup>.panes`, comes from the folder that holds the setup.
 - A file named after the platform, such as `docker/<platform>-devel/Dockerfile`, `docker/docker-compose-<platform>.yaml`, or `tmux/<platform>.panes`, comes from the folder that holds the platform, then from the core, so a clone that is not active never supplies one.
 - An active folder may still add an overlay or a pane file named after the active platform or setup, such as a device with an overlay for each platform it supports, which comes after the file of the platform.
 - `bash ./SWITCH-ROBOT-PLATFORM.bash` lists the platforms of the core, of every cloned extension, and of every part, so a platform extension needs no registration.
 - The extensions and parts listed in `OPENROSDE_ROBOT_EXTENSIONS` are the active ones, and the folders that hold the active platform and the active setup are always active.
-- The Catkin workspaces are built and sourced in this order: `ros/openrosde_catkin_ws` of the core, the workspace of the platform, every other workspace of the active extensions in the order of `OPENROSDE_ROBOT_EXTENSIONS`, the workspaces of the setup, then `ros/user_catkin_ws` of the core.
+- The Catkin workspaces are built and sourced in this order: `ros1/openrosde_catkin_ws` of the core, the workspace of the platform, every other workspace of the active extensions in the order of `OPENROSDE_ROBOT_EXTENSIONS`, the workspaces of the setup, then `ros1/user_catkin_ws` of the core.
 - A platform on ROS 2 takes the colcon workspaces of `ros2/` in the same order, from `ros2/openrosde_colcon_ws` to `ros2/user_colcon_ws`, and its sessions open the panes of the core of `tmux/openrosde-ros2.panes`, as [ROS 2](ros2.md) describes.
 - `RUN-DOCKER-CONTAINER.bash` adds the overlay of the platform, then every `docker/docker-compose*.yaml` of the active folders, apart from those named after a platform or a setup that is not active.
 - `RUN-TMUX-SESSION.bash` opens the panes of the setup, or else of the platform, whose own `tmux/<platform>.panes` the panes of the setup replace, then those of every `tmux/*.panes` of the active folders, apart from those named after a platform or a setup that is not active, then those of the core, and a setup can declare a layout of its own, such as `lab-demo`, for its demo.
@@ -160,7 +159,7 @@ A checkout of a release tag still pulls the `main` images by default.
 The CI publishes the images of a release under its tag, such as `v3.0.0`, from the release pipeline on, so set `OPENROSDE_DOCKER_IMAGE_TAG` to that tag in `.env.custom` to pull them, or build the images of an older release locally with `bash ./BUILD-DOCKER-IMAGE.bash local`.
 
 The folder that holds the setup is always active, after the extensions of `OPENROSDE_ROBOT_EXTENSIONS`, so its workspace builds last, before the user workspace.
-A file named after the setup takes precedence over the file named after its platform, such as `scripts/<setup>/bringup-ros-robot.bash` over `scripts/<platform>/bringup-ros-robot.bash`, `terminator/<setup>.config` over `terminator/<platform>.config`, or `tmux/<setup>.panes` over `tmux/<platform>.panes`, whose panes it replaces.
+A file named after the setup takes precedence over the file named after its platform, such as `scripts/<setup>/bringup-ros-robot.bash` over `scripts/<platform>/bringup-ros-robot.bash`, or `tmux/<setup>.panes` over `tmux/<platform>.panes`, whose panes it replaces.
 
 > [!NOTE]
 > A `.env.custom` written before setups existed declares no setup, so OpenRoSDE uses its platform as the setup and keeps its platform files.
@@ -186,7 +185,7 @@ ARG OPENROSDE_DOCKERFILE_COMMIT_SHORT_SHA
 The layers stack in the order of the active folders, so the image of a setup reads from the bottom up:
 
 ```
-openrosde-base  ->  <platform>-devel  ->  <device>-devel  ->  <extension>-devel  ->  <setup>-devel  ->  user-devel
+openrosde-base-ros1  ->  <platform>-devel  ->  <device>-devel  ->  <extension>-devel  ->  <setup>-devel  ->  user-devel
 ```
 
 - Each layer is built from the folder of its extension, so its `COPY` instructions read from there.
@@ -229,7 +228,7 @@ openrosde-base  ->  <platform>-devel  ->  <device>-devel  ->  <extension>-devel 
     ```shell
     bash ./BUILD-DOCKER-IMAGE.bash
     bash ./RUN-DOCKER-CONTAINER.bash
-    openrosde-reset-catkin-workspaces
+    openrosde-reset-ros-workspaces
     ```
 
 ## 🤖 Canonical Platforms
@@ -252,14 +251,14 @@ git clone https://github.com/openrosde/openrosde-platform-fetch.git extensions/o
 bash ./SWITCH-ROBOT-PLATFORM.bash fetch
 ```
 
-- `gitlab-ci/extensions.repos` pins each of them at a commit of its `main`, so the CI of the core clones them, builds or reuses their images, and publishes them as `ghcr.io/openrosde/<platform>-devel`.
+- `ci/extensions.repos` pins each of them at a commit of its `main`, so the CI of the core clones them, builds or reuses their images, and publishes them as `ghcr.io/openrosde/<platform>-devel`.
 - Each platform repository tests its own changes with its workflow `.github/workflows/test-with-openrosde.yml`, which [Testing a Public Extension](#-testing-a-public-extension) describes, and a pull request of the core moves the pin once a change of the platform is merged.
 - The `NOTICE` of each platform repository records the licenses of its third-party software, some of which allow no commercial use.
 - The UR5e in `openrosde-platform-ur5e` is the plain robot as sold, and a setup that mounts a gripper or cameras on it names its own description package in `OPENROSDE_UR5E_DESCRIPTION_PACKAGE`, as `docs/robot-platforms/ur5e.md` of that repository describes.
 
 ## 🧪 Testing an Extension
 
-The CI of OpenRoSDE runs on GitHub Actions, as the section [GitHub Actions](#-github-actions) describes, and tests every setup it finds, in the core and in the public extensions that `gitlab-ci/extensions.repos` pins, in the format of `vcstool`:
+The CI of OpenRoSDE runs on GitHub Actions, as the section [GitHub Actions](#-github-actions) describes, and tests every setup it finds, in the core and in the public extensions that `ci/extensions.repos` pins, in the format of `vcstool`:
 
 ```yaml
 repositories:
@@ -269,10 +268,10 @@ repositories:
     version: v1.0.0
 ```
 
-Keep that layout, with each name indented by two spaces and its keys by four, since `gitlab-ci/clone-extensions.bash` refuses any other rather than testing nothing.
+Keep that layout, with each name indented by two spaces and its keys by four, since `ci/clone-extensions.bash` refuses any other rather than testing nothing.
 Update a `version` by hand, and never write the file with `vcs export` of the whole `extensions/` folder, which would add every clone of the checkout, private ones included.
 
-- The generate job and every other job clone these repositories with `gitlab-ci/clone-extensions.bash`, anonymously over HTTPS, and never with a token of the job, so a run of OpenRoSDE, which anyone can read, never reaches a private repository.
+- The generate job and every other job clone these repositories with `ci/clone-extensions.bash`, anonymously over HTTPS, and never with a token of the job, so a run of OpenRoSDE, which anyone can read, never reaches a private repository.
 - The image job of a platform builds its image from the folder that holds it, and reuses an image whose folders hash the same, each folder hashed in the Git repository that holds it.
 - The test job of a setup selects the setup as `bash ./SWITCH-ROBOT-SETUP.bash <setup>` does, builds its Docker layers and its Catkin workspaces in the image of its platform, then disconnects the container from every network before any check runs.
 - It then checks that every launch entry point of the panes of the setup resolves with `roslaunch --files`, and that no two panes of one layout start a node of the same name with `roslaunch --nodes`, both of which start no node, and fails when neither the setup nor its platform has a pane file.
@@ -290,19 +289,19 @@ default-gazebo /robot_state_publisher foo_navigation_default_gazebo.launch foo_m
 
 > [!IMPORTANT]
 > A check in `ci/` never moves a robot.
-> `gitlab-ci/check-no-motion.bash` fails on any `roslaunch` beyond `--files`, `--nodes`, or `--dump-params`, and on any `rosrun`, `rostopic pub`, or `rosservice call`, even after a path such as `/opt/ros/noetic/bin/`, and an option in a trailing comment does not count.
+> `ci/check-no-motion.bash` fails on any `roslaunch` beyond `--files`, `--nodes`, or `--dump-params`, and on any `rosrun`, `rostopic pub`, or `rosservice call`, even after a path such as `/opt/ros/noetic/bin/`, and an option in a trailing comment does not count.
 > On ROS 2, it fails on any `ros2 launch` beyond `--show-args`, `--show-arguments`, `-s`, `--print`, `--print-description`, or `-p`, and on any `ros2 run`, `ros2 topic pub`, `ros2 service call`, `ros2 action send_goal`, `ros2 bag play`, or `ros2 lifecycle set`.
 > It lets a script of `ci/` start only the launch files of simulations that `ci/allowed-simulation-launches.txt` names, one file name per line, such as `foo_bringup_default_gazebo.launch` or `foo_bringup_default_gazebo.launch.xml`, and a `roslaunch` or a `ros2 launch` of several launch files only when the list names every one of them.
 
 A private extension runs the same scripts in a CI of its own, in a private repository, with OpenRoSDE checked out at the version it pins, since OpenRoSDE never clones a private repository.
 It reads the public base and platform images by setting `OPENROSDE_CI_IMAGE_REGISTRY` to `ghcr.io/openrosde` and `OPENROSDE_CI_IMAGE_TAG` to the tag of that version, `dev` or a release such as `v3.0.0`, and keeps its own images in its own registry.
-Both are needed, since `gitlab-ci/test-catkin-workspaces.bash` names no image without them, and the workflows of OpenRoSDE set them to the images of their own run, `pipeline-<run-id>`.
-It may instead pass the image to `gitlab-ci/test-catkin-workspaces.bash` as its second argument, such as `ghcr.io/openrosde/ur5e-devel:v3.0.0`.
+Both are needed, since `ci/test-ros-workspaces.bash` names no image without them, and the workflows of OpenRoSDE set them to the images of their own run, `pipeline-<run-id>`.
+It may instead pass the image to `ci/test-ros-workspaces.bash` as its second argument, such as `ghcr.io/openrosde/ur5e-devel:v3.0.0`.
 Outside the CI, the script refuses to replace an existing `.env.custom`, so move it aside before running the script by hand.
 
 ## 🐙 GitHub Actions
 
-The workflows of `.github/workflows/` run the scripts of `gitlab-ci/`, a folder named after the GitLab CI that ran the versions before 3.0.0, which [#13](https://github.com/openrosde/openrosde/issues/13) renames, and keep the names that those scripts give the jobs.
+The workflows of `.github/workflows/` run the scripts of `ci/`, and keep the names that those scripts give the jobs.
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
@@ -310,7 +309,7 @@ The workflows of `.github/workflows/` run the scripts of `gitlab-ci/`, a folder 
 | `ci.yml` | Every push to `dev` or `main` and every release tag `vX.Y.Z` of `openrosde/openrosde` that changes something that goes into an image or a workspace | The image jobs, `check-mesh-glbs-job`, one test job per setup and for the core alone, and `publish-images-job` |
 | `extension.yml` | The workflow of an extension that calls it | `check-scripts-job`, `check-mesh-glbs-job`, and the test jobs of the setups that activate the extension |
 
-- `generate-pipeline-job` lists the jobs with `gitlab-ci/generate-ci-pipeline.bash`, which prints them as a GitLab child pipeline whose jobs extend those of `gitlab-ci/openrosde-pipeline.yml`, and `.github/scripts/print-ci-matrices.bash` turns them into the matrices of the workflows.
+- `generate-pipeline-job` lists the jobs with `.github/scripts/print-ci-matrices.bash`, which prints them as the matrices of the workflows.
 - `ci.yml` pushes its images to `ghcr.io/openrosde` as `pipeline-<run-id>`, reuses an image whose sources hash the same, and publishes them as `dev`, `main`, or `vX.Y.Z` once every image job and every test has passed.
 - Only its image jobs and its publish job may write packages, and they run only on a push to `openrosde/openrosde`, so a pull request builds no image and its workspaces are tested once it is merged into `dev`.
 - `OPENROSDE_CI_REGISTRY_IMAGE` names the registry in one place at the top of `ci.yml`.
@@ -344,7 +343,7 @@ jobs:
       core-ref: dev
 ```
 
-- The workflow checks out the core at `core-ref`, clones the extensions of `gitlab-ci/extensions.repos`, and checks out the commit under test in place of the pinned clone, which works for a fork, a pull request, and an extension that the file does not list.
+- The workflow checks out the core at `core-ref`, clones the extensions of `ci/extensions.repos`, and checks out the commit under test in place of the pinned clone, which works for a fork, a pull request, and an extension that the file does not list.
 - It tests only the setups that activate the extension, and a device that no setup lists yet passes `extra-extensions: openrosde-device-<driver>` to add it to every setup.
 - `setups` keeps the test jobs of the setups it names, separated by spaces, such as `ur5e` for a device of ROS 1 that `extra-extensions` adds to every setup, so that the device is never built on a setup of ROS 2, and the workflow fails when none of them activates the extension.
 - It runs in the repository that calls it, which cannot push to the registry of the core, so each test job builds the image of its platform locally on the published images of `core-ref`, with the published image of that platform as its cache, and it publishes nothing.
@@ -366,8 +365,3 @@ jobs:
 A platform image that the registry does not hold, such as the image of a private platform, is built locally by `BUILD-DOCKER-IMAGE.bash`, which falls back to a build when the pull fails.
 A CI job sets `OPENROSDE_DOCKER_BUILD_FALLBACK=platform` in `.env.custom` to build a private platform but never the base image, which takes hours, or `false` to fail as soon as a pull fails.
 Set `OPENROSDE_DOCKER_REGISTRY` in `.env.custom` to use a registry of your own.
-
-## 🛣️ What Comes Next
-
-- Terminator leaves OpenRoSDE with [#3](https://github.com/openrosde/openrosde/issues/3), now that the `tmux` sessions have run on a real robot, together with `RUN-TERMINATOR-TERMINAL.bash`, the `terminator/` layouts of the platforms, and the checks of `tests/suites/test-terminator-parity.bash`.
-- The folder `gitlab-ci/` takes a neutral name with [#13](https://github.com/openrosde/openrosde/issues/13), which also removes what only GitLab CI used, so an extension that calls its scripts updates their paths then.

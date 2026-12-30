@@ -10,12 +10,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The input `setups` of `.github/workflows/extension.yml` keeps the test jobs of the setups it names, so that a device of ROS 1 that `extra-extensions` adds to every setup is tested on `ur5e` alone rather than built on a setup of ROS 2 (#11).
+- `scripts/translate-old-names.bash` keeps the names of before `ros1` and `ros2` working on ROS 1 until the next major release, each with a warning that gives the name of today: the platforms and the setups, also as arguments of the two switch scripts, the settings of `.env.custom`, the shell commands of the container, and the folder `ros/` of an extension (#17).
+- `env/openrosde-ros1.env` holds the settings of ROS 1 beside `env/openrosde-ros2.env`, and the CI tests the core alone with each (#17).
+
+### Removed
+
+- **Breaking:** `RUN-TERMINATOR-TERMINAL.bash` and the Terminator layouts are gone, since a `tmux` session opens the same panes from the pane files (#3).
+  Migration: run `bash ./RUN-TMUX-SESSION.bash` with the same layout, and move the commands of a Terminator layout of your own to `tmux/<setup>.panes`, as `docs/extensions.md` describes.
+- The image `openrosde-mesh2glb` is gone, since both base images now hold the converter of robot meshes in `/opt/mesh2glb/`, with a Python environment of its own (#27).
+- The files that only GitLab CI used are gone, the two pipelines and the script that generated them, since `.github/scripts/print-ci-matrices.bash` lists the jobs of the platforms and the setups itself (#13).
 
 ### Changed
 
-- The documentation describes the CI on GitHub Actions, the workflow `test-with-openrosde.yml` that a platform or a device calls, and `gitlab-ci/` as the scripts that the workflows run until #13 renames it, in place of the GitLab pipeline and its trigger, and names the open issues by their numbers on GitHub (#14).
+- **Breaking:** What belongs to one version of ROS ends with `ros1` or `ros2`, and what serves both keeps plain `ros`, so that both versions read alike side by side (#17).
+  The Catkin workspaces move from `ros/` to `ros1/`, the base image `openrosde-base` becomes `openrosde-base-ros1`, `tmux/openrosde.panes` becomes `tmux/openrosde-ros1.panes`, and a platform on ROS 1 takes the name `<robot>-ros1`, with its image `<robot>-ros1-devel`, while its workspace and its packages keep the name of the robot.
+  The settings become `OPENROSDE_ROS_REMOTE_HOSTNAME`, `OPENROSDE_ROS1_CLIENT_IP`, and `OPENROSDE_ROS2_DOMAIN_ID`, and the shell commands `openrosde-source-ros-workspaces`, `openrosde-build-ros-workspaces`, and `openrosde-reset-ros-workspaces`.
+  Migration: run `bash ./SWITCH-ROBOT-PLATFORM.bash <robot>-ros1` once the platform is updated, copy your own values into the new `.env.custom`, move a user workspace of your own from `ros/user_catkin_ws/` to `ros1/user_catkin_ws/`, and build a Dockerfile of your own on `openrosde-base-ros1`, while the images published so far keep their names.
+- **Breaking:** The scripts of the CI move from `gitlab-ci/` to `ci/`, the folder where an extension keeps its own checks, and `test-catkin-workspaces.bash` becomes `test-ros-workspaces.bash` (#13).
+  Migration: replace `gitlab-ci/` with `ci/` in a pipeline that calls the scripts of the core.
+- The base image of ROS 2 starts from the current `ros:lyrical-ros-base`, pinned by its digest.
+- The documentation describes the CI on GitHub Actions, the workflow `test-with-openrosde.yml` that a platform or a device calls, and `ci/` as the scripts that the workflows run, in place of the GitLab pipeline and its trigger, and names the open issues by their numbers on GitHub (#14).
 - `docs/robot-models.md` explains why the meshes travel as GLB files, why the file service serves 12,000,000 bytes at most, and how a robot without OpenRoSDE serves its model the same way (#14).
-- `docs/basic-usage.md` ends with the `tmux` session and its standard tabs, and every guide presents the `tmux` sessions first and the Terminator layouts as kept until #3 removes them (#14).
+- `docs/basic-usage.md` ends with the `tmux` session and its standard tabs (#14).
 - The VS Code workspace recommends the extensions of GitHub Actions and of GitHub pull requests in place of the extension of GitLab (#14).
 - `README.md` lists the public devices beside the platforms, and its third-party software names ROS 2 Lyrical, the file service of ROS# on ROS 2, and the notices of the devices (#14).
 - `AGENTS.md` and `CONTRIBUTING.md` hold the rules that every repository of OpenRoSDE shares, between marker lines, with a `dev` and a `main` branch in every repository, and `scripts/copy-shared-rules.bash` compares the copies or updates them.
@@ -23,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The migration notes of 3.0.0 clone the platforms from `https://github.com/openrosde/`, where they live since the move, rather than from the GitLab namespace where they were staged before it, which is deleted (#15).
-- `docs/user-overlay.md` names Number 12 (`terminal25`) of the Terminator layouts as the pane of the user overlay, as the layouts and `AGENTS.md` do, rather than Number 13 (#14).
+- The check of the robot model waits up to 60 seconds for `rosapi` to know the type of the file service, rather than failing when the service registers late (#12).
 - `AGENTS.md` names `gitlab-ci/publish-ci-images.bash` and the `main` image of the platform under the user overlay, in place of a removed script and of the `latest` tag that the registry no longer keeps (#14).
 
 ## [3.0.0] - 2026-10-16

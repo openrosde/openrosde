@@ -81,7 +81,7 @@ flowchart TD
     end
 
     subgraph images["Docker images (Layer 1 → Layer 2 → Layer 3)"]
-        base["'openrosde-base'<br/>(L1: Ubuntu 20.04, ROS Noetic,<br/>Gazebo, FlexBE, etc.)"]
+        base["'openrosde-base-ros1'<br/>(L1: Ubuntu 20.04, ROS Noetic,<br/>Gazebo, FlexBE, etc.)"]
         platform["'#lt;platform#gt;-devel'<br/>(L2: one per platform, built from<br/>the folder that holds the platform)"]
         base --> platform
         user["'user-devel'<br/>(L3: user overlay)"]
@@ -104,7 +104,7 @@ flowchart TD
 ```
 
 The Docker image stack has three layers.
-**Layer 1** (`openrosde-base`) provides the shared ROS, Gazebo, and FlexBE toolchain.
+**Layer 1** (`openrosde-base-ros1`) provides the shared ROS, Gazebo, and FlexBE toolchain.
 **Layer 2** (`<platform>-devel`) adds the robot-specific packages selected by `OPENROSDE_ROBOT_PLATFORM`, from the repository of the platform cloned into `extensions/`.
 **Layer 3** (`user-devel`) is the user overlay, where you add your own packages and customizations without touching the platform images.
 A platform on ROS 2 builds on **Layer 1** `openrosde-base-ros2` instead, Ubuntu 26.04 with ROS 2 Lyrical, with the colcon workspaces of `ros2/`, as the [ROS 2](docs/ros2.md) guide describes.
@@ -162,7 +162,6 @@ Extensions cloned into `extensions/` can add their own layers between Layers 2 a
 
     The session opens its tabs in the same standard order on every platform, `robot`, `extra`, `tools`, `user`, and `host`, and leaves out a tab with no pane.
     Its first pane shows how to use its tabs and panes, which `openrosde-help` prints again in any shell of the container.
-    The Terminator layout of earlier releases still opens with `bash ./RUN-TERMINATOR-TERMINAL.bash`, until [#3](https://github.com/openrosde/openrosde/issues/3) removes it.
 
 For detailed instructions, see the [Basic Usage](docs/basic-usage.md) guide.
 For advanced features, see the [Advanced Usage](docs/advanced-usage.md) guide.
@@ -178,7 +177,6 @@ SETUP-DEVEL-MACHINE.bash                 # Host machine setup script.
 BUILD-DOCKER-IMAGE.bash                  # Docker image build/pull script.
 RUN-DOCKER-CONTAINER.bash                # Docker container run/enter script.
 RUN-TMUX-SESSION.bash                    # Multi-terminal 'tmux' session script.
-RUN-TERMINATOR-TERMINAL.bash             # Multi-terminal Terminator launcher script (until 'tmux' replaces it).
 BRINGUP-ROS-ROBOT.bash                   # Robot bringup script.
 RESTART-CHRONY-SERVICE.bash              # Host and robot clock sync script.
 SWITCH-ROBOT-PLATFORM.bash               # Platform switching script.
@@ -198,19 +196,18 @@ docker/
   docker-compose-user.yaml               # User overlay (always loaded).
   docker-compose-nvidia.yaml             # GPU overlay for Nvidia support.
   docker-compose-wsl.yaml                # GPU overlay for WSL 2 support.
-  openrosde-base/                        # Shared base Docker image of ROS 1.
+  openrosde-base/                        # What both base images share.
+    mesh2glb/                            # Converter of the robot meshes into GLB files.
+    scripts/                             # Container helper scripts.
+  openrosde-base-ros1/                   # Shared base Docker image of ROS 1.
     Dockerfile
     patches/                             # Patches of the file service of ROS#.
-    scripts/                             # Container helper scripts, shared by both base images.
   openrosde-base-ros2/                   # Shared base Docker image of ROS 2.
     Dockerfile
     patches/                             # Patches of the file service of ROS# on ROS 2.
-  openrosde-mesh2glb/                    # Converter image of the robot meshes into GLB files.
-    Dockerfile
-    scripts/                             # Converter scripts.
   user-devel/                            # User overlay image (Layer 3, runtime container).
     Dockerfile
-ros/
+ros1/
   openrosde_catkin_ws/                   # Shared Catkin workspace.
   user_catkin_ws/                        # User overlay Catkin workspace (openrosde_user_launch, openrosde_user_behaviors).
 ros2/
@@ -224,12 +221,12 @@ docs/                                    # Documentation.
   ros2.md
   robot-models.md
 tmux/
-  openrosde.panes                        # Panes of the core in every 'tmux' session on ROS 1.
+  openrosde-ros1.panes                   # Panes of the core in every 'tmux' session on ROS 1.
   openrosde-ros2.panes                   # Panes of the core in every 'tmux' session on ROS 2.
 patches/                                 # Submodule patch files.
 extensions/                              # Extensions cloned from their own repositories (ignored by Git), such as 'openrosde-platform-<platform>/'.
 tests/                                   # Test suites of the scripts, run by 'tests/run.bash'.
-gitlab-ci/                               # Scripts of the CI, which the workflows of GitHub Actions run, in a folder named after the GitLab CI of the archive.
+ci/                                      # Scripts of the CI, which the workflows of GitHub Actions run.
 .github/                                 # GitHub Actions workflows, their composite actions, and their scripts.
 ```
 
@@ -342,8 +339,8 @@ Each platform repository records the licenses of its platform in its `NOTICE`, a
 | `ur5e` | [https://github.com/openrosde/openrosde-platform-ur5e/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-ur5e/blob/main/NOTICE) | The default kinematics of `ur_description` under BSD 3-Clause, and the meshes of some UR models in the image `ur5e-devel` under the terms of Universal Robots A/S |
 | `hsr` | [https://github.com/openrosde/openrosde-platform-hsr/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-hsr/blob/main/NOTICE) | `tmc_wrs_binary` in the image `hsr-devel` under BSD 3-Clause Clear, and `hsrb_meshes` under CC BY-NC-ND 4.0 |
 | All | [ROS Noetic](https://www.ros.org/), [ROS 2 Lyrical](https://docs.ros.org/en/lyrical/), [Gazebo](http://gazebosim.org/), [FlexBE](http://flexbe.github.io/), and platform-specific upstream packages | Per upstream (BSD, Apache 2.0, MIT, etc.) |
-| All | [ROS#](https://github.com/siemens/ros-sharp) `file_server` and `file_server2` `2.3.1` (Siemens AG), built from source in the base images with the patches of `docker/openrosde-base/patches/ros-sharp/` and `docker/openrosde-base-ros2/patches/ros-sharp/` | [Apache 2.0](https://github.com/siemens/ros-sharp/blob/2.3.1/LICENSE.md) |
-| All | [`trimesh`](https://github.com/mikedh/trimesh) and [`pycollada`](https://github.com/pycollada/pycollada) in the converter image `openrosde-mesh2glb` | [MIT](https://github.com/mikedh/trimesh/blob/main/LICENSE.md) and [BSD 3-Clause](https://github.com/pycollada/pycollada/blob/master/COPYING) |
+| All | [ROS#](https://github.com/siemens/ros-sharp) `file_server` and `file_server2` `2.3.1` (Siemens AG), built from source in the base images with the patches of `docker/openrosde-base-ros1/patches/ros-sharp/` and `docker/openrosde-base-ros2/patches/ros-sharp/` | [Apache 2.0](https://github.com/siemens/ros-sharp/blob/2.3.1/LICENSE.md) |
+| All | [`trimesh`](https://github.com/mikedh/trimesh) and [`pycollada`](https://github.com/pycollada/pycollada) in the converter of robot meshes of the base images | [MIT](https://github.com/mikedh/trimesh/blob/main/LICENSE.md) and [BSD 3-Clause](https://github.com/pycollada/pycollada/blob/master/COPYING) |
 
 See the `NOTICE` and `docs/robot-platforms/<platform>.md` of each platform repository for its licensing details.
 Each device repository records the licenses of its driver and of the packages of its Docker layer in its `NOTICE` and its `README.md` the same way.
