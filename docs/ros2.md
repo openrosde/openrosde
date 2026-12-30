@@ -114,14 +114,21 @@ A client that calls a slower service, such as one that plans or moves, sets its 
 ## 🐕 Goal Watchdog
 
 A client that drives a robot through `rosbridge` and then goes silent, such as after a lost network, leaves the robot moving toward its last goal.
-The goal watchdog of `openrosde_launch` cancels the goals of such a client, and no session starts it by itself:
+The goal watchdog of `openrosde_launch` cancels the goals of the actions that it watches once such a client goes silent, and no session starts it by itself:
 
 ```shell
 ros2 launch openrosde_launch goal_watchdog_default.launch.xml
 ```
 
+It watches the action `/navigate_to_pose` of Nav2 alone by default, and lets the goals of every other action run on.
+The argument `actions` names the actions to watch instead, such as that of MoveIt for an arm:
+
+```shell
+ros2 launch openrosde_launch goal_watchdog_default.launch.xml "actions:=['/move_group']"
+```
+
 > [!IMPORTANT]
-> Start it before any client of `rosbridge` drives a robot, and let the client send the heartbeat that [its README](../ros2/openrosde_colcon_ws/src/openrosde_launch/README.md) describes, since the watchdog watches no other client.
+> Start it before any client of `rosbridge` drives a robot, name every action that the client uses, and let the client send the heartbeat that [its README](../ros2/openrosde_colcon_ws/src/openrosde_launch/README.md) describes, since the watchdog watches nothing else.
 
 ## ✅ Checks in the CI
 

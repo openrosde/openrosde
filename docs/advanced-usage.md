@@ -122,6 +122,8 @@ Several people or several projects can use OpenRoSDE on one computer, each with 
   Select a setup of your own, as [Extensions](extensions.md) describes, to keep a user overlay of your own.
 - `openrosde-kill-ros-nodes` only stops what runs in its own container.
 - On ROS 2, each project runs its simulations in a partition of Gazebo of its own, which `OPENROSDE_GZ_PARTITION` names, and takes its own domain once you set `OPENROSDE_ROS2_DOMAIN_ID` to a number that nobody else on the network uses.
+  Neither separates `rosbridge`, which always takes the port `9090` of the computer, so a client that connects there reaches the project whose `rosbridge` started first, whatever its domain.
+  The `rosbridge` of another project waits for the port, and takes it as soon as the first one ends.
 
 > [!WARNING]
 > Two projects on ROS 1 cannot run at the same time on one computer, since their containers share its network, where the ROS master, the server of Gazebo, and `rosbridge` each take a fixed port.
@@ -266,4 +268,4 @@ Key configuration variables:
 | `OPENROSDE_ROS2_DOMAIN_ID` | Domain of the nodes on ROS 2, which the robot must share | `0` |
 | `OPENROSDE_GZ_PARTITION` | Partition of the simulations of Gazebo on ROS 2, which only reach each other within one partition | *(empty, one for each Docker project of each machine)* |
 | `OPENROSDE_ROS1_CLIENT_IP` | Ubuntu development machine IP (optional) | *(empty)* |
-| `OPENROSDE_ROBOT_HOSTNAME` | Robot mDNS host name for auto-discovery | `turtlebot3.local` |
+| `OPENROSDE_ROBOT_HOSTNAME` | Robot mDNS host name for auto-discovery, and the robot that the bringup and Chrony scripts of a platform reach over SSH, apart from that of `turtlebot3-ros1`, which always takes `turtlebot3.local` | `turtlebot3.local` |

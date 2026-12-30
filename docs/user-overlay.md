@@ -99,7 +99,11 @@ The user workspace is automatically:
 
 ## ➕ Adding a System Dependency
 
-1. Edit [`docker/user-devel/Dockerfile`](../docker/user-devel/Dockerfile) and add your `apt-get install` or `pip3 install` block.
+1. Edit [`docker/user-devel/Dockerfile`](../docker/user-devel/Dockerfile) and add your `apt-get install` or `pip3 install` block, as its examples show.
+
+    The image of a platform on ROS 2 holds no `pip3`, and Ubuntu 26.04 refuses by default to install a package with it into the system.
+    Prefer a package of Ubuntu there, such as `python3-<name>`, and follow the example of the file for ROS 2 otherwise.
+
 2. Rebuild the user image, on top of the platform image, which the script pulls again when a newer one is published:
 
     ```shell
