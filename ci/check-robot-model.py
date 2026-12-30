@@ -13,12 +13,14 @@ It needs only the Python of the image and 'tornado', which 'rosbridge_server' in
 
 Usage: check-robot-model.py <workspace root> [<workspace root> ...] [--expect-no-service] [--fragments]
 """
+import asyncio
 import base64
 import json
 import math
 import os
 import secrets
 import sys
+import time
 import xml.etree.ElementTree as ET
 
 from tornado import ioloop, websocket
@@ -27,6 +29,7 @@ ROS_VERSION = os.environ.get("ROS_VERSION", "1")
 MAX_FILE_SIZE = 12000000
 INSTALLED_SHARE_DIR = f"/opt/ros/{os.environ.get('ROS_DISTRO', 'noetic')}/share"
 SERVICE_TYPE = "file_server2/srv/GetBinaryFile" if ROS_VERSION == "2" else "file_server/GetBinaryFile"
+SERVICE_TYPE_TIMEOUT = 60
 FRAGMENTED_FILE_SIZE = 1000000
 GLBS_PER_INSTALLED_PACKAGE = 20
 SKIPPED_FOLDERS = {"build", "devel", "install", "logs", ".git"}
@@ -136,7 +139,14 @@ async def check(roots, expect_no_service, expect_fragments):
     connection = await websocket.websocket_connect("ws://localhost:9090", max_message_size=64 * 1024 * 1024)
     client = Client(connection)
 
-    service_type = (await client.call("/rosapi/service_type", {"service": "/file_server/get_file"})).get("values", {}).get("type", "")
+    # Ask for the type again while it is empty, since 'rosapi' discovers the services on its own and can take a few seconds longer than the caller on a busy runner, and until it is empty once the service has stopped, for the same reason.
+    start_time = time.monotonic()
+    while True:
+        service_type = (await client.call("/rosapi/service_type", {"service": "/file_server/get_file"})).get("values", {}).get("type", "")
+        if (service_type == "") == expect_no_service or time.monotonic() - start_time > SERVICE_TYPE_TIMEOUT:
+            break
+        await asyncio.sleep(1)
+    print(f"'/rosapi/service_type' gave its answer after {time.monotonic() - start_time:.0f} seconds.")
     if expect_no_service:
         print(f"'/rosapi/service_type' names '{service_type}' once the file service stops, where a client expects no type.")
         return [] if service_type == "" else ["the file service still answers after it stopped"]
