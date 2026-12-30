@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `check-no-motion.bash` refuses `rosbag play` and more commands of ROS 2 in the checks of an extension, as the head of the script lists.
 - `Ctrl+C` in a pane stops its launch file and returns to its prompt, which says how the run ended, where it closed the pane, and a pane whose container stops stays open with its last lines (#19).
 - `openrosde-kill-ros-nodes` stops what runs in its own container alone, and names the nodes of ROS 1 that it leaves running, where it stopped every node that the ROS master knows, those of a real robot included (#21).
+- Pane files that name no layout have the one layout `default`, which counts as no simulation, where any name opened them (#31).
 - `RUN-TMUX-SESSION.bash` refuses a layout that no pane file names, and another layout than the one of the running session, with the command that closes the session, where it attached to the running one without a word (#21).
 - `RUN-DOCKER-CONTAINER.bash` enters the container of a running `tmux` session as it is, where a changed setting recreated the container and closed every pane of the session (#21).
 - The base image of ROS 2 starts from the current `ros:lyrical-ros-base`, pinned by its digest (#29).
@@ -69,6 +70,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The check of the robot model waits up to 60 seconds for `rosapi` to know the type of the file service, rather than failing when the service registers late (#12).
 - `AGENTS.md` names `ci/publish-ci-images.bash` and the `main` image of the platform under the user overlay, in place of a removed script and of the `latest` tag that the registry no longer keeps (#14).
 - `RUN-DOCKER-CONTAINER.bash` and `BUILD-DOCKER-IMAGE.bash` stop at a `tmux` session that still runs in the container that they would remove, also one of another platform under the same project (#31).
+- `RUN-TMUX-SESSION.bash` opens one session out of two runs at the same time, where the second one added its panes to the session of the first, such as those of a real robot to a simulation, and ends with an error without `tmux` (#31).
 - `RUN-TMUX-SESSION.bash` refuses to attach to the session of another setup of the same platform, and keeps the settings of a setup out of the sessions that the same `tmux` server opens later (#31).
 - `SWITCH-ROBOT-PLATFORM.bash` and `SWITCH-ROBOT-SETUP.bash` save `.env.custom` whenever a setting of it would be lost, and end with an error when a Git submodule does not update (#31).
 - `scripts/apply-submodule-patches.bash` fails on a patch that no longer fits its submodule, and names a patched file that differs, where it skipped both as already applied (#31).

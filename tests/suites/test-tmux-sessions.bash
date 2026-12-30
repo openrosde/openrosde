@@ -32,8 +32,8 @@ openrosde-test-create-extension openrosde-platform-crawler
 openrosde-test-write-platform-template extensions/openrosde-platform-crawler crawler
 printf '%s\n' "OPENROSDE_ROS_VERSION=2" "OPENROSDE_ROS_DISTRO=lyrical" >> "${OPENROSDE_TEST_ROOT_DIR}/extensions/openrosde-platform-crawler/env/crawler.env"
 openrosde-test-write-file extensions/openrosde-platform-crawler/tmux/crawler.panes \
-  "*  robot  crawler_bringup_default_gazebo.launch.xml" \
-  "*  robot  shell"
+  "default-gazebo,default-realworld  robot  crawler_bringup_default_gazebo.launch.xml" \
+  "*                                 robot  shell"
 OPENROSDE_TEST_PLATFORM_RECORDS="${OPENROSDE_TEST_PLATFORM_RECORDS}"$'\n'"crawler extensions/openrosde-platform-crawler"
 
 # Create the platform 'rover', whose pane file declares its window 'extra' before its window 'robot'.

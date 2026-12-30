@@ -24,6 +24,11 @@
 source ./scripts/load-openrosde-env.bash "$1"
 source ./scripts/load-session-panes.bash
 
+if ! command -v tmux > /dev/null 2>&1; then
+  echo "Error: The session needs 'tmux', which 'bash ./SETUP-DEVEL-MACHINE.bash' installs." >&2
+  exit 1
+fi
+
 ################################################################################
 
 # Name the 'tmux' session after the Docker container, so that one session runs per container.
@@ -90,9 +95,9 @@ if [ -z "${OPENROSDE_TMUX_SESSION_LAYOUT}" ]; then
   OPENROSDE_TMUX_SESSION_LAYOUT="$(openrosde-print-default-layout)"
 fi
 
-# Refuse a layout that no pane file names, such as a misspelled one, which would open only the panes that every layout shares, unless the pane files name no layout at all.
+# Refuse a layout that no pane file names, such as a misspelled one, which would open only the panes that every layout shares.
 OPENROSDE_KNOWN_LAYOUT_NAMES="$(openrosde-list-session-layouts)"
-if [ -n "${OPENROSDE_KNOWN_LAYOUT_NAMES}" ] && ! echo "${OPENROSDE_KNOWN_LAYOUT_NAMES}" | grep -qxF -- "${OPENROSDE_TMUX_SESSION_LAYOUT}"; then
+if ! echo "${OPENROSDE_KNOWN_LAYOUT_NAMES}" | grep -qxF -- "${OPENROSDE_TMUX_SESSION_LAYOUT}"; then
   echo "Error: The setup '${OPENROSDE_ROBOT_SETUP}' has no layout '${OPENROSDE_TMUX_SESSION_LAYOUT}'." >&2
   echo "Available layouts:" >&2
   echo "${OPENROSDE_KNOWN_LAYOUT_NAMES}" | sed 's/^/  - /' >&2
@@ -113,6 +118,25 @@ fi
 
 ################################################################################
 
+# Create the session together with its setup and its layout, which a later run compares with those that it asks for, and number its windows from 1, so that the tabs read from 1.
+# 'tmux' gives a name to one session alone, so of two runs at the same time one stops here, rather than add its panes to the session of the other, such as those of a real robot to a simulation.
+# The first window only keeps the session open until the panes of the layout are there, and its name holds a space, which no window of a pane file can.
+# Leave the settings of this setup out of the environment of the 'tmux' server, which would hand them to every session that it opens later, such as the address of a device to the setup of another robot.
+# The session starts large enough for the splits, and fits the terminal once attached.
+OPENROSDE_FIRST_WINDOW_ID="$(
+  for OPENROSDE_VARIABLE_NAME in $(compgen -e OPENROSDE_); do export -n "${OPENROSDE_VARIABLE_NAME}"; done
+  tmux new-session -d -P -F '#{window_id}' -s "${OPENROSDE_TMUX_SESSION_NAME}" -n "opening session" -c "${OPENROSDE_ROOT_DIR}" -x 240 -y 64 cat \; \
+    set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" @openrosde-setup "${OPENROSDE_ROBOT_SETUP}" \; \
+    set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" @openrosde-layout "${OPENROSDE_TMUX_SESSION_LAYOUT}" \; \
+    set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" base-index 1
+)"
+if [ -z "${OPENROSDE_FIRST_WINDOW_ID}" ]; then
+  echo "Error: 'tmux' did not open the session '${OPENROSDE_TMUX_SESSION_NAME}', such as when another run has just opened it, and 'bash ./RUN-TMUX-SESSION.bash ${OPENROSDE_DOCKER_PROJECT}' attaches to it then." >&2
+  exit 1
+fi
+
+################################################################################
+
 # Prepare the folder where the panes record the state and the log of their launch files, which the container reaches through its mount of the repository, and remove the states of an earlier session.
 OPENROSDE_SESSION_DIR=".openrosde/sessions/${OPENROSDE_TMUX_SESSION_NAME}"
 mkdir -p "${OPENROSDE_SESSION_DIR}/panes" "${OPENROSDE_SESSION_DIR}/logs"
@@ -120,7 +144,7 @@ rm -f "${OPENROSDE_SESSION_DIR}/panes"/*.json "${OPENROSDE_SESSION_DIR}/panes"/*
 
 ################################################################################
 
-# Create the session with the panes of the selected layout, window after window in that order: a window on the first pane of each window, then a split for every further pane, in the order of the pane files.
+# Open the panes of the selected layout, window after window in that order: a window on the first pane of each window, then a split for every further pane, in the order of the pane files.
 # The first pane that enters the container gets the name and the layout of the session in its environment, and 'NO_COLOR' when it is set here, which 'RUN-DOCKER-CONTAINER.bash' passes to the shell of the container, so that the shell prints the splash right before the prompt of the pane, after the output that it clears when it starts.
 OPENROSDE_SPLASH_PANE_ENV=" OPENROSDE_TMUX_SESSION_NAME=${OPENROSDE_TMUX_SESSION_NAME} OPENROSDE_TMUX_SESSION_LAYOUT=${OPENROSDE_TMUX_SESSION_LAYOUT}"
 if [ -n "${NO_COLOR}" ]; then
@@ -156,18 +180,8 @@ while IFS=$'\t' read -r OPENROSDE_PANE_NAME OPENROSDE_PANE_WINDOW OPENROSDE_PANE
   fi
   OPENROSDE_PANE_COMMAND="${OPENROSDE_PANE_ENV:+env${OPENROSDE_PANE_ENV} }${OPENROSDE_PANE_COMMAND}"
 
-  # Open the pane in a new session, a new window, or a split of its window.
-  # The session starts large enough for the splits, and fits the terminal once attached.
-  if ! tmux has-session -t "=${OPENROSDE_TMUX_SESSION_NAME}" 2>/dev/null; then
-    # Leave the settings of this setup out of the environment of the 'tmux' server, which would hand them to every session that it opens later, such as the address of a device to the setup of another robot.
-    OPENROSDE_PANE_ID="$(for OPENROSDE_VARIABLE_NAME in $(compgen -e OPENROSDE_); do export -n "${OPENROSDE_VARIABLE_NAME}"; done; tmux new-session -d -P -F '#{pane_id}' -s "${OPENROSDE_TMUX_SESSION_NAME}" -n "${OPENROSDE_PANE_WINDOW}" -c "${OPENROSDE_ROOT_DIR}" -x 240 -y 64 ${OPENROSDE_PANE_COMMAND:+"${OPENROSDE_PANE_COMMAND}"})"
-    # Keep the setup and the layout in options of the session, which a later run compares with those that it asks for.
-    tmux set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" @openrosde-setup "${OPENROSDE_ROBOT_SETUP}" > /dev/null
-    tmux set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" @openrosde-layout "${OPENROSDE_TMUX_SESSION_LAYOUT}" > /dev/null
-    # Number the windows of this session from 1, so that the tabs read from 1, and renumber its first window, which opened before.
-    tmux set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" base-index 1 > /dev/null
-    tmux move-window -r -t "=${OPENROSDE_TMUX_SESSION_NAME}:"
-  elif [ "${OPENROSDE_PANE_NAME}" = "${OPENROSDE_PANE_WINDOW}.1" ]; then
+  # Open the pane in a new window, or in a split of its window.
+  if [ "${OPENROSDE_PANE_NAME}" = "${OPENROSDE_PANE_WINDOW}.1" ]; then
     OPENROSDE_PANE_ID="$(tmux new-window -P -F '#{pane_id}' -t "=${OPENROSDE_TMUX_SESSION_NAME}:" -n "${OPENROSDE_PANE_WINDOW}" -c "${OPENROSDE_ROOT_DIR}" ${OPENROSDE_PANE_COMMAND:+"${OPENROSDE_PANE_COMMAND}"})"
   else
     OPENROSDE_PANE_ID="$(tmux split-window -P -F '#{pane_id}' -t "=${OPENROSDE_TMUX_SESSION_NAME}:${OPENROSDE_PANE_WINDOW}" -c "${OPENROSDE_ROOT_DIR}" ${OPENROSDE_PANE_COMMAND:+"${OPENROSDE_PANE_COMMAND}"})"
@@ -185,6 +199,10 @@ while IFS=$'\t' read -r OPENROSDE_PANE_NAME OPENROSDE_PANE_WINDOW OPENROSDE_PANE
     tmux pipe-pane -t "${OPENROSDE_PANE_ID}" "cat >> '${OPENROSDE_ROOT_DIR}/${OPENROSDE_SESSION_DIR}/logs/${OPENROSDE_PANE_NAME}.log'"
   fi
 done < <(openrosde-list-session-panes "${OPENROSDE_TMUX_SESSION_LAYOUT}")
+
+# Close the first window, and number the others from 1 again, whatever number it held.
+tmux kill-window -t "${OPENROSDE_FIRST_WINDOW_ID}"
+tmux move-window -r -t "=${OPENROSDE_TMUX_SESSION_NAME}:"
 
 ################################################################################
 
