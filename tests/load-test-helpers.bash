@@ -15,7 +15,7 @@ OPENROSDE_TEST_FAILED_COUNT=0
 
 # Name the outside commands that every suite replaces with a stub, which logs its call and succeeds.
 # 'vcs' is left out, so that a suite adds it only when it needs 'vcstool', and 'tmux' too, since the 'tmux' suite runs the real one.
-OPENROSDE_TEST_STUB_NAMES="docker git ssh sudo xhost avahi-resolve roslaunch catkin catkin_init_workspace rosdep apt-get chronyc sleep clear ros2 colcon pkill"
+OPENROSDE_TEST_STUB_NAMES="docker git ssh sudo xhost avahi-resolve roslaunch catkin catkin_init_workspace rosdep apt-get chronyc sleep clear ros2 colcon"
 
 ################################################################################
 
@@ -28,7 +28,7 @@ function openrosde-test-create-copy () {
   OPENROSDE_TEST_STUB_DIR="${OPENROSDE_TEST_WORK_DIR}/stubs"
   OPENROSDE_TEST_COMMAND_LOG="${OPENROSDE_TEST_WORK_DIR}/commands.log"
   mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/extensions" "${OPENROSDE_TEST_STUB_DIR}"
-  tar -C "${OPENROSDE_TEST_SOURCE_DIR}" --exclude=./.git --exclude=./extensions --exclude=./.env.custom --exclude=./ros1 --exclude=./ros2 -cf - . | tar -C "${OPENROSDE_TEST_ROOT_DIR}" -xf -
+  tar -C "${OPENROSDE_TEST_SOURCE_DIR}" --exclude=./.git --exclude=./extensions --exclude='./.env.custom*' --exclude=./ros1 --exclude=./ros2 -cf - . | tar -C "${OPENROSDE_TEST_ROOT_DIR}" -xf -
   for OPENROSDE_TEST_CATKIN_WS in "${OPENROSDE_TEST_SOURCE_DIR}"/ros1/*_catkin_ws "${OPENROSDE_TEST_SOURCE_DIR}"/ros2/*_colcon_ws; do
     if [ -d "${OPENROSDE_TEST_CATKIN_WS}" ]; then
       mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/$(basename "$(dirname "${OPENROSDE_TEST_CATKIN_WS}")")/$(basename "${OPENROSDE_TEST_CATKIN_WS}")/src"

@@ -141,7 +141,7 @@ repositories:
 ```
 
 The versions of this example only show the format, so pin each repository at a tag or a branch that it publishes.
-`bash ./SWITCH-ROBOT-SETUP.bash <setup>` clones the repositories that are missing from `extensions/`, at the versions the file pins, leaves the ones already cloned as they are, then copies the template to `.env.custom`.
+`bash ./SWITCH-ROBOT-SETUP.bash <setup>` clones the repositories that are missing from `extensions/`, at the versions the file pins, leaves the ones already cloned as they are, then copies the template to `.env.custom`, where it keeps the settings that you added, as [Advanced Usage](advanced-usage.md) describes.
 Run `vcs import --input <setup>.repos extensions` to bring the cloned ones to the pinned versions as well.
 The switch warns about a clone whose `origin` points to another repository than the URL that the file lists, which `vcs import` would leave as it is, and prints a `git remote set-url` command that would point it there.
 A clone over SSH of a repository that the file lists over HTTPS, or the reverse, is the same repository and raises no warning.

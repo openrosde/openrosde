@@ -4,6 +4,7 @@
 # A setup is an environment template 'env/<setup>.env' that declares 'OPENROSDE_ROBOT_SETUP=<setup>', in the core, in an extension cloned into 'extensions/', or in a part of an extension in 'extensions/<extension>/parts/'.
 # The template of every platform is its default setup, named after the platform.
 # If 'env/<setup>.repos' lies beside the template, 'vcs import' of 'vcstool' clones the repositories it lists into 'extensions/', skipping those already cloned, with a warning for every clone whose 'origin' points to another repository than the file, over HTTPS and SSH alike.
+# The settings that a person added to '.env.custom' and that belong to no setup stay in it, and a file that a person changed otherwise is saved beside it first, as 'scripts/write-env-custom.bash' describes.
 # The switch fails, and leaves the setup unchanged, when the platform of the setup or any name of its 'OPENROSDE_ROBOT_EXTENSIONS' does not resolve once the repositories are cloned.
 # A setup may pin the version of the core it was tested with, 'OPENROSDE_CORE_VERSION=<tag or branch>', and the switch then warns when the core is checked out at another version, with the command that checks out the pinned one.
 #
@@ -124,8 +125,11 @@ fi
 
 ################################################################################
 
-# Copy the setup template to '.env.custom'.
-cp "${OPENROSDE_SETUP_ENV_FILE}" "${OPENROSDE_ROOT_DIR}/.env.custom"
+# Copy the setup template to '.env.custom', and keep the settings of the user.
+if ! bash "${OPENROSDE_ROOT_DIR}/scripts/write-env-custom.bash" "${OPENROSDE_SETUP_ENV_FILE}"; then
+  echo "Error: '.env.custom' could not be written, so the setup stays unchanged." >&2
+  exit 1
+fi
 echo "Switched to '$1' setup."
 
 ################################################################################

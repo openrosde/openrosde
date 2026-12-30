@@ -50,13 +50,27 @@ function openrosde-print-old-workspace-folder () {
   fi
 }
 
+# Pair the name of before of every renamed setting with its name of today.
+OPENROSDE_OLD_SETTING_PAIRS="OPENROSDE_ROS_MASTER_HOSTNAME:OPENROSDE_ROS_REMOTE_HOSTNAME OPENROSDE_ROS_CLIENT_IP:OPENROSDE_ROS1_CLIENT_IP OPENROSDE_ROS_DOMAIN_ID:OPENROSDE_ROS2_DOMAIN_ID"
+
+# Print the name of today of a setting, which may still start with 'SDE_', from before the SDE became OpenRoSDE.
+function openrosde-translate-setting-name () {
+  local OPENROSDE_NAME_PAIR OPENROSDE_SETTING_NAME="$1"
+  if [[ "${OPENROSDE_SETTING_NAME}" == SDE_* ]]; then
+    OPENROSDE_SETTING_NAME="OPENROSDE_${OPENROSDE_SETTING_NAME#SDE_}"
+  fi
+  for OPENROSDE_NAME_PAIR in ${OPENROSDE_OLD_SETTING_PAIRS}; do
+    if [ "${OPENROSDE_NAME_PAIR%%:*}" = "${OPENROSDE_SETTING_NAME}" ]; then
+      OPENROSDE_SETTING_NAME="${OPENROSDE_NAME_PAIR#*:}"
+    fi
+  done
+  echo "${OPENROSDE_SETTING_NAME}"
+}
+
 # Copy the value of every old setting that a file sets to the setting of today, unless the file sets that one too.
 function openrosde-translate-old-settings () {
   local OPENROSDE_NAME_PAIR OPENROSDE_OLD_NAME OPENROSDE_NEW_NAME
-  for OPENROSDE_NAME_PAIR in \
-    OPENROSDE_ROS_MASTER_HOSTNAME:OPENROSDE_ROS_REMOTE_HOSTNAME \
-    OPENROSDE_ROS_CLIENT_IP:OPENROSDE_ROS1_CLIENT_IP \
-    OPENROSDE_ROS_DOMAIN_ID:OPENROSDE_ROS2_DOMAIN_ID; do
+  for OPENROSDE_NAME_PAIR in ${OPENROSDE_OLD_SETTING_PAIRS}; do
     OPENROSDE_OLD_NAME="${OPENROSDE_NAME_PAIR%%:*}"
     OPENROSDE_NEW_NAME="${OPENROSDE_NAME_PAIR#*:}"
     if grep -q "^${OPENROSDE_OLD_NAME}=" "$1" && ! grep -q "^${OPENROSDE_NEW_NAME}=" "$1"; then

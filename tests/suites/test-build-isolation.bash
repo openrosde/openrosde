@@ -133,6 +133,7 @@ openrosde-test-check "warns about no version of the core when the setup pins non
   "0 " \
   "${OPENROSDE_TEST_EXIT_CODE} $(echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Warning:')"
 echo "OPENROSDE_CORE_VERSION=v3.0.0" >> "${OPENROSDE_TEST_ROOT_DIR}/extensions/my-lab/env/my-lab-ur5e-bench.env"
+openrosde-test-select-template env/ur5e.env
 OPENROSDE_TEST_GIT_BRANCH=HEAD OPENROSDE_TEST_GIT_TAG=v3.0.0 openrosde-test-run bash ./SWITCH-ROBOT-SETUP.bash my-lab-ur5e-bench
 openrosde-test-check "warns about nothing when the core is checked out at the pinned tag" \
   "0 " \

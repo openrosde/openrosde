@@ -12,8 +12,9 @@
 # Python auto-generated files:
 *.pyc
 
-# User-specific environment overrides (created from a platform template in 'env/'):
+# User-specific environment overrides (created from a platform template in 'env/'), and the copies that a switch saves of them:
 .env.custom
+.env.custom.*
 
 # Extensions cloned into 'extensions/', each a Git repository of its own:
 extensions/*
