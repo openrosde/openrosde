@@ -100,9 +100,11 @@ class SrdfStateToMoveit(EventState):
         result = self._goal.get_result()
         error_code = result.error_code.val if result is not None else None
         if self._goal.has_succeeded() and error_code == MoveItErrorCodes.SUCCESS:
-            if self._has_arrived():
+            missed_joints = self._find_missed_joints()
+            if not missed_joints:
                 return 'reached'
-            Logger.logerr("MoveIt says that '%s' reached '%s', but its joints on '%s' are not there, such as when another program sent a goal to MoveIt too, so MoveIt has to stop.", self._move_group, self._config_name, self.JOINT_TOPIC)
+            Logger.logerr("MoveIt says that '%s' reached '%s', but on '%s' these joints are more than %s away from it: %s. Another program may have sent a goal to MoveIt too, or the arm does not hold its position, so MoveIt has to stop.",
+                          self._move_group, self._config_name, self.JOINT_TOPIC, self.ARRIVAL_TOLERANCE, ', '.join(missed_joints))
             self._stop_publisher.publish(self.STOP_TOPIC, String(data='stop'))
             return 'control_failed'
         Logger.logwarn("MoveIt did not bring '%s' to '%s': %s, with the error code %s", self._move_group, self._config_name, self._goal.get_status_string(), error_code)
@@ -112,9 +114,11 @@ class SrdfStateToMoveit(EventState):
         """Keep the position of each joint, since an arm and its gripper may each publish their own on the same topic."""
         self._positions.update(zip(joint_state.name, joint_state.position))
 
-    def _has_arrived(self):
-        """Return whether every joint is at the pose, where a joint that turns without end may be some turns away."""
-        return all(name in self._positions and abs(math.remainder(self._positions[name] - position, math.tau)) <= self.ARRIVAL_TOLERANCE for name, position in self._joints.items())
+    def _find_missed_joints(self):
+        """Return every joint that is not at the pose, with its distance to it, where a joint that turns without end may be some turns away."""
+        distances = {name: abs(math.remainder(self._positions[name] - position, math.tau)) if name in self._positions else None for name, position in self._joints.items()}
+        return ['%s by %.3f' % (name, distance) if distance is not None else '%s without a position' % name
+                for name, distance in distances.items() if distance is None or distance > self.ARRIVAL_TOLERANCE]
 
     def _release_action(self):
         """Let the next state send its goal, for which 'ActionGoal' still waits until a canceled one has ended."""
