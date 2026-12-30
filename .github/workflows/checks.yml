@@ -3,7 +3,7 @@
 # https://docs.github.com/en/actions/sharing-automations/reusing-workflows
 
 # This workflow runs the light checks of OpenRoSDE, which need no secret and no image of the registry, for every pull request, including those of forks.
-# It checks the shell scripts with ShellCheck and the workflows with actionlint, runs the test suites of 'tests/' with every outside command stubbed, checks that no script of the CI can move a robot, and lists the jobs of the platforms and setups found by name.
+# It checks the shell scripts with ShellCheck and the workflows with actionlint, runs the test suites of 'tests/' with every outside command stubbed and the tests of the MCP server, checks that no script of the CI can move a robot, and lists the jobs of the platforms and setups found by name.
 # The workflow 'ci.yml' calls it first on every push to 'dev', 'main', or a release tag, and builds its image jobs and test jobs from the matrices that 'generate-pipeline-job' prints.
 
 name: Checks

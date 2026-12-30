@@ -12,7 +12,7 @@ OpenRoSDE treats every extension the same way, and only what an extension holds 
 
 | Kind | What it holds | Named after | Example name |
 | --- | --- | --- | --- |
-| Platform | One robot as sold, with its public drivers: `env/<platform>.env`, `docker/<platform>-devel/`, `ros1/<robot>_catkin_ws/` | The robot, lowercase, without its maker, while each `<platform>` it holds is that name followed by `-ros1` or `-ros2` | `openrosde-platform-ur5e` |
+| Platform | One robot as sold, with its public drivers: `env/<platform>.env`, `docker/<platform>-devel/`, `ros1/<robot>_catkin_ws/` or `ros2/<robot>_colcon_ws/` | The robot, lowercase, without its maker, while each `<platform>` it holds is that name followed by `-ros1` or `-ros2` | `openrosde-platform-ur5e` |
 | Device | One upstream driver of hardware anyone can buy, such as a gripper, a camera, or an input device, with every model that driver supports, and naming no robot | The driver | `openrosde-device-realsense` |
 | Extension | Anything else added beside a platform, such as the bindings of a product, the packages of a lab, or the setups of a company | Its owner or its purpose | `my-lab-packages` |
 
@@ -244,8 +244,8 @@ The canonical platforms of OpenRoSDE live in public repositories of their own, u
 | `kachaka-ros2` | Preferred Robotics Kachaka | [https://github.com/openrosde/openrosde-platform-kachaka](https://github.com/openrosde/openrosde-platform-kachaka) |
 | `reachy-mini-ros2` | Pollen Robotics Reachy Mini | [https://github.com/openrosde/openrosde-platform-reachy-mini](https://github.com/openrosde/openrosde-platform-reachy-mini) |
 | `sciurus17-ros1` | RT Sciurus17 | [https://github.com/openrosde/openrosde-platform-sciurus17](https://github.com/openrosde/openrosde-platform-sciurus17) |
-| `turtlebot3-ros1` | Robotis TurtleBot3 (Waffle Pi) | [https://github.com/openrosde/openrosde-platform-turtlebot3](https://github.com/openrosde/openrosde-platform-turtlebot3) |
-| `ur5e-ros1` | Universal Robots UR5e | [https://github.com/openrosde/openrosde-platform-ur5e](https://github.com/openrosde/openrosde-platform-ur5e) |
+| `turtlebot3-ros1`, `turtlebot3-ros2` | Robotis TurtleBot3 (Waffle Pi) | [https://github.com/openrosde/openrosde-platform-turtlebot3](https://github.com/openrosde/openrosde-platform-turtlebot3) |
+| `ur5e-ros1`, `ur5e-ros2` | Universal Robots UR5e | [https://github.com/openrosde/openrosde-platform-ur5e](https://github.com/openrosde/openrosde-platform-ur5e) |
 
 Clone one into `extensions/`, then switch to it, as for any platform extension:
 
@@ -254,7 +254,7 @@ git clone https://github.com/openrosde/openrosde-platform-fetch.git extensions/o
 bash ./SWITCH-ROBOT-PLATFORM.bash fetch-ros1
 ```
 
-- `ci/extensions.repos` pins each of them, apart from `kachaka-ros2` and `reachy-mini-ros2`, at a commit of its `main`, so the CI of the core clones them, builds or reuses their images, and publishes them as `ghcr.io/openrosde/<platform>-devel`.
+- `ci/extensions.repos` pins each of them, apart from `kachaka-ros2` and `reachy-mini-ros2`, at a commit of its `main`, or of its branch under review until that branch is merged, so the CI of the core clones them, builds or reuses their images, and publishes them as `ghcr.io/openrosde/<platform>-devel`.
 - Each platform repository tests its own changes with its workflow `.github/workflows/test-with-openrosde.yml`, which [Testing a Public Extension](#-testing-a-public-extension) describes, and a pull request of the core moves the pin once a change of the platform is merged.
 - The `NOTICE` of each platform repository records the licenses of its third-party software, some of which allow no commercial use.
 - The UR5e in `openrosde-platform-ur5e` is the plain robot as sold, and a setup that mounts a gripper or cameras on it names its own description package in `OPENROSDE_UR5E_DESCRIPTION_PACKAGE`, as `docs/robot-platforms/ur5e-ros1.md` of that repository describes.
@@ -320,7 +320,7 @@ The workflows of `.github/workflows/` run the scripts of `ci/`, and keep the nam
 
 ### 🔁 Testing a Public Extension
 
-A public extension tests its pull requests and its branch `main` against the core with a workflow of its own, `.github/workflows/test-with-openrosde.yml`, that calls `extension.yml`, as every platform and every device of OpenRoSDE does:
+A public extension tests its pull requests and its branches `dev` and `main` against the core with a workflow of its own, `.github/workflows/test-with-openrosde.yml`, that calls `extension.yml`, as every platform and every device of OpenRoSDE does:
 
 ```yaml
 name: Test with OpenRoSDE
@@ -328,6 +328,7 @@ name: Test with OpenRoSDE
 on:
   push:
     branches:
+      - dev
       - main
   pull_request:
   workflow_dispatch:

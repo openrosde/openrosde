@@ -50,6 +50,13 @@ rospack find openrosde_user_launch
 roslaunch openrosde_user_launch user_example_default.launch
 ```
 
+On ROS 2, the same two commands read:
+
+```shell
+ros2 pkg prefix openrosde_user_launch
+ros2 launch openrosde_user_launch user_example_default.launch.xml
+```
+
 To run your user-overlay launches alongside the full platform stack, open the `tmux` session of the platform from the Ubuntu development machine:
 
 ```shell
@@ -63,7 +70,7 @@ In the FlexBE App on ROS 1 or the FlexBE WebUI on ROS 2, which the tab `tools` s
 
 ## ➕ Adding Your Own ROS Package
 
-1. Create your package under [`ros1/user_catkin_ws/src/`](../ros1/user_catkin_ws/src/) (you can also `git clone` an existing package there).
+1. Create your package under [`ros1/user_catkin_ws/src/`](../ros1/user_catkin_ws/src/), or under [`ros2/user_colcon_ws/src/`](../ros2/user_colcon_ws/src/) on ROS 2 (you can also `git clone` an existing package there).
 2. Inside the container, rebuild the user workspace:
 
     ```shell
@@ -77,11 +84,18 @@ In the FlexBE App on ROS 1 or the FlexBE WebUI on ROS 2, which the tab `tools` s
     rosrun <your_package> <your_node>
     ```
 
+    On ROS 2:
+
+    ```shell
+    source "${OPENROSDE_CONTAINER_ROOT_DIR}/ros2/user_colcon_ws/install/setup.bash"
+    ros2 run <your_package> <your_node>
+    ```
+
 The user workspace is automatically:
 
 - Sourced at container startup ([`source-ros-workspaces.bash`](../docker/openrosde-base/scripts/source-ros-workspaces.bash)).
 - Rebuilt by `openrosde-reset-ros-workspaces` ([`reset-ros-workspaces.bash`](../docker/openrosde-base/scripts/reset-ros-workspaces.bash)).
-- Added to `ROS_PACKAGE_PATH` ([`initialize-bash-shell.bash`](../docker/openrosde-base/scripts/initialize-bash-shell.bash)).
+- Added to `ROS_PACKAGE_PATH` on ROS 1, which ROS 2 does not read ([`initialize-bash-shell.bash`](../docker/openrosde-base/scripts/initialize-bash-shell.bash)).
 
 ## ➕ Adding a System Dependency
 
@@ -100,9 +114,8 @@ The user workspace is automatically:
 
 ## ➕ Adding an Environment Variable
 
-1. Add a default in [`.env`](../.env) under the `User overlay configuration` section (example: `OPENROSDE_USER_MY_VAR=default-value`).
-2. Override it in `.env.custom` if needed.
-3. Expose it to the container by editing [`docker/docker-compose-user.yaml`](../docker/docker-compose-user.yaml):
+1. Add the variable to `.env.custom`, as [`env/user.env`](../env/user.env) shows (example: `OPENROSDE_USER_MY_VAR=my-value`).
+2. Expose it to the container by editing [`docker/docker-compose-user.yaml`](../docker/docker-compose-user.yaml):
 
     ```yaml
     services:
@@ -123,5 +136,5 @@ The user workspace is automatically:
 | CI/CD | None (built locally) | The CI of the core, and the workflow `test-with-openrosde.yml` of the platform repository |
 | Image registry | Local-only (`openrosde-local/<setup>/user-devel:latest`, which no `docker push` can publish) | Published by the CI to `ghcr.io/openrosde/<platform>-devel` as `main` and `dev`, and as `vX.Y.Z` for a release |
 
-If you need anything beyond the user overlay (custom Gazebo worlds for an existing platform, additional FlexBE behaviors, etc.), keep it in the user overlay first.
+If you need more than a small customization (custom Gazebo worlds for an existing platform, additional FlexBE behaviors, etc.), start in the user overlay.
 Promote it to a platform package or a new platform only when it stabilizes and is ready to be shared upstream.

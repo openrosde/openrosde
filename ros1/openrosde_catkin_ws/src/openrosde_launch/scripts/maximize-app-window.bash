@@ -28,7 +28,7 @@ done
 sleep "${OPENROSDE_STARTUP_DELAY}"
 
 # Phase 1: Wait silently for the window to appear, then maximize it.
-# No focus calls here — concurrent instances must not fight for focus before their windows open.
+# No focus calls here, since concurrent instances must not fight for focus before their windows open.
 for OPENROSDE_ATTEMPT in $(seq 1 60); do
   if wmctrl -r "${OPENROSDE_WINDOW_TITLE}" -b add,maximized_vert,maximized_horz 2>/dev/null; then
     break

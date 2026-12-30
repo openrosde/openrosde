@@ -7,7 +7,7 @@
 
 ################################################################################
 
-# List the Catkin workspaces of the core, the platform, and the active extensions, in order.
+# List the workspaces of the core, the platform, and the active extensions, in order.
 source ${OPENROSDE_CONTAINER_ROOT_DIR}/scripts/load-extension-paths.bash ${OPENROSDE_CONTAINER_ROOT_DIR}
 
 # Source each workspace that has been built, from its devel space on ROS 1, or from its install space on ROS 2.

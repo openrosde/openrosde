@@ -90,7 +90,7 @@ ROS 2 has no master, so the shell of the container sets the domain and the disco
 | --- | --- | --- |
 | Base of the image | `ros:lyrical-ros-base`, pinned by the digest of its index of architectures | `docker/openrosde-base-ros2/Dockerfile` |
 | Gazebo | Gazebo Jetty (`gz-sim` 10), through the vendor packages of the distribution that `ros_gz` 3 depends on, as REP 2000 pairs it with Lyrical | The packages of the image |
-| `rosbridge_suite` | `4.2.1` from the distribution on 2026-10-15 | The packages of the image |
+| `rosbridge_suite` | The version of the distribution, not pinned | The packages of the image |
 | ROS# `file_server2` | `2.3.1`, commit `9e2644e1b201605417308e8d1a67cdd6b012b31c`, with the patches of `docker/openrosde-base-ros2/patches/ros-sharp/` | `docker/openrosde-base-ros2/Dockerfile` |
 
 ## ⚠️ Known Limits

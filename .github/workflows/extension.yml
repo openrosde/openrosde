@@ -66,8 +66,7 @@ env:
 jobs:
   ##############################################################################
 
-  # Name the extension and the tag of the images, then generate the pipeline of the setups that activate the extension, and print the matrix of their test jobs.
-  # Keep the generated pipeline for a day.
+  # Name the extension and the tag of the images, then print the matrix of the test jobs of the setups that activate the extension.
 
   generate-pipeline:
     name: generate-pipeline-job

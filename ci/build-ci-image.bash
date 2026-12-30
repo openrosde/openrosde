@@ -6,10 +6,10 @@
 #
 # Usage: bash ./ci/build-ci-image.bash <image-name> <build-context> <dockerfile> <source-dirs> [<build-arg>=<value> ...]
 #
-# <image-name>:    Name of the image under '${OPENROSDE_CI_REGISTRY_IMAGE}', such as 'openrosde-base-ros1' or 'ur5e-devel'.
+# <image-name>:    Name of the image under '${OPENROSDE_CI_REGISTRY_IMAGE}', such as 'openrosde-base-ros1' or 'ur5e-ros1-devel'.
 # <build-context>: Folder the image is built from, relative to the repository root: '.' for the core, or the folder of the extension or the part that holds a platform, such as 'extensions/openrosde-platform-ur5e'.
 # <dockerfile>:    Path of the Dockerfile, relative to the build context.
-# <source-dirs>:   Comma-separated folders whose content defines the image, relative to the repository root, such as 'docker/openrosde-base-ros1,docker/ur5e-devel'.
+# <source-dirs>:   Comma-separated folders whose content defines the image, relative to the repository root, such as 'docker/openrosde-base-ros1,extensions/openrosde-platform-ur5e/docker/ur5e-ros1-devel'.
 #                  Each folder is hashed in the Git repository that holds it, the core or a clone in 'extensions/', and the script fails when one is missing or not committed.
 # <build-arg>:     Build arguments passed to 'docker buildx build'.
 
@@ -24,7 +24,7 @@ function openrosde-ci-branch-tag () {
   echo "branch-$(echo "$1" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g' | cut -c1-63 | sed -e 's/^-*//' -e 's/-*$//')"
 }
 
-# Tag the images of a branch other than 'dev' and 'main' as 'branch-<branch>' too, so that the next pipeline of the branch reuses them, until the cleanup policy removes the tag a few days later.
+# Tag the images of a branch other than 'dev' and 'main' as 'branch-<branch>' too, so that the next run of the branch reuses them.
 if [ "${OPENROSDE_CI_REF_SLUG}" = "dev" ] || [ "${OPENROSDE_CI_REF_SLUG}" = "main" ]; then
   OPENROSDE_CI_BRANCH_TAG=""
 else

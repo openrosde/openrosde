@@ -1,12 +1,12 @@
 #!/bin/bash
 
 # This script runs, inside the container of a setup, the checks that the active extensions hold in 'ci/check-in-container.bash', as part of the CI.
-# Each check runs in the order of the active folders, with the setup as its argument, once the Catkin workspaces of the setup are built and sourced, and every check runs even when an earlier one fails.
+# Each check runs in the order of the active folders, with the setup as its argument, once the workspaces of the setup are built and sourced, and every check runs even when an earlier one fails.
 # 'ci/test-ros-workspaces.bash' disconnects the container from every network before, and 'ci/check-no-motion.bash' refuses a check that could move a robot, unless it only launches a simulation that the allowlist of its folder names.
 #
 # Usage: bash ./ci/run-extension-checks.bash <robot-setup>
 #
-# <robot-setup>: The setup whose extensions to check, selected in '.env.custom', such as 'acme-ur5e-lab', or 'openrosde' for the core alone, which has no extension.
+# <robot-setup>: The setup whose extensions to check, selected in '.env.custom', such as 'acme-ur5e-lab', or 'openrosde-ros1' or 'openrosde-ros2' for the core alone, which has no extension.
 
 ################################################################################
 

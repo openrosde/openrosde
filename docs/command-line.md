@@ -12,7 +12,7 @@ Run the command from the root of the repository on the Ubuntu development machin
 ./openrosde status
 ```
 
-It needs nothing beyond Python 3.8, which Ubuntu holds since 20.04.
+It needs nothing beyond Python 3.8, which every release of Ubuntu since 20.04 holds or exceeds.
 `./openrosde help` prints the commands and their options:
 
 | Command | What it does |

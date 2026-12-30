@@ -79,7 +79,7 @@ flowchart TD
         build["'BUILD-DOCKER-IMAGE.bash'"]
         run["'RUN-DOCKER-CONTAINER.bash'"]
         env --> loader
-        setup -->|"Install Docker, CUDA, etc."| build
+        setup -->|"Install Docker, Nvidia Container Toolkit, etc."| build
         loader --> build
         loader --> run
     end
@@ -94,7 +94,7 @@ flowchart TD
 
     subgraph container["Docker container"]
         shared["'openrosde_catkin_ws'<br/>(shared packages)"]
-        platws["'OPENROSDE_ROBOT_PLATFORM_catkin_ws'<br/>(platform packages)"]
+        platws["'#lt;robot#gt;_catkin_ws'<br/>(platform packages)"]
         userws["'user_catkin_ws'<br/>(user overlay packages)"]
         rosenv["ROS environment<br/>(Gazebo, RViz, FlexBE, etc.)"]
         shared --> rosenv
@@ -176,6 +176,7 @@ For advanced features, see the [Advanced Usage](docs/advanced-usage.md) guide.
 .env                                     # Default platform configuration.
 env/
   user.env                               # User overlay environment template (reference).
+  openrosde-ros1.env                     # Settings of ROS 1, which a platform on ROS 1 repeats in its template.
   openrosde-ros2.env                     # Settings of ROS 2, which a platform on ROS 2 repeats in its template.
 SETUP-DEVEL-MACHINE.bash                 # Host machine setup script.
 BUILD-DOCKER-IMAGE.bash                  # Docker image build/pull script.
@@ -188,17 +189,26 @@ SWITCH-ROBOT-PLATFORM.bash               # Platform switching script.
 SWITCH-ROBOT-SETUP.bash                  # Setup switching script, which clones the extensions of a setup.
 scripts/
   load-openrosde-env.bash                # Shared environment loader.
+  load-openrosde-settings.bash           # Reads the settings of the selected setup.
+  load-env-custom.bash                   # Reads '.env.custom'.
   load-extension-paths.bash              # Resolves the files of the platform and the extensions.
   build-extension-layers.bash            # Builds the Docker layers of the active extensions.
   list-robot-platforms.bash              # Lists the platforms found by name.
   list-robot-setups.bash                 # Lists the setups found by name.
   update-git-submodules.bash             # Updates the Git submodules of the core and the extensions, and applies their patches.
+  apply-submodule-patches.bash           # Applies the patches of the Git submodules.
+  write-env-custom.bash                  # Writes '.env.custom' at a switch, and keeps the settings of a person.
+  translate-old-names.bash               # Keeps the names of before 'ros1' and 'ros2' working, with a warning.
+  copy-shared-rules.bash                 # Compares or updates the shared rules of the other repositories.
   generate-mesh-glbs.bash                # Gives every robot mesh of the workspaces its GLB file.
   load-session-panes.bash                # Reads the panes of a session from the pane files.
   print-tmux-splash.bash                 # Prints the splash and the help of the 'tmux' sessions.
   <platform>/                            # Optional platform scripts (shell, bringup, Chrony).
 cli/
   openrosde_cli/                         # Python package of the state, the dashboard, and the control of a session.
+mcp/
+  openrosde_mcp/                         # MCP server, through which an AI agent observes a robot and drives a simulation.
+  tests/                                 # Tests of the MCP server.
 docker/
   docker-compose.yaml                    # Docker service definitions.
   docker-compose-user.yaml               # User overlay (always loaded).
@@ -220,11 +230,12 @@ ros1/
   user_catkin_ws/                        # User overlay Catkin workspace (openrosde_user_launch, openrosde_user_behaviors).
 ros2/
   openrosde_colcon_ws/                   # Shared colcon workspace of ROS 2.
-  user_colcon_ws/                        # User overlay colcon workspace of ROS 2 (openrosde_user_launch).
+  user_colcon_ws/                        # User overlay colcon workspace of ROS 2 (openrosde_user_launch, openrosde_user_behaviors).
 docs/                                    # Documentation.
   basic-usage.md
   advanced-usage.md
   command-line.md
+  mcp-server.md
   user-overlay.md
   extensions.md
   ros2.md
@@ -246,6 +257,7 @@ ci/                                      # Scripts of the CI, which the workflow
 | [Basic Usage](docs/basic-usage.md) | Full setup guide: prerequisites, installation, build, and run |
 | [Advanced Usage](docs/advanced-usage.md) | Bash functions, the `tmux` sessions and their standard tabs, Docker configuration, environment variables |
 | [Command Line](docs/command-line.md) | The command `openrosde` and the dashboard: the state of every launch file, the commands, their answers in JSON, and what only a person may start |
+| [MCP Server](docs/mcp-server.md) | The server through which an AI agent observes a robot and, once a person allows it, drives a simulation |
 | [Supported Robot Platforms](#-supported-robot-platforms) | The canonical platforms, each documented in its own repository |
 | [User Overlay](docs/user-overlay.md) | Add your own ROS packages, Docker layer, and environment variables without forking OpenRoSDE, run from the tab `user` of the `tmux` sessions |
 | [Extensions](docs/extensions.md) | Add a platform, a device, or other packages from a repository of their own, public or private, cloned into `extensions/` |
@@ -342,11 +354,11 @@ Each platform repository records the licenses of its platform in its `NOTICE`, a
 
 | Platform | Notice | Notable terms |
 | --- | --- | --- |
-| `turtlebot3-ros1` | [https://github.com/openrosde/openrosde-platform-turtlebot3/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-turtlebot3/blob/main/NOTICE) | TurtleBot3 packages of ROBOTIS under Apache-2.0 |
+| `turtlebot3-ros1`, `turtlebot3-ros2` | [https://github.com/openrosde/openrosde-platform-turtlebot3/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-turtlebot3/blob/main/NOTICE) | TurtleBot3 packages of ROBOTIS under Apache-2.0 |
 | `fetch-ros1` | [https://github.com/openrosde/openrosde-platform-fetch/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-fetch/blob/main/NOTICE) | `fetch_description` in the image `fetch-ros1-devel` under CC BY-NC-SA 4.0 |
 | `sciurus17-ros1` | [https://github.com/openrosde/openrosde-platform-sciurus17/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-sciurus17/blob/main/NOTICE) | `sciurus17_description` under the non-commercial license of RT Corporation |
 | `cobotta-ros1` | [https://github.com/openrosde/openrosde-platform-cobotta/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-cobotta/blob/main/NOTICE) | `denso_cobotta_ros` and the four patches of the platform under GPL-2.0-or-later |
-| `ur5e-ros1` | [https://github.com/openrosde/openrosde-platform-ur5e/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-ur5e/blob/main/NOTICE) | The default kinematics of `ur_description` under BSD 3-Clause, and the meshes of some UR models in the image `ur5e-ros1-devel` under the terms of Universal Robots A/S |
+| `ur5e-ros1`, `ur5e-ros2` | [https://github.com/openrosde/openrosde-platform-ur5e/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-ur5e/blob/main/NOTICE) | The default kinematics of `ur_description` under BSD 3-Clause, and the meshes of some UR models in the image `ur5e-ros1-devel` under the terms of Universal Robots A/S |
 | `hsr-ros1` | [https://github.com/openrosde/openrosde-platform-hsr/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-hsr/blob/main/NOTICE) | `tmc_wrs_binary` in the image `hsr-ros1-devel` under BSD 3-Clause Clear, and `hsrb_meshes` under CC BY-NC-ND 4.0 |
 | `kachaka-ros2` | [https://github.com/openrosde/openrosde-platform-kachaka/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-kachaka/blob/main/NOTICE) | `kachaka-api` of Preferred Robotics, with the patches of the platform, under Apache-2.0 |
 | `reachy-mini-ros2` | [https://github.com/openrosde/openrosde-platform-reachy-mini/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-reachy-mini/blob/main/NOTICE) | The driver of the SocialMinds Lab, the robot model and the recorded motions of Pollen Robotics, and MuJoCo, under Apache-2.0 |

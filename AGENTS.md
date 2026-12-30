@@ -5,7 +5,7 @@ This file contains instructions for AI coding agents working on this project.
 ## Project Overview
 
 This project is OpenRoSDE, read "Open Robotic SDE", the open-source reference implementation of the Software Development Environment (SDE) for collaborative robotics research (see `README.md` for details).
-It provides a containerized, multi-platform development environment based on Docker, ROS, and Gazebo that supports multiple robot platforms (TurtleBot3, UR5e, Fetch, Sciurus17, COBOTTA, HSR) through a shared configuration system, with every platform in a repository of its own, cloned into `extensions/`.
+It provides a containerized, multi-platform development environment based on Docker, ROS, and Gazebo that supports multiple robot platforms (TurtleBot3, UR5e, Fetch, Sciurus17, COBOTTA, HSR, Kachaka, Reachy Mini) through a shared configuration system, with every platform in a repository of its own, cloned into `extensions/`.
 It is a platform-agnostic core with extensions, as [OpenRoSDE Split](#openrosde-split) describes, so read that section before changing anything.
 
 ### Tool Chain
@@ -30,15 +30,15 @@ It is a platform-agnostic core with extensions, as [OpenRoSDE Split](#openrosde-
 ## OpenRoSDE Split
 
 OpenRoSDE, read "Open Robotic SDE", is a platform-agnostic open core, with platforms, devices, and extensions around it, composed into setups.
-The [milestones](https://github.com/openrosde/openrosde/milestones) of this repository gather the open work, starting with #2 for ROS 2.
+The [milestones](https://github.com/openrosde/openrosde/milestones) of this repository gather the open work, starting with the first one for ROS 2, whose main issue is #2.
 The earlier issues and milestones are in the GitLab archive, at `https://gitlab.com/coarobo/SDE`.
 
 ### Target Shape
 
 - The core keeps the entry scripts, `scripts/`, `ci/`, the base images `openrosde-base-ros1` and `openrosde-base-ros2`, the generic Docker Compose files, and the shared workspaces `ros1/openrosde_catkin_ws/` and `ros2/openrosde_colcon_ws/` with FlexBE and `openrosde_launch`.
 - Every file named after a platform or its robot (`env/<platform>.env`, `docker/<platform>-devel/`, `docker/docker-compose-<platform>.yaml`, `ros1/<robot>_catkin_ws/`, `ros2/<robot>_colcon_ws/`, `tmux/<platform>.panes`, `docs/robot-platforms/<platform>.md`, and its patches) lives in the repository of that robot, or in a device or a setup where it belongs to one.
-- A platform is one robot as sold, with its public drivers, and each canonical robot lives in an `openrosde-platform-<robot>` repository: `turtlebot3`, `fetch`, `sciurus17`, `cobotta`, `hsr`, and the plain Universal Robots UR5e.
-  All six live in `https://github.com/openrosde/openrosde-platform-<robot>`, each starting from one import commit that names the commit of the GitLab archive it comes from.
+- A platform is one robot as sold, with its public drivers, and each canonical robot lives in an `openrosde-platform-<robot>` repository: `turtlebot3`, `fetch`, `sciurus17`, `cobotta`, `hsr`, `kachaka`, `reachy-mini`, and the plain Universal Robots UR5e.
+  Each lives in `https://github.com/openrosde/openrosde-platform-<robot>`, and the six that come from the GitLab archive start from one import commit that names the commit of the archive.
   The UR5e there is the plain robot, fixed to `world` with nothing on its flange, whose description package a setup replaces to mount its devices, as `docs/robot-platforms/ur5e-ros1.md` of `openrosde-platform-ur5e` describes.
   The package that `OPENROSDE_UR5E_DESCRIPTION_PACKAGE` names holds `urdf/ur5e_<environment>.xacro`, `config/ur5e/ur5e_<environment>.srdf`, `config/ur5e/ur5e_calibration.yaml`, and `config/rviz/ur5e_rviz_default.rviz`, and its xacro files call the macro `openrosde_ur5e` of `urdf/inc/ur5e_macro.xacro` of `openrosde_ur5e_launch`, so the robot is described once for every setup.
 - A device is one upstream driver of hardware anyone can buy, such as a gripper, a camera, or an input device, with every model that driver supports, which names no robot and lives in a public `openrosde-device-<driver>` repository: `openrosde-device-onrobot` for the OnRobot RG and VG grippers with the gripper action shim, `openrosde-device-realsense` for the RealSense cameras, and `openrosde-device-spacenav` for the 3Dconnexion SpaceMouse.
@@ -90,11 +90,11 @@ The other interfaces of the products, such as the gripper action, the camera rel
   - `docker-compose-user.yaml`: User overlay (always loaded by `RUN-DOCKER-CONTAINER.bash`).
 - `ros1/`: Catkin workspaces of the platforms on ROS 1.
   - `openrosde_catkin_ws/`: Shared workspace (FlexBE packages, `openrosde_launch/`).
-  - `user_catkin_ws/`: User overlay workspace (`openrosde_user_launch/`, `openrosde_user_behaviors/`). Platform-agnostic.
+  - `user_catkin_ws/`: User overlay workspace (`openrosde_user_launch/`, `openrosde_user_behaviors/`), which depends on no platform.
 - `ros2/`: colcon workspaces of the platforms on ROS 2.
-  - `openrosde_colcon_ws/`: Shared workspace (the submodules `flexbe_webui` and `flexbe_generic_states`, `openrosde_flexbe_states/` with the FlexBE states that several platforms share, and `openrosde_launch/` with `flexbe_webui_default.launch.xml`, `rosbridge_server_default.launch.xml`, and `rqt_suite_default.launch.xml`).
-  - `user_colcon_ws/`: User overlay workspace (`openrosde_user_launch/` with `user_example_default.launch.xml`, and `openrosde_user_behaviors/`). Platform-agnostic.
-- `scripts/`: Shared shell scripts (`load-openrosde-env.bash`, `load-openrosde-settings.bash`, `load-env-custom.bash`, `load-extension-paths.bash`, `build-extension-layers.bash`, `list-robot-platforms.bash`, `list-robot-setups.bash`, `generate-mesh-glbs.bash`, `print-tmux-splash.bash`, `update-git-submodules.bash`, `write-env-custom.bash`, `apply-submodule-patches.bash`, `translate-old-names.bash`, `copy-shared-rules.bash`), and the optional scripts of each setup or platform in `scripts/<setup or platform>/`.
+  - `openrosde_colcon_ws/`: Shared workspace (the submodules `flexbe_webui` and `flexbe_generic_states`, `openrosde_flexbe_states/` with the FlexBE states that several platforms share, and `openrosde_launch/` with `flexbe_webui_default.launch.xml`, `rosbridge_server_default.launch.xml`, `rqt_suite_default.launch.xml`, and `goal_watchdog_default.launch.xml`).
+  - `user_colcon_ws/`: User overlay workspace (`openrosde_user_launch/` with `user_example_default.launch.xml`, and `openrosde_user_behaviors/`), which depends on no platform.
+- `scripts/`: Shared shell scripts (`load-openrosde-env.bash`, `load-openrosde-settings.bash`, `load-env-custom.bash`, `load-extension-paths.bash`, `build-extension-layers.bash`, `list-robot-platforms.bash`, `list-robot-setups.bash`, `generate-mesh-glbs.bash`, `load-session-panes.bash`, `print-tmux-splash.bash`, `update-git-submodules.bash`, `write-env-custom.bash`, `apply-submodule-patches.bash`, `translate-old-names.bash`, `copy-shared-rules.bash`), and the optional scripts of each setup or platform in `scripts/<setup or platform>/`.
 - `patches/`: Patches of the Git submodules, mirroring the submodule paths.
 - `env/`: `user.env` (user overlay reference template), and `openrosde-ros1.env` and `openrosde-ros2.env` (the settings of each version of ROS, which the template of a platform repeats and the CI tests the core alone with), while every platform holds its own template in its repository.
 - `extensions/`: Extensions, each a Git repository cloned into `extensions/<extension>/` and ignored by the Git of the core, apart from `README.md`, such as the canonical platforms `openrosde-platform-<robot>/` with the layout of the core.
@@ -105,8 +105,12 @@ The other interfaces of the products, such as the gripper action, the camera rel
   - `user-overlay.md`: User overlay (Layer 3) usage and customization.
   - `extensions.md`: Extensions cloned into `extensions/`, and how OpenRoSDE finds their files.
   - `ros2.md`: Platforms on ROS 2 beside those on ROS 1.
+  - `command-line.md`: The command `openrosde` and the dashboard.
+  - `mcp-server.md`: The MCP server for AI agents.
   - `robot-models.md`: The robot model that `rosbridge` serves to its clients, with the GLB files of the meshes.
 - `tmux/`: Pane files of the `tmux` sessions: `openrosde-ros1.panes` for the core on ROS 1 and `openrosde-ros2.panes` on ROS 2, while each platform holds its own `<platform>.panes` in its repository.
+- `openrosde`: The one command over the entry scripts, with its Python package in `cli/openrosde_cli/`.
+- `mcp/`: The MCP server `openrosde-mcp`, with its tests in `mcp/tests/`.
 - `tests/`: Test suites of the scripts (`tests/suites/`), which `tests/run.bash` runs in a Debian container on scratch copies of the repository, with every outside command stubbed.
 - `ci/`: The scripts of the CI, which the workflows of `.github/` run and which know no CI system: the public extensions that the CI tests (`extensions.repos`), and the scripts that clone them (`clone-extensions.bash`), build or reuse an image (`build-ci-image.bash`), check the GLB files of the converter (`check-mesh-glbs.bash`), test a setup (`test-ros-workspaces.bash`, `check-robot-model.bash`, `check-launch-files.bash`, `run-extension-checks.bash`), check that no script moves a robot (`check-no-motion.bash`), and publish the images (`publish-ci-images.bash`), with the allowlists of those checks (`allowed-duplicate-nodes.txt`, `allowed-simulation-launches.txt`).
 - `.github/`: GitHub Actions, which run the scripts of `ci/`: the workflows (`workflows/checks.yml`, `workflows/ci.yml`, and the reusable `workflows/extension.yml`), the composite actions that free disk space, clone the extensions, and log in to the registry (`actions/`), and the scripts that wire the workflows to `ci/` (`scripts/`), such as `print-ci-matrices.bash`, which lists the jobs of the platforms and setups found by name, and `run-ci-script.bash`, which runs a script of `ci/` with the variables it reads.
@@ -123,7 +127,8 @@ You have expertise in Docker, ROS, Bash scripting, and Linux system administrati
 OpenRoSDE supports multiple robot platforms through a single codebase controlled by the `OPENROSDE_ROBOT_PLATFORM` variable in `.env`:
 
 - A shared base Docker image contains common tools and dependencies: `openrosde-base-ros1` for the platforms on ROS 1, and `openrosde-base-ros2` for those on ROS 2, which `OPENROSDE_ROS_VERSION` of the template of the platform selects.
-- Platform-specific images (`turtlebot3-ros1-devel`, `turtlebot3-ros2-devel`, `ur5e-ros1-devel`, `ur5e-ros2-devel`, `fetch-ros1-devel`, `sciurus17-ros1-devel`, `cobotta-ros1-devel`, `hsr-ros1-devel`) extend the base with robot-specific packages, each built from the folder that holds its platform, and the CI of the core still publishes them all under `OPENROSDE_DOCKER_REGISTRY`.
+- Platform-specific images (`turtlebot3-ros1-devel`, `turtlebot3-ros2-devel`, `ur5e-ros1-devel`, `ur5e-ros2-devel`, `fetch-ros1-devel`, `sciurus17-ros1-devel`, `cobotta-ros1-devel`, `hsr-ros1-devel`, `kachaka-ros2-devel`, `reachy-mini-ros2-devel`) extend the base with robot-specific packages, each built from the folder that holds its platform.
+  The CI of the core publishes under `OPENROSDE_DOCKER_REGISTRY` those of the platforms that `ci/extensions.repos` pins, which leaves out `kachaka-ros2-devel` and `reachy-mini-ros2-devel` for now.
 - A user overlay image (`user-devel`) extends the selected platform image and is the actual runtime container. It is platform-agnostic and built locally only, as `openrosde-local/<setup>/user-devel:latest`, a name that no `docker push` can publish.
 - The active extensions may add Docker layers (`docker/<name>-devel/Dockerfile`, or `docker/<name>-ros1-devel/Dockerfile` and `docker/<name>-ros2-devel/Dockerfile` for one version of ROS each, `FROM ${OPENROSDE_PARENT_IMAGE}`) between the platform image and the user overlay, built locally only by `scripts/build-extension-layers.bash`, in the order of the active folders, as `openrosde-local/<setup>/<name>-devel:latest`, and `OPENROSDE_USER_PARENT_IMAGE` names the last one (see `docs/extensions.md`).
   Never tag a local layer or the user overlay with the name of a registry, since one `docker push` would then publish it.
@@ -165,7 +170,7 @@ Always target the `openrosde` service explicitly with `docker compose up -d open
 
 ### Docker Compose Platform Overlays
 
-Every platform has a Docker Compose overlay file (`docker-compose-<platform>.yaml`) that passes platform-specific environment variables to the container.
+A platform with environment variables, volumes, or devices of its own has a Docker Compose overlay file (`docker-compose-<platform>.yaml`) that passes them to the container.
 `RUN-DOCKER-CONTAINER.bash` automatically includes `docker-compose-${OPENROSDE_ROBOT_PLATFORM}.yaml` if the file exists, so new platforms can add their own overlay without modifying the script.
 Platforms that do not yet require extra variables still have an overlay file for consistency.
 
@@ -224,6 +229,7 @@ The first pane that enters the container gets `OPENROSDE_TMUX_SESSION_NAME` and 
 - Never name a file, an image, or a variable after a distribution of ROS, such as Noetic or Lyrical, since the distribution of a version changes while its name stays.
 - Name a platform `<robot>-ros1` or `<robot>-ros2`, such as `ur5e-ros1`, and give that whole name to its template, its image, its Docker Compose overlay, its pane file, its scripts, and its guide.
 - Name after the robot alone what a platform holds under the same name on both versions, which this file writes `<robot>`: its repository `openrosde-platform-<robot>`, its workspaces `ros1/<robot>_catkin_ws/` and `ros2/<robot>_colcon_ws/`, its packages `openrosde_<robot>_*`, and its launch files.
+- Write `_` for a `-` of the name of a robot in the names of its workspace and its packages, such as `reachy_mini_colcon_ws` and `openrosde_reachy_mini_launch` for `reachy-mini`, since a ROS package cannot hold a `-`.
 - Read the name of the robot from `OPENROSDE_ROBOT_NAME`, which `scripts/load-extension-paths.bash` derives from the platform, rather than cutting the name of the platform again.
 - End the Docker layer of a device the same way, as in `docker/onrobot-ros1-devel/`, while its repository, its overlay, and its guide keep the name of the driver.
 - Keep every old name in `scripts/translate-old-names.bash` alone, where it works on ROS 1 with a warning until the next major release.
@@ -382,7 +388,7 @@ On ROS 2, launch files live in the `openrosde_<robot>_launch` package of a colco
 ### ROS Packages
 
 ROS packages (e.g., `openrosde_ur5e_teleop` in `ros1/ur5e_catkin_ws/` of `openrosde-platform-ur5e`) extend the standard launch-only pattern with Python nodes and config files.
-Every `package.xml` uses format 2 or later, declares the license `Apache-2.0`, and holds the URLs of its repository, every package has a `README.md`, and a package with Python nodes additionally has:
+Every `package.xml` uses format 2 or later, declares the license `Apache-2.0`, and holds the URLs of its repository, every package has a `README.md`, apart from the FlexBE packages that share one, as described below, and a package with Python nodes additionally has:
 
 - `CMakeLists.txt`: Includes `catkin_install_python` for Python node scripts.
 
@@ -493,7 +499,7 @@ Platform-specific behavior guidelines:
 - Patch files for Git submodules live in `patches/` mirroring the full submodule path (e.g., `patches/ros1/openrosde_catkin_ws/src/flexbe_app/`).
 - Name patch files with a numbered prefix and three kebab-case words starting with a verb: `0001-fix-curl-redirect.patch`.
 - Patches are applied idempotently by `scripts/apply-submodule-patches.bash`, called via `scripts/update-git-submodules.bash`.
-  `scripts/update-git-submodules.bash` is invoked by `SETUP-DEVEL-MACHINE.bash` on first setup and by `SWITCH-ROBOT-PLATFORM.bash` on every platform switch.
+  `scripts/update-git-submodules.bash` is invoked by `SETUP-DEVEL-MACHINE.bash` on first setup and by `SWITCH-ROBOT-SETUP.bash` on every switch of a setup or a platform.
   After applying each patch, all files it touches are automatically marked `skip-worktree` so they do not appear as tracked changes in `git status` or VS Code.
 - If a submodule pin is updated and `git submodule update` needs to overwrite a patched file, Git will refuse due to `skip-worktree`.
   Clear the flag first with `git -C <submodule-path> update-index --no-skip-worktree <file>`, then re-run `scripts/update-git-submodules.bash`.
@@ -501,8 +507,8 @@ Platform-specific behavior guidelines:
 
 ### Git Submodules
 
-Git submodules provide third-party ROS packages that are not available as Noetic debian packages.
-The Dockerfile installs their system dependencies via `apt-get`, and the packages themselves are built from source at `catkin build` time inside the container.
+Git submodules provide third-party ROS packages that the ROS distribution does not release as Debian packages.
+The Dockerfile installs their system dependencies via `apt-get`, and `catkin build` or `colcon build` builds the packages from source inside the container.
 All submodules use `ignore = dirty` in `.gitmodules`.
 
 Current submodules:
@@ -560,6 +566,7 @@ The platform scripts run with every `OPENROSDE_*` variable exported, and the lau
 Then list a public platform in the files of this repository that name the public platforms:
 
 - `ci/extensions.repos`: the repository, pinned at a commit or a tag of its `main`, so that the CI of the core tests it and publishes its image.
+  During a change that spans the core and a platform, the pin names a commit of the branch under review, and it moves to `main` once that branch reaches it.
 - `README.md`: platform table and third-party table.
 
 ## Build Commands
@@ -588,7 +595,7 @@ Then list a public platform in the files of this repository that name the public
 ## Deployment Considerations
 
 - The CI runs on GitHub Actions, as the section GitHub Actions of `docs/extensions.md` describes, with the scripts of `ci/`, which `.github/scripts/run-ci-script.bash` runs with the `OPENROSDE_CI_*` variables that they read set from those of GitHub Actions.
-- `checks.yml` runs for every pull request, forks included, with no secret: ShellCheck through `.github/scripts/check-shell-scripts.bash`, actionlint, `tests/run.bash`, `check-scripts-job`, and `generate-pipeline-job`.
+- `checks.yml` runs for every pull request, forks included, with no secret: ShellCheck through `.github/scripts/check-shell-scripts.bash`, actionlint, `tests/run.bash`, `test-mcp-server-job`, `check-scripts-job`, and `generate-pipeline-job`.
   `generate-pipeline-job` clones the public extensions of `ci/extensions.repos` with `ci/clone-extensions.bash`, then prints the matrices of the workflows with `.github/scripts/print-ci-matrices.bash`: one image job per platform and one test job per setup found by name, in the core and in those extensions, and the test jobs of the core alone on ROS 1 and ROS 2.
   `.github/scripts/print-ci-matrices.bash` fails when `scripts/list-robot-platforms.bash` or `scripts/list-robot-setups.bash` fails, such as for a template that declares its name with quotes, rather than leaving that platform or setup out of the pipeline.
 - `ci.yml` calls `checks.yml` on every push to `dev` or `main` and every release tag of `openrosde/openrosde` that changes something that goes into an image or a workspace, then builds or reuses the images in the registry that `OPENROSDE_CI_REGISTRY_IMAGE` names, `ghcr.io/openrosde`, tests every setup and the core alone, and publishes the images.
@@ -671,7 +678,7 @@ Another section of this file can add to these rules or name an exception, and th
 
 - Never publish a topic, call a service or an action, or start a node or a launch file that can move a real robot or its gripper, unless a person is with the robot and has asked for it.
 - Never run a script or open a layout that reaches the computer of a real robot or starts its drivers, such as `BRINGUP-ROS-ROBOT.bash` or `openrosde bringup`, `RESTART-CHRONY-SERVICE.bash` or `openrosde restart-chrony`, or a `default-realworld` layout, unless a person is with the robot and has asked for it.
-- Check a change in Gazebo first, and leave the test on the real robot to a person standing by it.
+- Check a change in simulation first, and leave the test on the real robot to a person standing by it.
 
 ### Working Rules
 
@@ -706,7 +713,7 @@ The Shared Workflow of [`CONTRIBUTING.md`](CONTRIBUTING.md#shared-workflow) desc
 
 ## Shared Rule Copies
 
-This repository is the source of the two blocks that every repository of OpenRoSDE carries.
+This repository is the source of the two shared blocks of OpenRoSDE.
 Shared Conventions stands above, between the lines `<!-- shared-conventions:start -->` and `<!-- shared-conventions:end -->`, and every `AGENTS.md` carries a copy.
 Shared Workflow stands in [`CONTRIBUTING.md`](CONTRIBUTING.md#shared-workflow), between the lines `<!-- shared-workflow:start -->` and `<!-- shared-workflow:end -->`, and `CONTRIBUTING.md` of `.github` and `docs/project/contributing.md` of `openrosde-docs` carry a copy.
 

@@ -8,7 +8,7 @@
 
 ################################################################################
 
-# List the Catkin workspaces of the core, the platform, and the active extensions, in order.
+# List the workspaces of the core, the platform, and the active extensions, in order.
 source ${OPENROSDE_CONTAINER_ROOT_DIR}/scripts/load-extension-paths.bash ${OPENROSDE_CONTAINER_ROOT_DIR}
 
 # Source the ROS distribution environment.
@@ -29,7 +29,7 @@ elif [ -n "${OPENROSDE_BUILD_JOBS}" ]; then
   echo "Warning: 'OPENROSDE_BUILD_JOBS' is '${OPENROSDE_BUILD_JOBS}', not a positive number, so 'catkin build' uses every CPU."
 fi
 
-# Build each Catkin workspace, then source it, so that the next workspace extends it.
+# Build each workspace, then source it, so that the next workspace extends it.
 # Remember every workspace that fails to build, while the next ones still build.
 OPENROSDE_FAILED_CATKIN_WORKSPACES=""
 for OPENROSDE_CATKIN_WS in "${OPENROSDE_ROS_WORKSPACE_DIRS[@]}"; do
@@ -52,7 +52,7 @@ for OPENROSDE_CATKIN_WS in "${OPENROSDE_ROS_WORKSPACE_DIRS[@]}"; do
   fi
 done
 
-# Source all Catkin workspaces.
+# Source all workspaces.
 source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/source-ros-workspaces.bash
 
 # Report the workspaces that failed to build, and end with a failure status if any did, which 'reset-ros-workspaces.bash' and the CI pass on.

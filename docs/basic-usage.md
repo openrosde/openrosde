@@ -74,7 +74,7 @@ Set up the environment of the Ubuntu development machine with the following inst
 
 > [!NOTE]
 > You do not need to reboot if your local user has already been added to the `docker` group.
-> If so, executing `docker --version` should not ask for `sudo`.
+> If so, `docker ps` works without `sudo`.
 > In principle, you only need to reboot after the very first time you run `SETUP-DEVEL-MACHINE.bash`.
 
 ## ⚙️ Step 2: Configure the Platform
@@ -113,7 +113,7 @@ Create a virtual environment using Docker (= Docker image) on the Ubuntu develop
 > [!NOTE]
 > The script `BUILD-DOCKER-IMAGE.bash` first tries to download the image from the [container registry](https://github.com/orgs/openrosde/packages) of the project.
 > If, for whatever reason, the image cannot be downloaded, the script will build it locally.
-> The latter process is slow and can take up to 1 hour.
+> The latter process is slow and can take hours.
 > In both cases, avoid using a Wi-Fi connection to greatly accelerate the process.
 > Note that future local builds will reuse cached data whenever possible.
 > Set `OPENROSDE_DOCKER_BUILD_FALLBACK=false` in `.env.custom` to stop with an error rather than build the image locally when its download fails, as a CI job should.
@@ -135,7 +135,7 @@ Enter a virtual instance of the Docker image (= Docker container) on the Ubuntu 
     This script creates or updates the container following the instructions found in `docker/docker-compose.yaml`.
     The optional `[ros-launch]` argument preloads a ROS launch file in the opened shell.
     Any `arg:=value` tokens after it are forwarded to `roslaunch` as is, which overrides a launch file argument without modifying the launch file itself (e.g., `my_robot_launch:my_robot_bringup_default_realworld.launch robot_ip:=192.0.2.10`).
-    It allows the container to share system resources, such as volumes and devices, with the Ubuntu development machine.
+    The script lets the container share system resources, such as volumes and devices, with the Ubuntu development machine.
 2. Configure the freshly built Docker container by executing the following Bash function inside it:
 
     ```shell

@@ -3,7 +3,7 @@
 # This script clones the public extensions that the CI of OpenRoSDE tests into 'extensions/', at the versions that a '.repos' file of 'vcstool' pins, then applies their patches, as part of the CI.
 # Every job that needs the extensions runs it from the same file, so that every job sees the same extensions without handing them over as an artifact.
 # A pipeline that a public extension triggers to test one of its branches names it in 'OPENROSDE_CI_EXTENSION_OVERRIDE=<name>=<branch>@<commit>', which checks out that commit of that branch in place of the pinned version, for an extension the file already lists only.
-# Every repository is cloned anonymously over HTTPS, with the Git configuration of the machine left out, so that no token of the job, such as 'CI_JOB_TOKEN', can give a public pipeline access to a private repository.
+# Every repository is cloned anonymously over HTTPS, with the Git configuration of the machine left out, so that no token of the job, such as 'GITHUB_TOKEN', can give a public pipeline access to a private repository.
 # 'vcstool' is installed in a virtual environment of Python in '/opt/vcs', with 'setuptools' below version 81, which 'vcstool' 0.3.0 still needs, only when the file lists a repository.
 #
 # Usage: bash ./ci/clone-extensions.bash <repos-file>

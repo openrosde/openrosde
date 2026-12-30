@@ -8,7 +8,8 @@
 #       version: v1.0.0
 #
 # Keep this layout, with each name indented by two spaces and its keys by four, since 'ci/clone-extensions.bash' refuses any other.
-# A platform is added here in the same pull request that removes it from the core.
+# A new public platform is added here in a pull request of the core.
+# During a change that spans the core and a platform, its 'version' names a commit of the branch under review, and it moves to 'main' once that branch reaches it.
 # Update the 'version' of an entry by hand, to a tag or a commit that a pipeline tested, such as the one that 'git -C extensions/<name> rev-parse HEAD' prints.
 # Never write this file with 'vcs export' of the whole 'extensions/' folder, which lists every clone of the checkout, private ones included, and would publish their names and URLs.
 

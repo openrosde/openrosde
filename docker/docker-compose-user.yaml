@@ -4,7 +4,7 @@
 
 # User overlay for OpenRoSDE.
 # Passes user-defined environment variables and mounts to the container.
-# Add your custom 'OPENROSDE_USER_*' variables to '.env' (defaults) or '.env.custom' (overrides), then expose them here.
+# Add your custom 'OPENROSDE_USER_*' variables to '.env.custom', as 'env/user.env' shows, then expose them here.
 
 ################################################################################
 

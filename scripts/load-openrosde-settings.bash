@@ -20,7 +20,7 @@ source "$1/.env"
 # Overwrite the default environment variables with the user's variables from the '.env.custom' file (if it exists):
 source "$1/scripts/load-env-custom.bash" "$1"
 
-# Resolve where the files of the platform, the setup, and the extensions live, and list their Catkin workspaces in order.
+# Resolve where the files of the platform, the setup, and the extensions live, and list their workspaces in order.
 source "$1/scripts/load-extension-paths.bash" "$1"
 
 # Stop exporting, and keep the functions of the loader out of the environment of other processes.

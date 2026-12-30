@@ -1,12 +1,12 @@
 #!/bin/bash
 
 # This script publishes the images of the pipeline under the name of its branch, 'dev' or 'main', or of its release tag, 'vX.Y.Z', by retagging them on the registry without downloading them.
-# The cleanup policy of the registry keeps the tags it publishes, and removes the tags of the pipelines after a few days.
+# Nothing removes the tags of the runs, 'pipeline-<run-id>', from the registry yet.
 #
 # Usage: bash ./ci/publish-ci-images.bash <tag> <image-name> [<image-name> ...]
 #
 # <tag>:        Tag to publish, 'dev', 'main', or a release 'vX.Y.Z', such as 'v3.0.0'.
-# <image-name>: Names of the images under '${OPENROSDE_CI_REGISTRY_IMAGE}', such as 'openrosde-base-ros1' and 'ur5e-devel'.
+# <image-name>: Names of the images under '${OPENROSDE_CI_REGISTRY_IMAGE}', such as 'openrosde-base-ros1' and 'ur5e-ros1-devel'.
 
 ################################################################################
 

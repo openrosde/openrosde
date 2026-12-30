@@ -25,7 +25,7 @@ The client first checks that the file service exists, then reads the robot descr
 
 A robot describes itself in `robot_description`, a URDF whose links name their meshes by `package://` addresses, such as `package://ur_description/meshes/ur5e/visual/base.dae`.
 Those files exist only on the robot, in the ROS packages of its image and its workspaces, so a client in a browser or on a headset cannot read them, while `rosbridge` carries topics, services, and parameters but has no file transfer of its own.
-The robot therefore runs a file service next to `rosbridge`, which is the one transport that the core of OpenRoSDE provides to web and Unity clients since the Unity ROS TCP Endpoint left it.
+The robot therefore runs a file service next to `rosbridge`, which is the one transport that the core of OpenRoSDE provides to web and Unity clients.
 `foxglove_bridge` resolves `package://` assets by itself, but the clients of this contract speak `rosbridge`.
 
 `rosbridge_server_default.launch` of `openrosde_launch` starts `rosbridge` on port `9090` and, beside it, the node `file_server` of [ROS#](https://github.com/siemens/ros-sharp) `2.3.1` (Apache 2.0), which the base image builds from source with the patches of `docker/openrosde-base-ros1/patches/ros-sharp/`.

@@ -5,7 +5,7 @@ This guide describes how to contribute to the project, with a focus on the most 
 
 ## General Contribution Guidelines
 
-- Follow the [Shared Workflow](#shared-workflow) below, which every repository of OpenRoSDE carries, from the first branch to the changelog.
+- Follow the [Shared Workflow](#shared-workflow) below, which holds for every repository of OpenRoSDE, from the first branch to the changelog.
 - Read [`AGENTS.md`](AGENTS.md) for coding conventions, code style rules, and architecture details: these apply to both human contributors and AI agents.
 
 ## Shared Workflow
@@ -100,7 +100,7 @@ The project is hosted at [https://github.com/openrosde/openrosde](https://github
 
 ### Shared Rule Copies
 
-The core is the source of the two blocks that every repository of OpenRoSDE carries: the Shared Conventions of [`AGENTS.md`](AGENTS.md#shared-conventions) and the [Shared Workflow](#shared-workflow) above, each between its two marker lines.
+The core is the source of the two shared blocks of OpenRoSDE, each between its two marker lines: the Shared Conventions of [`AGENTS.md`](AGENTS.md#shared-conventions), which every repository carries, and the [Shared Workflow](#shared-workflow) above, which `.github` and `openrosde-docs` carry.
 
 - Change a shared rule in the core, in a pull request into `dev`, and never in a copy.
 - Compare every copy with the core, in the clones of the OpenRoSDE repositories beside the core and in `extensions/`, with `bash ./scripts/copy-shared-rules.bash`, which writes nothing and fails on a copy that differs or lacks its markers.
@@ -142,7 +142,7 @@ Report a security vulnerability privately, with **Report a vulnerability** in th
 > [!NOTE]
 > If you only need to add your own ROS packages, system dependencies, or environment variables, **do not add a new platform**.
 > Use the [User Overlay](docs/user-overlay.md) (Layer 3) instead.
-> It lives in [`docker/user-devel/Dockerfile`](docker/user-devel/Dockerfile), [`ros1/user_catkin_ws/`](ros1/user_catkin_ws/), and [`docker/docker-compose-user.yaml`](docker/docker-compose-user.yaml), and works on top of any selected `OPENROSDE_ROBOT_PLATFORM` without any of the steps below.
+> It lives in [`docker/user-devel/Dockerfile`](docker/user-devel/Dockerfile), [`ros1/user_catkin_ws/`](ros1/user_catkin_ws/) or [`ros2/user_colcon_ws/`](ros2/user_colcon_ws/), and [`docker/docker-compose-user.yaml`](docker/docker-compose-user.yaml), and works on top of any selected `OPENROSDE_ROBOT_PLATFORM` without any of the steps below.
 
 OpenRoSDE is designed to make adding a new platform straightforward.
 A platform lives in an extension repository of its own, `openrosde-platform-<robot>`, cloned into `extensions/`, with the files of the platform at the same places as in the core (see [docs/extensions.md](docs/extensions.md)).
@@ -153,6 +153,7 @@ Adding a new platform named `<platform>` (e.g., `myrobot-ros1`) requires creatin
 The steps below use two placeholders, as [Names of ROS 1 & ROS 2](AGENTS.md#names-of-ros-1--ros-2) describes:
 
 - `<robot>` is the name of your robot in lowercase, without its maker (e.g., `myrobot`), and names the repository, the workspace, the packages, and the launch files.
+  A `-` in it becomes `_` in the names of the workspace and the packages, such as `openrosde_reachy_mini_launch` for `reachy-mini`.
 - `<platform>` is that name followed by the version of ROS that it runs, `-ros1` or `-ros2` (e.g., `myrobot-ros1`), and names the template, the image, the overlay, the panes, and the scripts.
 
 They copy the files of the canonical platform closest to your robot, such as the COBOTTA for an arm, cloned beside it:
@@ -320,7 +321,7 @@ A public platform is listed in the core, in a pull request of the core, so that 
 
 | File | What to add |
 | --- | --- |
-| `ci/extensions.repos` | The repository, with an anonymous HTTPS URL, pinned at a commit or a tag of its `main`, which the workflows of GitHub Actions clone |
+| `ci/extensions.repos` | The repository, with an anonymous HTTPS URL, pinned at a commit or a tag of its `main`, or of its branch under review until that branch is merged, which the workflows of GitHub Actions clone |
 | `README.md` | The platform table, with the URL of the repository, and the third-party table, with its `NOTICE` |
 
 ### Step 11: Test

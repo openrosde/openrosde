@@ -11,7 +11,7 @@
 # <platform-root-dir>: Folder that holds the platform, relative to the repository root, such as 'extensions/openrosde-platform-ur5e'.
 # <base-image>:        Base image to build on, such as 'ghcr.io/openrosde/openrosde-base-ros1:dev'.
 #
-# The published image of the platform that serves as the cache is read from 'OPENROSDE_CI_IMAGE_REGISTRY' and 'OPENROSDE_CI_IMAGE_TAG', such as 'ghcr.io/openrosde/ur5e-devel:dev'.
+# The published image of the platform that serves as the cache is read from 'OPENROSDE_CI_IMAGE_REGISTRY' and 'OPENROSDE_CI_IMAGE_TAG', such as 'ghcr.io/openrosde/ur5e-ros1-devel:dev'.
 
 ################################################################################
 

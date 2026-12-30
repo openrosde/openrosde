@@ -5,7 +5,7 @@
 # An extension may also hold parts in 'extensions/<extension>/parts/<part>/', each with the same layout, so that one extension of a company holds the units of several robots, and each part is activated by its name like an extension.
 # An environment template 'env/<name>.env' is looked up in the core first, then in every cloned extension followed by its parts, in alphabetical order.
 # A file named after the setup comes from the folder of the setup, and a file named after the platform from the folder of the platform, then from the core, so a clone that is not active never supplies one.
-# The Catkin workspaces, the Docker Compose overlays, and the 'tmux' panes only come from the core, the platform, the extensions listed in 'OPENROSDE_ROBOT_EXTENSIONS', and the setup.
+# The workspaces, the Docker Compose overlays, and the 'tmux' panes only come from the core, the platform, the extensions listed in 'OPENROSDE_ROBOT_EXTENSIONS', and the setup.
 # Of those folders, an overlay or a pane file named after a platform or a setup is only taken while that platform or setup is active, and the panes of the setup replace the own panes of the platform.
 #
 # Usage: source ./scripts/load-extension-paths.bash <openrosde-root-dir>

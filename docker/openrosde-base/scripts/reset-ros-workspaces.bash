@@ -6,7 +6,7 @@
 
 ################################################################################
 
-# List the Catkin workspaces of the core, the platform, and the active extensions, in order.
+# List the workspaces of the core, the platform, and the active extensions, in order.
 source ${OPENROSDE_CONTAINER_ROOT_DIR}/scripts/load-extension-paths.bash ${OPENROSDE_CONTAINER_ROOT_DIR}
 
 ################################################################################

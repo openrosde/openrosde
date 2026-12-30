@@ -3,8 +3,8 @@
 # This script tests one setup in the CI: it builds the Catkin or colcon workspaces of the setup inside a container of the image of its platform, with the Docker layers of its extensions on top, then checks that every launch entry point of its 'tmux' sessions resolves, with 'check-launch-files.bash', and runs the checks of its extensions, with 'run-extension-checks.bash'.
 # The setup is selected as 'SWITCH-ROBOT-SETUP.bash' selects it, by copying its template 'env/<setup>.env', from the core or from a cloned extension, to '.env.custom', and the extensions of 'OPENROSDE_CI_EXTRA_EXTENSIONS' are added to those it lists.
 # The setup 'openrosde-ros1' stands for the core alone, with no platform and no extension, whose shared and user workspaces build in the base image of ROS 1, and the setup 'openrosde-ros2' for the core alone on ROS 2, with the settings of 'env/openrosde-ros2.env', in the base image of ROS 2.
-# The Docker layers are built in the Docker-in-Docker daemon of the job with 'scripts/build-extension-layers.bash', and never pushed.
-# The repository goes into the container through 'docker cp', rather than a bind mount, since the Docker-in-Docker daemon cannot see the files of the job on every runner.
+# The Docker layers are built in the Docker daemon of the runner with 'scripts/build-extension-layers.bash', and never pushed.
+# The repository goes into the container through 'docker cp', rather than a bind mount, since the Docker daemon cannot see the files of the job on every runner.
 # The workspaces build with the network, which the FlexBE app needs to download its runtime, and the container is then disconnected from every network before any check runs, so that no check can reach a robot.
 # The meshes of the container get their GLBs from the converter of its image, before the workspaces build, since a colcon workspace serves the files that its build copied into its install space, and 'check-robot-model.bash' then checks the file service of the robot model through 'rosbridge', with the arguments of 'OPENROSDE_CI_ROBOT_MODEL_ARGS', such as '--fragments'.
 # On failure, the logs of every workspace of the setup, 'logs/' of 'catkin build' or 'log/' of 'colcon build', are copied to 'ci-logs/' for the artifacts of the job.
@@ -14,7 +14,7 @@
 #
 # <robot-setup>: The setup to test, such as 'ur5e-ros1' or 'acme-ur5e-lab', or 'openrosde-ros1' or 'openrosde-ros2' for the core alone on ROS 1 or ROS 2.
 # [<image>]:     The image to test in, below the Docker layers of the setup.
-#                Default value is the image of the platform of the setup, '${OPENROSDE_CI_IMAGE_REGISTRY}/<platform>-devel:${OPENROSDE_CI_IMAGE_TAG}', or the base image of its ROS for 'openrosde' and 'openrosde-ros2'.
+#                Default value is the image of the platform of the setup, '${OPENROSDE_CI_IMAGE_REGISTRY}/<platform>-devel:${OPENROSDE_CI_IMAGE_TAG}', or the base image of its ROS for 'openrosde-ros1' and 'openrosde-ros2'.
 #                '.github/scripts/run-ci-script.bash' sets both variables to the images of the pipeline, and a pipeline of another project sets them to published images, such as 'ghcr.io/openrosde' and 'v3.0.0'.
 
 ################################################################################

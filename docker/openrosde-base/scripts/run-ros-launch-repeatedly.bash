@@ -23,7 +23,7 @@ else
   OPENROSDE_LAUNCH_FILE=$1
 fi
 
-# Forward the remaining arguments to 'roslaunch' (e.g., 'robot_ip:=192.0.2.10').
+# Forward the remaining arguments to 'roslaunch' or 'ros2 launch' (e.g., 'robot_ip:=192.0.2.10').
 OPENROSDE_LAUNCH_ARGS="${*:2}"
 
 if [ -z "${OPENROSDE_LAUNCH_FILE}" ]; then

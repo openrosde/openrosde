@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # This script updates all Git submodules and applies any pending patch files, in the core, in every extension cloned into 'extensions/', and in every part of an extension in 'extensions/<extension>/parts/'.
-# It is called by 'SETUP-DEVEL-MACHINE.bash' on initial setup and by 'SWITCH-ROBOT-PLATFORM.bash' on every platform switch.
+# It is called by 'SETUP-DEVEL-MACHINE.bash' on initial setup and by 'SWITCH-ROBOT-SETUP.bash' on every switch of a setup or a platform.
 #
 # Usage: bash ./scripts/update-git-submodules.bash
 
