@@ -87,6 +87,19 @@ openrosde-test-check "builds the workspace of a platform in 'ros/' first, and ea
   "$(openrosde-test-print-path workspaces)"
 rm -rf "${OPENROSDE_TEST_ROOT_DIR}/extensions/openrosde-platform-qux"
 
+# Check the workspaces that an update leaves in 'ros/', with a build of before and the packages of a person, which are named and never sourced over those of 'ros1/'.
+openrosde-test-select-template "${OPENROSDE_TEST_LAB_DIR}/env/my-lab-foo-bench.env"
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros/foo_catkin_ws/src/driver" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros/tools_catkin_ws/build" "${OPENROSDE_TEST_ROOT_DIR}/ros/user_catkin_ws/src/my_package"
+openrosde-test-check "leaves out the workspaces that an update left in 'ros/'" \
+  "./ros1/openrosde_catkin_ws ./${OPENROSDE_TEST_FOO_DIR}/ros1/foo_catkin_ws ./${OPENROSDE_TEST_LAB_DIR}/ros/my_lab_catkin_ws ./ros1/user_catkin_ws" \
+  "$(openrosde-test-print-path workspaces 2> /dev/null)"
+openrosde-test-run bash -c 'source ./scripts/load-openrosde-env.bash test 2>&1 > /dev/null | grep "is left from before"'
+openrosde-test-check "names each of them, with where the packages of a person go" \
+  "$(printf "Warning: '%s' is left from before the workspaces moved to 'ros1/' and is not used any more, so move what you added there to 'ros1/%s', then delete it.\n" \
+    ros/user_catkin_ws user_catkin_ws "${OPENROSDE_TEST_FOO_DIR}/ros/foo_catkin_ws" foo_catkin_ws "${OPENROSDE_TEST_FOO_DIR}/ros/tools_catkin_ws" tools_catkin_ws)" \
+  "${OPENROSDE_TEST_OUTPUT}"
+rm -rf "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros" "${OPENROSDE_TEST_ROOT_DIR}/ros"
+
 # Check a device whose overlay and panes still hold the old name of a platform, which are taken for that platform on ROS 1 alone.
 openrosde-test-create-extension openrosde-device-baz
 openrosde-test-write-file extensions/openrosde-device-baz/docker/docker-compose-foo.yaml "services: {}"
@@ -125,6 +138,15 @@ openrosde-test-run bash -c 'source ./scripts/load-openrosde-env.bash test > /dev
 openrosde-test-check "prefers the setting of today when a file sets both" \
   "localhost" \
   "${OPENROSDE_TEST_OUTPUT}"
+
+# Check old settings that a plain line does not show, in a condition or in another file that '.env.custom' reads, and one in a condition that does not hold.
+for OPENROSDE_TEST_OLD_PREFIX in OPENROSDE SDE; do
+  openrosde-test-write-file .env.custom "OPENROSDE_ROBOT_PLATFORM=foo-ros1" "OPENROSDE_ROBOT_SETUP=foo-ros1" "if true; then" "  ${OPENROSDE_TEST_OLD_PREFIX}_ROS_MASTER_HOSTNAME=foo-robot.local" "fi" "if false; then" "  ${OPENROSDE_TEST_OLD_PREFIX}_ROS_DOMAIN_ID=30" "fi" "source ./robot-address.env"
+  openrosde-test-write-file robot-address.env "OPENROSDE_ROS_CLIENT_IP=192.0.2.10"
+  openrosde-test-run bash -c 'source ./scripts/load-openrosde-env.bash test > /dev/null 2>&1; echo "${OPENROSDE_ROS_REMOTE_HOSTNAME} ${OPENROSDE_ROS1_CLIENT_IP} ${OPENROSDE_ROS2_DOMAIN_ID}"'
+  openrosde-test-check "reads the old settings '${OPENROSDE_TEST_OLD_PREFIX}_*' in a condition and in another file, and none that is not reached" "foo-robot.local 192.0.2.10 0" "${OPENROSDE_TEST_OUTPUT}"
+done
+rm "${OPENROSDE_TEST_ROOT_DIR}/robot-address.env"
 
 # Check a script of an extension that still reads the old settings, which hold the values of today, with '.env.custom' or without.
 openrosde-test-write-file .env.custom "OPENROSDE_ROBOT_PLATFORM=foo-ros1" "OPENROSDE_ROBOT_SETUP=foo-ros1" "OPENROSDE_ROS_REMOTE_HOSTNAME=foo-robot.local" "OPENROSDE_ROS2_DOMAIN_ID=30"

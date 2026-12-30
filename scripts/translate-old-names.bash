@@ -50,6 +50,26 @@ function openrosde-print-old-workspace-folder () {
   fi
 }
 
+# Tell whether a workspace is one that an update left in 'ros/', which nothing may source any more, since the build of before would bring its old packages back over those of today.
+# 'git pull' removes the tracked files of a workspace that moved to 'ros1/', but leaves its build, its submodules, and what a person added.
+# The core keeps no workspace in 'ros/' at all, while an extension keeps one there until it moves it, so there the twin in 'ros1/' tells.
+function openrosde-is-left-workspace () {
+  local OPENROSDE_WORKSPACE_ROOT_DIR="${1%/ros/*}"
+  [[ "${1%/*}" == */ros ]] && { [ "${OPENROSDE_WORKSPACE_ROOT_DIR}" = "${OPENROSDE_LOOKUP_ROOT_DIR}" ] || [ -d "${OPENROSDE_WORKSPACE_ROOT_DIR}/ros1/${1##*/}" ] || [ ! -d "$1/src" ]; }
+}
+
+# Name every workspace that an update left in 'ros/' of the core and of the active extensions, since it may hold packages of a person.
+function openrosde-report-left-workspaces () {
+  local OPENROSDE_WORKSPACE_ROOT_DIR OPENROSDE_LEFT_WORKSPACE_DIR
+  for OPENROSDE_WORKSPACE_ROOT_DIR in "${OPENROSDE_ACTIVE_ROOT_DIRS[@]}"; do
+    for OPENROSDE_LEFT_WORKSPACE_DIR in "${OPENROSDE_WORKSPACE_ROOT_DIR}/$(openrosde-print-old-workspace-folder)"/*_catkin_ws; do
+      if [ -d "${OPENROSDE_LEFT_WORKSPACE_DIR}" ] && openrosde-is-left-workspace "${OPENROSDE_LEFT_WORKSPACE_DIR}"; then
+        echo "Warning: '${OPENROSDE_LEFT_WORKSPACE_DIR#"${OPENROSDE_LOOKUP_ROOT_DIR}"/}' is left from before the workspaces moved to 'ros1/' and is not used any more, so move what you added there to 'ros1/${OPENROSDE_LEFT_WORKSPACE_DIR##*/}', then delete it." >&2
+      fi
+    done
+  done
+}
+
 # Pair the name of before of every renamed setting with its name of today.
 OPENROSDE_OLD_SETTING_PAIRS="OPENROSDE_ROS_MASTER_HOSTNAME:OPENROSDE_ROS_REMOTE_HOSTNAME OPENROSDE_ROS_CLIENT_IP:OPENROSDE_ROS1_CLIENT_IP OPENROSDE_ROS_DOMAIN_ID:OPENROSDE_ROS2_DOMAIN_ID"
 
@@ -67,18 +87,30 @@ function openrosde-translate-setting-name () {
   echo "${OPENROSDE_SETTING_NAME}"
 }
 
+# Forget the old settings before a file is read, and remember the values of today, so that both tell afterwards what the file sets, also in a condition or through another file.
+function openrosde-forget-old-settings () {
+  local OPENROSDE_NAME_PAIR OPENROSDE_NEW_NAME
+  OPENROSDE_VALUES_BEFORE=""
+  for OPENROSDE_NAME_PAIR in ${OPENROSDE_OLD_SETTING_PAIRS}; do
+    OPENROSDE_NEW_NAME="${OPENROSDE_NAME_PAIR#*:}"
+    unset "${OPENROSDE_NAME_PAIR%%:*}"
+    OPENROSDE_VALUES_BEFORE="${OPENROSDE_VALUES_BEFORE}|${OPENROSDE_NEW_NAME}=${!OPENROSDE_NEW_NAME}|"
+  done
+}
+
 # Copy the value of every old setting that a file sets to the setting of today, unless the file sets that one too, whether its names start with 'OPENROSDE_' or still with 'SDE_', which 'scripts/load-env-custom.bash' reads first.
 function openrosde-translate-old-settings () {
   local OPENROSDE_NAME_PAIR OPENROSDE_OLD_NAME OPENROSDE_NEW_NAME
-  local OPENROSDE_SETTING_START='^(export[[:space:]]+)?(OPENROSDE|SDE)_'
+  local OPENROSDE_SETTING_START='^[[:space:]]*(export[[:space:]]+)?(OPENROSDE|SDE)_'
   for OPENROSDE_NAME_PAIR in ${OPENROSDE_OLD_SETTING_PAIRS}; do
     OPENROSDE_OLD_NAME="${OPENROSDE_NAME_PAIR%%:*}"
     OPENROSDE_NEW_NAME="${OPENROSDE_NAME_PAIR#*:}"
-    if grep -qE "${OPENROSDE_SETTING_START}${OPENROSDE_OLD_NAME#OPENROSDE_}=" "$1" && ! grep -qE "${OPENROSDE_SETTING_START}${OPENROSDE_NEW_NAME#OPENROSDE_}=" "$1"; then
+    if [ -n "${!OPENROSDE_OLD_NAME+set}" ] && [[ "${OPENROSDE_VALUES_BEFORE}" == *"|${OPENROSDE_NEW_NAME}=${!OPENROSDE_NEW_NAME}|"* ]] && ! grep -qE "${OPENROSDE_SETTING_START}${OPENROSDE_NEW_NAME#OPENROSDE_}=" "$1"; then
       printf -v "${OPENROSDE_NEW_NAME}" '%s' "${!OPENROSDE_OLD_NAME}"
       echo "Warning: '$1' still sets '${OPENROSDE_OLD_NAME}', which is now named '${OPENROSDE_NEW_NAME}', so rename it before the next major release of OpenRoSDE." >&2
     fi
   done
+  unset OPENROSDE_VALUES_BEFORE
 }
 
 # Give every old setting the value of the setting of today, once all are read, for a script of an extension that still reads the old one.

@@ -247,7 +247,7 @@ fi
 for OPENROSDE_EXTENSION_ROOT_DIR in "${OPENROSDE_ACTIVE_ROOT_DIRS[@]:1}"; do
   # The pattern of 'openrosde-print-old-workspace-folder' adds the workspaces of an extension that still keeps them in 'ros/' on ROS 1.
   for OPENROSDE_EXTENSION_ROS_WS in "${OPENROSDE_EXTENSION_ROOT_DIR}/${OPENROSDE_ROS_WORKSPACE_FOLDER}"/*_"${OPENROSDE_ROS_WORKSPACE_SUFFIX}" "${OPENROSDE_EXTENSION_ROOT_DIR}/$(openrosde-print-old-workspace-folder)"/*_"${OPENROSDE_ROS_WORKSPACE_SUFFIX}"; do
-    if [ -d "${OPENROSDE_EXTENSION_ROS_WS}" ] && [ "${OPENROSDE_EXTENSION_ROS_WS}" != "${OPENROSDE_ROBOT_PLATFORM_ROS_WS}" ]; then
+    if [ -d "${OPENROSDE_EXTENSION_ROS_WS}" ] && [ "${OPENROSDE_EXTENSION_ROS_WS}" != "${OPENROSDE_ROBOT_PLATFORM_ROS_WS}" ] && ! openrosde-is-left-workspace "${OPENROSDE_EXTENSION_ROS_WS}"; then
       OPENROSDE_ROS_WORKSPACE_DIRS+=("${OPENROSDE_EXTENSION_ROS_WS}")
     fi
   done
@@ -255,6 +255,7 @@ done
 if [ -d "${OPENROSDE_LOOKUP_ROOT_DIR}/${OPENROSDE_ROS_WORKSPACE_FOLDER}/user_${OPENROSDE_ROS_WORKSPACE_SUFFIX}/src" ]; then
   OPENROSDE_ROS_WORKSPACE_DIRS+=("${OPENROSDE_LOOKUP_ROOT_DIR}/${OPENROSDE_ROS_WORKSPACE_FOLDER}/user_${OPENROSDE_ROS_WORKSPACE_SUFFIX}")
 fi
+openrosde-report-left-workspaces
 
 ################################################################################
 
