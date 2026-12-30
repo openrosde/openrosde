@@ -205,6 +205,31 @@ openrosde-test-run bash ./openrosde start robot.1 --project test
 openrosde-test-check "refuses a start in a simulation while a session of the real robot is open on this machine" "5" "${OPENROSDE_TEST_EXIT_CODE}"
 openrosde-test-check-contains "says 'REAL ROBOT' in the dashboard" "REAL ROBOT" "$(cd "${OPENROSDE_TEST_ROOT_DIR}" && bash ./openrosde dashboard --once --project robot | head -n 1)"
 openrosde-test-check "starts no launch file" "" "$(grep '^roslaunch ' "${OPENROSDE_TEST_COMMAND_LOG}")"
+openrosde-test-run bash ./openrosde close --project test
+openrosde-test-run bash ./openrosde close --project robot
+
+################################################################################
+
+# Check that a platform without Gazebo opens the simulation that it names by default, where a launch file starts without a person.
+openrosde-test-write-file extensions/openrosde-platform-rover/tmux/rover.panes \
+  "default-fake       robot  rover_launch:rover_bringup_default_fake.launch" \
+  "default-realworld  robot  rover_launch:rover_bringup_default_realworld.launch"
+openrosde-test-run bash ./openrosde list launches
+openrosde-test-check "lists the simulation of a platform without Gazebo by default" "robot.1    rover_launch:rover_bringup_default_fake.launch" "$(echo "${OPENROSDE_TEST_OUTPUT}" | head -n 1)"
+openrosde-test-run bash ./openrosde run --detach --project test
+openrosde-test-check "opens it by default" "default-fake" "$(tmux show-options -v -t "=openrosde-rover-test:" @openrosde-layout)"
+openrosde-test-wait-for-text "user.1 waiting" openrosde-test-print-states > /dev/null
+openrosde-test-run bash ./openrosde start robot.1 --project test
+openrosde-test-check "starts a launch file of a stand-in without a person" "0 robot.1 is running as local." "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT}"
+
+# Check that the scripts and the command take the same layouts for a simulation, and that no other name passes for one.
+OPENROSDE_TEST_LAYOUT_NAMES="default-gazebo lab-gazebo default-mujoco default-fake default-realworld gazebo fake default-gazebo-realworld default-fakes default_fake lab-demo"
+openrosde-test-check "takes only the layouts named after a simulator for a simulation, in the scripts" \
+  "default-gazebo lab-gazebo default-mujoco default-fake" \
+  "$(source "${OPENROSDE_TEST_ROOT_DIR}/scripts/load-session-panes.bash"; for OPENROSDE_TEST_LAYOUT_NAME in ${OPENROSDE_TEST_LAYOUT_NAMES}; do openrosde-is-simulation-layout "${OPENROSDE_TEST_LAYOUT_NAME}" && echo "${OPENROSDE_TEST_LAYOUT_NAME}"; done | paste -s -d ' ' -)"
+openrosde-test-check "takes the same layouts for a simulation in the command" \
+  "default-gazebo lab-gazebo default-mujoco default-fake" \
+  "$(PYTHONPATH="${OPENROSDE_TEST_ROOT_DIR}/cli" python3 -c "import sys; from openrosde_cli.state import is_simulation; print(*filter(is_simulation, sys.argv[1:]))" ${OPENROSDE_TEST_LAYOUT_NAMES})"
 
 ################################################################################
 

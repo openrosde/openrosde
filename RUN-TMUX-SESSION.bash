@@ -15,7 +15,7 @@
 # [docker-project]: Used to name the Docker container and the 'tmux' session, and create multiple instances if needed.
 #                   Default value is '$USER'.
 # [session-layout]: Used to select the panes of a layout, such as 'default-gazebo' or 'default-realworld'.
-#                   Default value is 'default-gazebo'.
+#                   Default value is 'default-gazebo', or the simulation that a platform without Gazebo names, such as 'default-fake'.
 # [--detach]:       Opens the session without attaching to it, as the third argument.
 
 ################################################################################
@@ -77,10 +77,10 @@ fi
 
 ################################################################################
 
-# Resolve the session layout (defaults to 'default-gazebo').
+# Resolve the session layout (defaults to the simulation of the setup, 'default-gazebo' for most).
 OPENROSDE_TMUX_SESSION_LAYOUT=$2
 if [ -z "${OPENROSDE_TMUX_SESSION_LAYOUT}" ]; then
-  OPENROSDE_TMUX_SESSION_LAYOUT="default-gazebo"
+  OPENROSDE_TMUX_SESSION_LAYOUT="$(openrosde-print-default-layout)"
 fi
 
 # Refuse a layout that no pane file names, such as a misspelled one, which would open only the panes that every layout shares, unless the pane files name no layout at all.
@@ -196,7 +196,7 @@ tmux set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" set-titles-string "OpenRoS
 # https://no-color.org/
 OPENROSDE_STATUS_ROBOT_TEXT="${OPENROSDE_ROBOT_SETUP//#/##} / ${OPENROSDE_TMUX_SESSION_LAYOUT//#/##}"
 OPENROSDE_REAL_ROBOT_TEXT=""
-if [[ "${OPENROSDE_TMUX_SESSION_LAYOUT}" != *-gazebo ]]; then
+if ! openrosde-is-simulation-layout "${OPENROSDE_TMUX_SESSION_LAYOUT}"; then
   OPENROSDE_REAL_ROBOT_TEXT="REAL ROBOT"
 fi
 OPENROSDE_STATUS_COLOR_COUNT="$(tput colors 2>/dev/null)"

@@ -6,18 +6,50 @@
 # Usage: source ./scripts/load-session-panes.bash
 #
 # The script reads 'OPENROSDE_TMUX_PANES_FILES' and 'OPENROSDE_TMUX_STANDARD_WINDOWS' of 'scripts/load-extension-paths.bash', and defines:
+# - 'OPENROSDE_SIMULATOR_NAMES': names the simulators, of which one ends the name of every layout that runs in simulation.
+# - 'openrosde-is-simulation-layout <layout>': succeeds when the name of a layout says that it runs in simulation, where any other layout may drive a real robot.
 # - 'openrosde-list-session-layouts': prints the layouts that the pane files name, one per line, in alphabetical order.
+# - 'openrosde-print-default-layout': prints the layout that a session opens when none is named.
 # - 'openrosde-list-session-panes <layout>': prints the panes of a layout, one per line, as '<pane><tab><window><tab><launch><tab><pane-file>'.
 #   '<pane>' is the window with the number of the pane in it, such as 'robot.1', and '<launch>' is a launch file with its arguments, or 'shell', or 'host'.
 #   The panes of the standard windows come first, in the standard order of the windows, then those of the other windows, in the order the pane files declare them.
 
 ################################################################################
 
+# Name the simulators, in the order in which a session prefers their default layout: Gazebo, MuJoCo, and a stand-in that answers in place of the robot, for a robot without a simulation.
+# A layout counts as a simulation by its name alone, so name a layout after a simulator only when none of its launch files can reach a real robot.
+# 'cli/openrosde_cli/state.py' holds the same names, since the command 'openrosde' starts a simulation without a person.
+OPENROSDE_SIMULATOR_NAMES="gazebo mujoco fake"
+
+# Tell whether a layout runs in simulation, by the name of a simulator at the end of its name.
+function openrosde-is-simulation-layout () {
+  local OPENROSDE_SIMULATOR_NAME
+  for OPENROSDE_SIMULATOR_NAME in ${OPENROSDE_SIMULATOR_NAMES}; do
+    if [[ "$1" == *-"${OPENROSDE_SIMULATOR_NAME}" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 # Print the layouts that the pane files name, apart from '*', which stands for every layout.
 function openrosde-list-session-layouts () {
   awk '
     /^[[:space:]]*(#|$)/ { next }
     { count = split($1, names, ","); for (i = 1; i <= count; i++) { if (names[i] != "*") { print names[i] } } }' "${OPENROSDE_TMUX_PANES_FILES[@]}" | sort -u
+}
+
+# Print the first layout 'default-<simulator>' that the pane files name, or 'default-gazebo' when they name none.
+function openrosde-print-default-layout () {
+  local OPENROSDE_KNOWN_LAYOUTS OPENROSDE_SIMULATOR_NAME
+  OPENROSDE_KNOWN_LAYOUTS="$(openrosde-list-session-layouts)"
+  for OPENROSDE_SIMULATOR_NAME in ${OPENROSDE_SIMULATOR_NAMES}; do
+    if echo "${OPENROSDE_KNOWN_LAYOUTS}" | grep -qxF -- "default-${OPENROSDE_SIMULATOR_NAME}"; then
+      echo "default-${OPENROSDE_SIMULATOR_NAME}"
+      return 0
+    fi
+  done
+  echo "default-gazebo"
 }
 
 # Print the panes of a layout, window after window.

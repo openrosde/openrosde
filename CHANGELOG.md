@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `README.md` lists the platform `ur5e-ros2`, the UR5e on ROS 2 in Gazebo, on mock hardware, and on the real arm, which nobody has run on ROS 2 yet (openrosde/openrosde-platform-ur5e#4).
 - A device holds a Docker layer for each version of ROS side by side, `docker/<name>-ros1-devel/` and `docker/<name>-ros2-devel/`, as the SpaceMouse, the RealSense cameras, and the OnRobot RG grippers do now (openrosde/openrosde-device-spacenav#3, openrosde/openrosde-device-realsense#4, openrosde/openrosde-device-onrobot#4).
 - `openrosde_flexbe_states` gives FlexBE on ROS 2 the two states that its packages lack, `NavigateToPoseState`, which sends a mobile robot to a waypoint with Nav2, and `SrdfStateToMoveit`, which moves an arm to a pose that its SRDF names, and the user overlay of ROS 2 holds the starter `User Example Behavior` (#18).
+- A layout that ends with `-mujoco` or `-fake` counts as a simulation beside those that end with `-gazebo`, and a session without a named layout opens the simulation that the platform has, such as `default-fake` for a robot without Gazebo (#24).
 - `OPENROSDE_GZ_PARTITION` names the partition of Gazebo on ROS 2, by default one for each Docker project of each machine, so that two simulations on one network never mix their clocks and their robots (#21).
 
 ### Removed

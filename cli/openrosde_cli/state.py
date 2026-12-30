@@ -16,6 +16,9 @@ from pathlib import Path
 
 ROSBRIDGE_PORT = 9090
 
+# Names of the simulators, of which one ends the name of every layout that runs in simulation, the same as 'OPENROSDE_SIMULATOR_NAMES' of 'scripts/load-session-panes.bash'.
+SIMULATOR_NAMES = ("gazebo", "mujoco", "fake")
+
 # The mark and the word of every state, with the mark of a terminal without UTF-8, from the worst to the calmest, which is how a tab picks the one it shows.
 STATE_MARKS = {
     "failed": ("✗", "X"),
@@ -96,7 +99,7 @@ def run_command(*command, timeout=5):
 
 def is_simulation(layout):
     """Tell whether the name of a layout says that it runs in simulation, where any other layout may drive a real robot."""
-    return layout.endswith("-gazebo")
+    return layout.endswith(tuple(f"-{name}" for name in SIMULATOR_NAMES))
 
 
 def needs_person(layout, window, mode, is_robot_session_open):

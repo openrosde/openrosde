@@ -33,7 +33,7 @@ It needs nothing beyond Python 3.8, which Ubuntu holds since 20.04.
 
 - `<launch>` is a pane, such as `robot.1` for the first pane of the tab `robot`, or the name of a launch file.
 - `--project <name>` names the Docker project, `$USER` by default, as the first argument of the scripts does.
-- `--layout <name>` names the layout of `run` and of `list launches`, `default-gazebo` by default.
+- `--layout <name>` names the layout of `run` and of `list launches`, the simulation of the setup by default, such as `default-gazebo`.
 
 A launch file always starts in its usual pane, so you see there what a program started, and stop it with `Ctrl+C` as always.
 
@@ -96,7 +96,7 @@ Only a person beside the robot may start what can move it.
 
 A launch file starts without that question only when all of this holds:
 
-- The name of the layout ends with `-gazebo`.
+- The name of the layout ends with a simulator: `-gazebo`, `-mujoco`, or `-fake`, a stand-in that answers in place of the robot.
 - The launch file starts as local, which keeps its nodes on this machine.
 - Its pane is outside the tab `user`, whose launch file can hold anything.
 - No other `tmux` session of the same user on this machine has a layout that can reach a real robot.

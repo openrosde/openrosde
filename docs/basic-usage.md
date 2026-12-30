@@ -173,7 +173,7 @@ Run the terminals of the platform together in a [`tmux`](https://github.com/tmux
     bash ./RUN-TMUX-SESSION.bash #[docker-project] #[session-layout]
     ```
 
-    The optional `[session-layout]` selects the panes of a layout, `default-gazebo` by default, or `default-realworld` for the real robot.
+    The optional `[session-layout]` selects the panes of a layout, the simulation by default, such as `default-gazebo`, or `default-realworld` for the real robot.
 2. The session opens its tabs in the same standard order on every platform, `robot`, `extra`, `tools`, `user`, and `host`, and leaves out a tab with no pane.
     Its first pane shows the OpenRoSDE wordmark and how to use the tabs and the panes, which `openrosde-help` prints again in any shell of the container.
 3. Each pane that runs a launch file waits for a key before it launches anything, as [Advanced Usage](advanced-usage.md) shows, so you choose when each one starts.

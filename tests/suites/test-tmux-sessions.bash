@@ -162,12 +162,13 @@ function openrosde-test-stop-tmux-server () {
 
 ################################################################################
 
-# Check the sessions of every platform in both layouts, with the windows in the standard order, and the splash in the first pane alone.
+# Check the sessions of every platform in each layout that its pane file names, or in both usual layouts when it names none, with the windows in the standard order, and the splash in the first pane alone.
 while read -r OPENROSDE_TEST_PLATFORM_NAME OPENROSDE_TEST_PLATFORM_ROOT; do
   if [ -z "${OPENROSDE_TEST_PLATFORM_NAME}" ]; then
     continue
   fi
-  for OPENROSDE_TEST_SESSION_LAYOUT in default-gazebo default-realworld; do
+  OPENROSDE_TEST_SESSION_LAYOUTS="$(grep -oE '^default-[a-z,-]+' "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_PLATFORM_ROOT}/tmux/${OPENROSDE_TEST_PLATFORM_NAME}.panes" | tr ',' '\n' | sort -u)"
+  for OPENROSDE_TEST_SESSION_LAYOUT in ${OPENROSDE_TEST_SESSION_LAYOUTS:-default-gazebo default-realworld}; do
     openrosde-test-select-template "${OPENROSDE_TEST_PLATFORM_ROOT}/env/${OPENROSDE_TEST_PLATFORM_NAME}.env"
     openrosde-test-run bash ./RUN-TMUX-SESSION.bash test "${OPENROSDE_TEST_SESSION_LAYOUT}"
     openrosde-test-check "opens the '${OPENROSDE_TEST_SESSION_LAYOUT}' session of '${OPENROSDE_TEST_PLATFORM_NAME}' pane for pane" \

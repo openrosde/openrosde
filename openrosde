@@ -47,7 +47,7 @@ Commands that drive the running session:
 
 Options:
   --project <name>            Docker project, '$USER' by default.
-  --layout <name>             Layout of 'run' and of 'list launches', 'default-gazebo' by default.
+  --layout <name>             Layout of 'run' and of 'list launches', the simulation of the setup by default, such as 'default-gazebo'.
   --json                      Print one JSON object on the standard output, and everything else on the standard error.
 
 Exit codes:
@@ -199,7 +199,7 @@ case "${OPENROSDE_COMMAND_NAME}" in
       if [ -n "${OPENROSDE_COMMAND_LAYOUT}" ] && ! openrosde-list-session-layouts | grep -qxF -- "${OPENROSDE_COMMAND_LAYOUT}"; then
         openrosde-stop-with-error 2 "Error: The setup '${OPENROSDE_ROBOT_SETUP}' has no layout '${OPENROSDE_COMMAND_LAYOUT}', and 'openrosde list layouts' lists them."
       fi
-      openrosde-list-session-panes "${OPENROSDE_COMMAND_LAYOUT:-default-gazebo}" | sed "s#${OPENROSDE_ROOT_DIR}/##" | openrosde-run-python list launches
+      openrosde-list-session-panes "${OPENROSDE_COMMAND_LAYOUT:-$(openrosde-print-default-layout)}" | sed "s#${OPENROSDE_ROOT_DIR}/##" | openrosde-run-python list launches
     fi
     ;;
   *)
