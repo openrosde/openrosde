@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `scripts/translate-old-names.bash` keeps the names of before `ros1` and `ros2` working on ROS 1 until the next major release, each with a warning that gives the name of today: the platforms and the setups, also as arguments of the two switch scripts, the settings of `.env.custom`, the shell commands of the container, and the folder `ros/` of an extension (#17).
 - `env/openrosde-ros1.env` holds the settings of ROS 1 beside `env/openrosde-ros2.env`, and the CI tests the core alone with each (#17).
 
+- `OPENROSDE_GZ_PARTITION` names the partition of Gazebo on ROS 2, by default one for each Docker project of each machine, so that two simulations on one network never mix their clocks and their robots (#21).
+
 ### Removed
 
 - **Breaking:** `RUN-TERMINATOR-TERMINAL.bash` and the Terminator layouts are gone, since a `tmux` session opens the same panes from the pane files (#3).
@@ -28,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Migration: run `bash ./SWITCH-ROBOT-PLATFORM.bash <robot>-ros1` once the platform is updated, copy your own values into the new `.env.custom`, move a user workspace of your own from `ros/user_catkin_ws/` to `ros1/user_catkin_ws/`, and build a Dockerfile of your own on `openrosde-base-ros1`, while the images published so far keep their names.
 - **Breaking:** The scripts of the CI move from `gitlab-ci/` to `ci/`, the folder where an extension keeps its own checks, and `test-catkin-workspaces.bash` becomes `test-ros-workspaces.bash` (#13).
   Migration: replace `gitlab-ci/` with `ci/` in a pipeline that calls the scripts of the core.
+- `openrosde-kill-ros-nodes` stops what runs in its own container alone, and names the nodes of ROS 1 that it leaves running, where it stopped every node that the ROS master knows, those of a real robot included (#21).
+- `RUN-TMUX-SESSION.bash` refuses a layout that no pane file names, and another layout than the one of the running session, with the command that closes the session, where it attached to the running one without a word (#21).
+- `RUN-DOCKER-CONTAINER.bash` enters the container of a running `tmux` session as it is, where a changed setting recreated the container and closed every pane of the session (#21).
 - The base image of ROS 2 starts from the current `ros:lyrical-ros-base`, pinned by its digest.
 - The documentation describes the CI on GitHub Actions, the workflow `test-with-openrosde.yml` that a platform or a device calls, and `ci/` as the scripts that the workflows run, in place of the GitLab pipeline and its trigger, and names the open issues by their numbers on GitHub (#14).
 - `docs/robot-models.md` explains why the meshes travel as GLB files, why the file service serves 12,000,000 bytes at most, and how a robot without OpenRoSDE serves its model the same way (#14).
@@ -38,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `BUILD-DOCKER-IMAGE.bash`, `RUN-DOCKER-CONTAINER.bash`, and `RUN-TMUX-SESSION.bash` stop at the first image that does not build and at a container that does not start, with the exit code and the name of the step, where they went on and could end with success (#28).
+- `SWITCH-ROBOT-PLATFORM.bash` and `SWITCH-ROBOT-SETUP.bash` keep the settings of `.env.custom` that no setup declares, and save the file as `.env.custom.<setup>` when a person changed anything else in it, where they overwrote it (#28).
+- `BUILD-DOCKER-IMAGE.bash` and `RUN-DOCKER-CONTAINER.bash` match the containers of their project exactly, where the project `test` also stopped the container of `my-test` (#21).
+- `openrosde-kill-ros-nodes` stops the server of Gazebo on ROS 2, whose process is `gz-sim-main`, and the nodes that `ros2 run` starts with no option (#21).
 - The migration notes of 3.0.0 clone the platforms from `https://github.com/openrosde/`, where they live since the move, rather than from the GitLab namespace where they were staged before it, which is deleted (#15).
 - The check of the robot model waits up to 60 seconds for `rosapi` to know the type of the file service, rather than failing when the service registers late (#12).
 - `AGENTS.md` names `gitlab-ci/publish-ci-images.bash` and the `main` image of the platform under the user overlay, in place of a removed script and of the `latest` tag that the registry no longer keeps (#14).

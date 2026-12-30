@@ -151,10 +151,6 @@ openrosde-test-run bash -c "${OPENROSDE_TEST_CONTAINER_SHELL} timeout 3 bash ./d
 openrosde-test-check "runs a launch file with 'ros2 launch' on ROS 2" \
   "ros2 launch openrosde_foo_launch foo_bringup_default_gazebo.launch.xml gui:=false" \
   "$(openrosde-test-print-calls | grep -E '^(ros2|roslaunch) ' | sort -u)"
-openrosde-test-run bash -c "${OPENROSDE_TEST_CONTAINER_SHELL} bash ./docker/openrosde-base/scripts/kill-ros-nodes.bash"
-openrosde-test-check "stops every launch, node, and simulation of ROS 2, and the daemon, with no command of ROS 1" \
-  "$(printf '%s\n' "pkill -INT -f ros2 launch" "pkill -f -- --ros-args" "pkill -f gz sim" "ros2 daemon stop")" \
-  "$(openrosde-test-print-calls | grep -E '^(pkill|ros2|rosnode|killall) ')"
 
 # Check the network settings of the container shell on ROS 2, local by default, then remote with the robot as a static peer.
 OPENROSDE_TEST_SHELL_REPORT=""

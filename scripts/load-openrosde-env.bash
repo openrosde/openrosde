@@ -50,6 +50,11 @@ if [ -z "${OPENROSDE_DOCKER_PROJECT}" ]; then
 fi
 OPENROSDE_DOCKER_CONTAINER="openrosde-${OPENROSDE_ROBOT_PLATFORM}-${OPENROSDE_DOCKER_PROJECT}-1"
 
+# Give the simulations of Gazebo on ROS 2 a partition of this machine and this Docker project alone, unless 'OPENROSDE_GZ_PARTITION' names one, since two simulations of one partition on the same network mix their clocks and their robots.
+if [ -z "${OPENROSDE_GZ_PARTITION}" ]; then
+  OPENROSDE_GZ_PARTITION="$(uname -n)-${OPENROSDE_DOCKER_PROJECT}"
+fi
+
 ################################################################################
 
 # Derive the tag of the base and platform images from the branch when 'OPENROSDE_DOCKER_IMAGE_TAG' is 'auto': 'main' on the 'main' branch and on a release tag, which checks out a detached 'HEAD', and 'dev' everywhere else.

@@ -50,6 +50,9 @@ services:
       - OPENROSDE_ROBOT_PLATFORM=${OPENROSDE_ROBOT_PLATFORM}
       # Pass the OpenRoSDE root directory path.
       - OPENROSDE_CONTAINER_ROOT_DIR=${OPENROSDE_CONTAINER_ROOT_DIR}
+      # Keep the simulations of Gazebo on ROS 2 apart from those of other projects and machines, as 'scripts/load-openrosde-env.bash' names the partition.
+      # https://gazebosim.org/api/transport/14/envvars.html
+      - GZ_PARTITION=${OPENROSDE_GZ_PARTITION}
     # The user overlay is built locally only, under 'openrosde-local/<setup>/', which no 'docker push' can publish, as 'scripts/load-openrosde-env.bash' names it.
     image: ${OPENROSDE_LOCAL_IMAGE_PREFIX}/user-devel:latest
     build:

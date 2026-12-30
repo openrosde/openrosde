@@ -9,6 +9,8 @@
 #                   - 'local': Build current platform image with cache (fast iteration on local machine).
 #                   Otherwise, try to pull from registry, fall back to build with cache if pull fails, as far as 'OPENROSDE_DOCKER_BUILD_FALLBACK' allows.
 #                   Default value is '$USER'.
+#
+# It stops at the first image that fails to build, with the exit code of that build.
 
 ################################################################################
 
@@ -21,10 +23,20 @@ if [ "${OPENROSDE_DOCKER_BUILD_FALLBACK}" != "true" ] && [ "${OPENROSDE_DOCKER_B
   exit 1
 fi
 
+# Run one step of the build, named by the first argument, and stop with its exit code when it fails, so that no program takes a failed build for a success.
+function openrosde-run-build-step () {
+  local OPENROSDE_BUILD_STEP_EXIT_CODE=0
+  "${@:2}" || OPENROSDE_BUILD_STEP_EXIT_CODE=$?
+  if [ "${OPENROSDE_BUILD_STEP_EXIT_CODE}" -ne 0 ]; then
+    echo "Error: The build of $1 failed with the exit code ${OPENROSDE_BUILD_STEP_EXIT_CODE}." >&2
+    exit "${OPENROSDE_BUILD_STEP_EXIT_CODE}"
+  fi
+}
+
 ################################################################################
 
-# Stop and remove the Docker container if it exists already.
-OPENROSDE_EXISTING_DOCKER_CONTAINER_ID=$(docker ps -aq -f name=${OPENROSDE_DOCKER_CONTAINER})
+# Stop and remove the Docker container if it exists already, matched by its whole name, since Docker matches any part of a name otherwise.
+OPENROSDE_EXISTING_DOCKER_CONTAINER_ID=$(docker ps -aq --filter "name=^${OPENROSDE_DOCKER_CONTAINER}$")
 if [ ! -z "${OPENROSDE_EXISTING_DOCKER_CONTAINER_ID}" ]; then
   echo "Stop the container ${OPENROSDE_DOCKER_CONTAINER} with ID: ${OPENROSDE_EXISTING_DOCKER_CONTAINER_ID}."
   docker stop ${OPENROSDE_EXISTING_DOCKER_CONTAINER_ID}
@@ -41,10 +53,10 @@ fi
 # The Docker layers of the active extensions are built locally on top of the platform image by 'scripts/build-extension-layers.bash', and the script stops if one fails.
 if [[ "${OPENROSDE_DOCKER_PROJECT}" == "local" ]]; then
   # Build current platform, extension, and user images with cache (fast rebuild for local development).
-  docker compose -p ${OPENROSDE_DOCKER_PROJECT} -f ./docker/docker-compose.yaml build openrosde-base
-  docker compose -p ${OPENROSDE_DOCKER_PROJECT} -f ./docker/docker-compose.yaml build openrosde-platform
+  openrosde-run-build-step "the base image" docker compose -p ${OPENROSDE_DOCKER_PROJECT} -f ./docker/docker-compose.yaml build openrosde-base
+  openrosde-run-build-step "the platform image" docker compose -p ${OPENROSDE_DOCKER_PROJECT} -f ./docker/docker-compose.yaml build openrosde-platform
   source ./scripts/build-extension-layers.bash "${OPENROSDE_DOCKER_REGISTRY}/${OPENROSDE_ROBOT_PLATFORM}-devel:${OPENROSDE_DOCKER_IMAGE_TAG}" || exit 1
-  docker compose -p ${OPENROSDE_DOCKER_PROJECT} -f ./docker/docker-compose.yaml build openrosde
+  openrosde-run-build-step "the user overlay" docker compose -p ${OPENROSDE_DOCKER_PROJECT} -f ./docker/docker-compose.yaml build openrosde
 else
   # The registry of the public project needs no login, so the images are pulled anonymously.
   # Try to pull from registry, fall back to build with cache if pull fails: the base image only with 'OPENROSDE_DOCKER_BUILD_FALLBACK=true', and the platform image with 'true' or 'platform'.
@@ -55,7 +67,7 @@ else
       echo "Error: The pull of '${OPENROSDE_DOCKER_REGISTRY}/${OPENROSDE_BASE_IMAGE_NAME}:${OPENROSDE_DOCKER_IMAGE_TAG}' failed, and 'OPENROSDE_DOCKER_BUILD_FALLBACK=${OPENROSDE_DOCKER_BUILD_FALLBACK}' does not build it locally."
       exit 1
     fi
-    docker compose -p ${OPENROSDE_DOCKER_PROJECT} -f ./docker/docker-compose.yaml build openrosde-base
+    openrosde-run-build-step "the base image" docker compose -p ${OPENROSDE_DOCKER_PROJECT} -f ./docker/docker-compose.yaml build openrosde-base
   fi
   docker compose -p ${OPENROSDE_DOCKER_PROJECT} -f ./docker/docker-compose.yaml pull openrosde-platform
   if [[ "$?" -ne "0" ]]; then
@@ -63,15 +75,15 @@ else
       echo "Error: The pull of '${OPENROSDE_DOCKER_REGISTRY}/${OPENROSDE_ROBOT_PLATFORM}-devel:${OPENROSDE_DOCKER_IMAGE_TAG}' failed, and 'OPENROSDE_DOCKER_BUILD_FALLBACK=false' does not build it locally."
       exit 1
     fi
-    docker compose -p ${OPENROSDE_DOCKER_PROJECT} -f ./docker/docker-compose.yaml build openrosde-platform
+    openrosde-run-build-step "the platform image" docker compose -p ${OPENROSDE_DOCKER_PROJECT} -f ./docker/docker-compose.yaml build openrosde-platform
   fi
   # Always build the Docker layers of the active extensions and the user overlay ('openrosde' service) locally on top of the platform image.
   source ./scripts/build-extension-layers.bash "${OPENROSDE_DOCKER_REGISTRY}/${OPENROSDE_ROBOT_PLATFORM}-devel:${OPENROSDE_DOCKER_IMAGE_TAG}" || exit 1
-  docker compose -p ${OPENROSDE_DOCKER_PROJECT} -f ./docker/docker-compose.yaml build openrosde
+  openrosde-run-build-step "the user overlay" docker compose -p ${OPENROSDE_DOCKER_PROJECT} -f ./docker/docker-compose.yaml build openrosde
 fi
 
 ################################################################################
 
 # Give every mesh of the workspaces its GLB with the converter of the base image, for the file service that serves the robot model to clients of 'rosbridge', as 'docs/robot-models.md' describes.
 # The meshes installed in the images got theirs when the user overlay was built.
-bash ./scripts/generate-mesh-glbs.bash "${OPENROSDE_DOCKER_REGISTRY}/${OPENROSDE_BASE_IMAGE_NAME}:${OPENROSDE_DOCKER_IMAGE_TAG}"
+openrosde-run-build-step "the GLB files of the robot meshes" bash ./scripts/generate-mesh-glbs.bash "${OPENROSDE_DOCKER_REGISTRY}/${OPENROSDE_BASE_IMAGE_NAME}:${OPENROSDE_DOCKER_IMAGE_TAG}"

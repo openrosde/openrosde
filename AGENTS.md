@@ -93,7 +93,7 @@ The other interfaces of the products, such as the gripper action, the camera rel
 - `ros2/`: colcon workspaces of the platforms on ROS 2.
   - `openrosde_colcon_ws/`: Shared workspace (the submodule `flexbe_webui`, and `openrosde_launch/` with `flexbe_webui_default.launch.xml`, `rosbridge_server_default.launch.xml`, and `rqt_suite_default.launch.xml`).
   - `user_colcon_ws/`: User overlay workspace (`openrosde_user_launch/` with `user_example_default.launch.xml`). Platform-agnostic.
-- `scripts/`: Shared shell scripts (`load-openrosde-env.bash`, `load-openrosde-settings.bash`, `load-env-custom.bash`, `load-extension-paths.bash`, `build-extension-layers.bash`, `list-robot-platforms.bash`, `list-robot-setups.bash`, `generate-mesh-glbs.bash`, `print-tmux-splash.bash`, `update-git-submodules.bash`, `apply-submodule-patches.bash`, `translate-old-names.bash`, `copy-shared-rules.bash`), and the optional scripts of each setup or platform in `scripts/<setup or platform>/`.
+- `scripts/`: Shared shell scripts (`load-openrosde-env.bash`, `load-openrosde-settings.bash`, `load-env-custom.bash`, `load-extension-paths.bash`, `build-extension-layers.bash`, `list-robot-platforms.bash`, `list-robot-setups.bash`, `generate-mesh-glbs.bash`, `print-tmux-splash.bash`, `update-git-submodules.bash`, `write-env-custom.bash`, `apply-submodule-patches.bash`, `translate-old-names.bash`, `copy-shared-rules.bash`), and the optional scripts of each setup or platform in `scripts/<setup or platform>/`.
 - `patches/`: Patches of the Git submodules, mirroring the submodule paths.
 - `env/`: `user.env` (user overlay reference template), and `openrosde-ros1.env` and `openrosde-ros2.env` (the settings of each version of ROS, which the template of a platform repeats and the CI tests the core alone with), while every platform holds its own template in its repository.
 - `extensions/`: Extensions, each a Git repository cloned into `extensions/<extension>/` and ignored by the Git of the core, apart from `README.md`, such as the canonical platforms `openrosde-platform-<robot>/` with the layout of the core.
@@ -139,6 +139,7 @@ OpenRoSDE supports multiple robot platforms through a single codebase controlled
 
 - `.env`: Default configuration (committed to Git). Do not add fallback defaults (`:-`) in scripts, since all defaults live here.
 - `.env.custom`: User overrides (Git-ignored, created from a platform template in `env/`).
+- `scripts/write-env-custom.bash`: Writes `.env.custom` from a template for `SWITCH-ROBOT-SETUP.bash`, keeps the settings that no setup declares, and saves the file as `.env.custom.<setup>` first when a person changed anything else in it.
 - `scripts/load-openrosde-env.bash`: Shared loader sourced by all top-level `*.bash` scripts. Resolves `OPENROSDE_ROOT_DIR`, loads `.env`/`.env.custom`, and exports every `OPENROSDE_*` variable for Docker Compose interpolation and for the platform scripts.
 - `scripts/load-openrosde-settings.bash`: Shared loader of the shell of the container and of the CI scripts that run in it. Loads `.env`/`.env.custom` and the paths of the extensions with every variable exported, so a script that the shell runs reads the same setup.
   It prints every `OPENROSDE_*` variable unless `OPENROSDE_QUIET=true`, and never prints the value of one whose name holds `PASSWORD`, `TOKEN`, or `SECRET`, so name every credential that way.
@@ -187,7 +188,7 @@ In the `tmux` sessions, the window `user` of `tmux/openrosde-ros1.panes` or `tmu
 
 ### Tmux Sessions
 
-`RUN-TMUX-SESSION.bash [docker-project] [session-layout]` runs the terminals in a `tmux` session named `openrosde-<platform>-<docker-project>`, or attaches to it if it already runs.
+`RUN-TMUX-SESSION.bash [docker-project] [session-layout]` runs the terminals in a `tmux` session named `openrosde-<platform>-<docker-project>`, or attaches to it if it already runs, unless `[session-layout]` names another layout than the one it runs, which the session keeps in its option `@openrosde-layout`.
 The session gathers the pane files of the setup (`tmux/<setup>.panes`), or else of the platform (`tmux/<platform>.panes`), of the active extensions and the setup (every other `tmux/*.panes` of their folders, apart from those named after a platform or a setup that is not active), then of the core (`tmux/openrosde-ros1.panes`, or `tmux/openrosde-ros2.panes` on ROS 2), and opens a window on the first pane of each window name, with the panes of each window in the order of the pane files.
 The pane file of a setup replaces that of its platform, and a device ships no pane file, since its panes belong to each setup.
 Each line of a pane file reads `<layouts> <window> <launch-file> [<arg:=value> ...]`, where `<layouts>` is `*` or a comma-separated list of layouts (`default-gazebo`, `default-realworld`, or a layout of a setup), and the words `shell` and `host` open a shell in the container or on the host.
@@ -237,6 +238,7 @@ All custom environment variables use the `OPENROSDE_` prefix. Examples:
 - `OPENROSDE_ROS_REMOTE_HOSTNAME`: Host name or IP address of the remote machine that ROS reaches, the ROS master on ROS 1 or the robot on ROS 2, `localhost` by default.
 - `OPENROSDE_ROS1_CLIENT_IP`: IP address of the development machine on ROS 1.
 - `OPENROSDE_ROS2_DOMAIN_ID`: Domain of the nodes on ROS 2, `0` by default, which the robot must share.
+- `OPENROSDE_GZ_PARTITION`: Partition of the simulations of Gazebo on ROS 2, which `scripts/load-openrosde-env.bash` names after the machine and the Docker project when it is empty, and which the container gets as `GZ_PARTITION`.
 - `OPENROSDE_BASE_IMAGE_NAME`, `OPENROSDE_ROS_WORKSPACE_FOLDER`, `OPENROSDE_ROS_WORKSPACE_SUFFIX`: Derived by `scripts/load-extension-paths.bash` from `OPENROSDE_ROS_VERSION`: `openrosde-base-ros1`, `ros1`, and `catkin_ws` on ROS 1, or `openrosde-base-ros2`, `ros2`, and `colcon_ws` on ROS 2.
 
 ## Code Style

@@ -12,6 +12,9 @@
 # [launch-args...]: Optional 'arg:=value' tokens forwarded to 'roslaunch', or to 'ros2 launch' on ROS 2, after the launch file.
 #                   They override a launch file argument without modifying the launch file itself
 #                   (e.g., 'bash ./RUN-DOCKER-CONTAINER.bash myproject my_robot_launch:my_robot_bringup_default_realworld.launch robot_ip:=192.0.2.10').
+#
+# It stops with the exit code of Docker Compose when the container does not start.
+# While a 'tmux' session of 'RUN-TMUX-SESSION.bash' runs in the container, it enters the container as it is, without the settings changed since.
 
 ################################################################################
 
@@ -23,7 +26,8 @@ source ./scripts/load-openrosde-env.bash "$1"
 # Stop and remove any OpenRoSDE container from a different platform under the same Docker project.
 # This allows switching platforms by simply changing '.env.custom' without manual cleanup.
 # Uses 'docker compose down' to properly clean up the Docker Compose project state.
-OPENROSDE_OTHER_CONTAINERS=$(docker ps -a --format "{{.Names}}" | grep "openrosde-.*-${OPENROSDE_DOCKER_PROJECT}-1" | grep -v "^${OPENROSDE_DOCKER_CONTAINER}$")
+# The labels of Docker Compose match the project exactly, where the end of a name would take 'my-test' for 'test'.
+OPENROSDE_OTHER_CONTAINERS=$(docker ps -a --filter "label=com.docker.compose.project=${OPENROSDE_DOCKER_PROJECT}" --filter "label=com.docker.compose.service=openrosde" --format "{{.Names}}" | grep -vxF "${OPENROSDE_DOCKER_CONTAINER}")
 if [ -n "${OPENROSDE_OTHER_CONTAINERS}" ]; then
   echo "Switching platform: stopping previous container(s)..."
   docker compose -p ${OPENROSDE_DOCKER_PROJECT} -f ./docker/docker-compose.yaml down 2>/dev/null
@@ -43,16 +47,27 @@ done
 # Add the user overlay (always present, ships with OpenRoSDE).
 OPENROSDE_COMPOSE_FILES="${OPENROSDE_COMPOSE_FILES} -f ./docker/docker-compose-user.yaml"
 
-# Run the Docker container in the background.
-# Any changes made to './docker/docker-compose*.yaml' will recreate and overwrite the container.
+# Add the overlay of the GPU that the host has.
 if [ -e /proc/driver/nvidia/version ]; then
   # Native Nvidia GPU detected: enable GPU acceleration via Nvidia Container Toolkit.
-  docker compose -p ${OPENROSDE_DOCKER_PROJECT} ${OPENROSDE_COMPOSE_FILES} -f ./docker/docker-compose-nvidia.yaml up -d openrosde
+  OPENROSDE_COMPOSE_FILES="${OPENROSDE_COMPOSE_FILES} -f ./docker/docker-compose-nvidia.yaml"
 elif [ -e /dev/dxg ]; then
   # WSL 2 GPU detected: enable GPU-accelerated rendering via the WSLg D3D12 Mesa driver.
-  docker compose -p ${OPENROSDE_DOCKER_PROJECT} ${OPENROSDE_COMPOSE_FILES} -f ./docker/docker-compose-wsl.yaml up -d openrosde
+  OPENROSDE_COMPOSE_FILES="${OPENROSDE_COMPOSE_FILES} -f ./docker/docker-compose-wsl.yaml"
+fi
+
+# Run the Docker container in the background.
+# Any change of './docker/docker-compose*.yaml', of a setting, of an image, or of 'DISPLAY' over SSH makes Docker Compose recreate the container, which ends every program in it.
+# So a running container is entered as it is while its 'tmux' session runs, whose panes would all close otherwise.
+if tmux has-session -t "=openrosde-${OPENROSDE_ROBOT_PLATFORM}-${OPENROSDE_DOCKER_PROJECT}" > /dev/null 2>&1 && [ "$(docker inspect --format '{{.State.Running}}' "${OPENROSDE_DOCKER_CONTAINER}" 2>/dev/null)" = "true" ]; then
+  echo "Entering the running container '${OPENROSDE_DOCKER_CONTAINER}' of the 'tmux' session, which takes changed settings once the session is closed and started again."
 else
-  docker compose -p ${OPENROSDE_DOCKER_PROJECT} ${OPENROSDE_COMPOSE_FILES} up -d openrosde
+  OPENROSDE_CONTAINER_EXIT_CODE=0
+  docker compose -p ${OPENROSDE_DOCKER_PROJECT} ${OPENROSDE_COMPOSE_FILES} up -d openrosde || OPENROSDE_CONTAINER_EXIT_CODE=$?
+  if [ "${OPENROSDE_CONTAINER_EXIT_CODE}" -ne 0 ]; then
+    echo "Error: The container '${OPENROSDE_DOCKER_CONTAINER}' did not start, and Docker Compose ended with the exit code ${OPENROSDE_CONTAINER_EXIT_CODE}." >&2
+    exit "${OPENROSDE_CONTAINER_EXIT_CODE}"
+  fi
 fi
 
 ################################################################################

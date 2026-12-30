@@ -35,6 +35,13 @@ function openrosde-attach-tmux-session () {
   fi
 }
 if tmux has-session -t "=${OPENROSDE_TMUX_SESSION_NAME}" 2>/dev/null; then
+  # Refuse a layout other than the one that the session runs, since attaching would show, for example, the real robot to someone who asked for the simulation.
+  OPENROSDE_RUNNING_SESSION_LAYOUT="$(tmux show-options -v -t "=${OPENROSDE_TMUX_SESSION_NAME}:" @openrosde-layout 2>/dev/null)"
+  if [ -n "$2" ] && [ -n "${OPENROSDE_RUNNING_SESSION_LAYOUT}" ] && [ "$2" != "${OPENROSDE_RUNNING_SESSION_LAYOUT}" ]; then
+    echo "Error: The 'tmux' session '${OPENROSDE_TMUX_SESSION_NAME}' already runs the layout '${OPENROSDE_RUNNING_SESSION_LAYOUT}', not '$2'." >&2
+    echo "Attach to it with 'bash ./RUN-TMUX-SESSION.bash ${OPENROSDE_DOCKER_PROJECT}', or close it with 'tmux kill-session -t ${OPENROSDE_TMUX_SESSION_NAME}' first." >&2
+    exit 1
+  fi
   echo "Attaching to the running 'tmux' session '${OPENROSDE_TMUX_SESSION_NAME}' (close it with 'tmux kill-session -t ${OPENROSDE_TMUX_SESSION_NAME}' to start it again)."
   openrosde-attach-tmux-session
   exit 0
@@ -48,12 +55,26 @@ if [ -z "${OPENROSDE_TMUX_SESSION_LAYOUT}" ]; then
   OPENROSDE_TMUX_SESSION_LAYOUT="default-gazebo"
 fi
 
+# Refuse a layout that no pane file names, such as a misspelled one, which would open only the panes that every layout shares, unless the pane files name no layout at all.
+OPENROSDE_KNOWN_LAYOUT_NAMES="$(awk '!/^[[:space:]]*(#|$)/ { count = split($1, names, ","); for (i = 1; i <= count; i++) { if (names[i] != "*") { print names[i] } } }' "${OPENROSDE_TMUX_PANES_FILES[@]}" | sort -u)"
+if [ -n "${OPENROSDE_KNOWN_LAYOUT_NAMES}" ] && ! echo "${OPENROSDE_KNOWN_LAYOUT_NAMES}" | grep -qxF -- "${OPENROSDE_TMUX_SESSION_LAYOUT}"; then
+  echo "Error: The setup '${OPENROSDE_ROBOT_SETUP}' has no layout '${OPENROSDE_TMUX_SESSION_LAYOUT}'." >&2
+  echo "Available layouts:" >&2
+  echo "${OPENROSDE_KNOWN_LAYOUT_NAMES}" | sed 's/^/  - /' >&2
+  exit 1
+fi
+
 ################################################################################
 
-# Pre-start the Docker container before creating the session.
+# Pre-start the Docker container before creating the session, and stop with the output of the start when it fails, since every pane would fail the same way.
 # This avoids race conditions when multiple panes run 'RUN-DOCKER-CONTAINER.bash' simultaneously.
-bash ./RUN-DOCKER-CONTAINER.bash "${OPENROSDE_DOCKER_PROJECT}" --no-exec > /dev/null 2>&1 &
-wait $!
+OPENROSDE_CONTAINER_EXIT_CODE=0
+OPENROSDE_CONTAINER_OUTPUT="$(OPENROSDE_QUIET=true bash ./RUN-DOCKER-CONTAINER.bash "${OPENROSDE_DOCKER_PROJECT}" --no-exec 2>&1)" || OPENROSDE_CONTAINER_EXIT_CODE=$?
+if [ "${OPENROSDE_CONTAINER_EXIT_CODE}" -ne 0 ]; then
+  echo "${OPENROSDE_CONTAINER_OUTPUT}" >&2
+  echo "Error: The 'tmux' session does not open, since its container did not start." >&2
+  exit "${OPENROSDE_CONTAINER_EXIT_CODE}"
+fi
 
 ################################################################################
 
@@ -145,6 +166,9 @@ for OPENROSDE_SESSION_WINDOW in "${OPENROSDE_SESSION_WINDOW_NAMES[@]}"; do
 done
 
 ################################################################################
+
+# Keep the layout in an option of the session, which a later run compares with the layout that it asks for.
+tmux set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" @openrosde-layout "${OPENROSDE_TMUX_SESSION_LAYOUT}" > /dev/null
 
 # Turn the mouse on, so that a click selects a pane or a window and the wheel scrolls.
 tmux set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" mouse on > /dev/null

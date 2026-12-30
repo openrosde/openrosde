@@ -63,6 +63,7 @@ ROS 2 has no master, so the shell of the container sets the domain and the disco
 - `local_mode` keeps the discovery on this machine, with `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`, the default when `OPENROSDE_ROS_REMOTE_HOSTNAME` is `localhost`.
 - `remote_mode` extends it to the local network, with `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET` and the robot as a static peer in `ROS_STATIC_PEERS`, from `OPENROSDE_ROS_REMOTE_HOSTNAME`.
 - `ROS_DOMAIN_ID` comes from `OPENROSDE_ROS2_DOMAIN_ID`, `0` by default, which the robot must share.
+- `GZ_PARTITION` comes from `OPENROSDE_GZ_PARTITION`, or from the names of the machine and of the Docker project when it is empty, so that two simulations on one network never mix their clocks and their robots.
 
 > [!IMPORTANT]
 > The nodes of the robot must run the same middleware as the container, Fast DDS by default, in the same domain, and a ROS 2 distribution whose messages match those of Lyrical.

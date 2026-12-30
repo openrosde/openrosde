@@ -178,5 +178,6 @@ Run the terminals of the platform together in a [`tmux`](https://github.com/tmux
     Its first pane shows the OpenRoSDE wordmark and how to use the tabs and the panes, which `openrosde-help` prints again in any shell of the container.
 3. Each pane that runs a launch file waits for a key before it launches anything, as [Advanced Usage](advanced-usage.md) shows, so you choose when each one starts.
 4. Press `Ctrl+b` then `d` to detach from the session, which keeps running, and run the same command again to attach to it.
+5. Close the session with `tmux kill-session -t <session>` before you open another layout, since the script refuses to mix two layouts in one session.
 
 For the tabs, the panes, and the other advanced features, refer to the [Advanced Usage](advanced-usage.md) guide.
