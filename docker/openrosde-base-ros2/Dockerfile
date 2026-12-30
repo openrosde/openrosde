@@ -9,7 +9,7 @@
 # Pull the official ROS 2 Lyrical Luth (LTS) image on Ubuntu 26.04 LTS (Resolute Raccoon), pinned by the digest of its index of architectures, so that it builds the same on AMD64 and ARM64.
 # https://hub.docker.com/_/ros
 # The GPU of an Nvidia host reaches the container through the Nvidia Container Toolkit, which 'docker/docker-compose-nvidia.yaml' requests, so the image needs no CUDA of its own.
-FROM ros:lyrical-ros-base@sha256:f79cd486fa218596747c45d00ca42101b0303fc6d94ed5adb72145cd6f54b86c
+FROM ros:lyrical-ros-base@sha256:fcc6bb91c41241d25100fd7129cc3d290de08d43befef14f6fa091c7ff4bfed5
 
 ################################################################################
 
