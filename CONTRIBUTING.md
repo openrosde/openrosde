@@ -57,7 +57,7 @@ Another section of this file, or the guide of a repository, can add to this work
 - Title an issue `Gripper does not respond on UR5e realworld bringup`, for example, rather than `fix(ur5e): gripper does not respond`.
 - Describe an issue with the sections below, leaving out those that do not apply:
   1. Context, what happens today and why it matters.
-  2. Decisions, the choices already made, each with its reason.
+  2. Decisions, the questions that someone has to answer before the work can end, each with its answer once it has one.
   3. Tasks, a list of the steps of the work.
   4. Outcome, what holds once the issue is closed.
   5. Related, the issues, the pull requests, and the pages that it refers to.
@@ -76,6 +76,7 @@ Another section of this file, or the guide of a repository, can add to this work
 
 - Name a milestone as a long-lived epic, with a descriptive title that opens with a verb, such as `Port OpenRoSDE to ROS 2 on Ubuntu 26.04 LTS`, and never after the version of a release.
 - Link an issue, a pull request, or a release to the epic milestone that contains its work, where one exists, and leave the creation of a milestone to the maintainers.
+- Describe a milestone with the sections Purpose, Scope, Decisions, Goals, Outcome, Releases, and Related, leaving out those that do not apply.
 - Keep a milestone open until its epic is complete, whatever releases come out meanwhile.
 
 ### Changelog & Versions
