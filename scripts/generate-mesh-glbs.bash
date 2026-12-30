@@ -33,7 +33,7 @@ for OPENROSDE_REPOSITORY_ROOT_DIR in "${OPENROSDE_ROOT_DIR}" "${OPENROSDE_ROOT_D
   if [ ! -e "${OPENROSDE_REPOSITORY_ROOT_DIR}/.git" ]; then
     continue
   fi
-  for OPENROSDE_GIT_DIR in "${OPENROSDE_REPOSITORY_ROOT_DIR}" $(git -C "${OPENROSDE_REPOSITORY_ROOT_DIR}" submodule foreach --quiet --recursive 'echo "${toplevel}/${sm_path}"' 2>/dev/null); do
+  while IFS= read -r OPENROSDE_GIT_DIR; do
     OPENROSDE_EXCLUDE_FILE="$(git -C "${OPENROSDE_GIT_DIR}" rev-parse --git-path info/exclude 2>/dev/null)"
     if [ -z "${OPENROSDE_EXCLUDE_FILE}" ]; then
       continue
@@ -45,7 +45,7 @@ for OPENROSDE_REPOSITORY_ROOT_DIR in "${OPENROSDE_ROOT_DIR}" "${OPENROSDE_ROOT_D
     for OPENROSDE_GLB_PATTERN in "${OPENROSDE_GLB_PATTERNS[@]}"; do
       grep -q -x -F -e "${OPENROSDE_GLB_PATTERN}" "${OPENROSDE_EXCLUDE_FILE}" 2>/dev/null || echo "${OPENROSDE_GLB_PATTERN}" >> "${OPENROSDE_EXCLUDE_FILE}"
     done
-  done
+  done < <(echo "${OPENROSDE_REPOSITORY_ROOT_DIR}"; git -C "${OPENROSDE_REPOSITORY_ROOT_DIR}" submodule foreach --quiet --recursive 'echo "${toplevel}/${sm_path}"' 2>/dev/null)
 done
 
 ################################################################################
