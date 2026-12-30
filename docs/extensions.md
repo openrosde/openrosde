@@ -12,7 +12,7 @@ OpenRoSDE treats every extension the same way, and only what an extension holds 
 
 | Kind | What it holds | Named after | Example name |
 | --- | --- | --- | --- |
-| Platform | One robot as sold, with its public drivers: `env/<platform>.env`, `docker/<platform>-devel/`, `ros1/<platform>_catkin_ws/` | The robot, lowercase, without its maker | `openrosde-platform-ur5e` |
+| Platform | One robot as sold, with its public drivers: `env/<platform>.env`, `docker/<platform>-devel/`, `ros1/<robot>_catkin_ws/` | The robot, lowercase, without its maker, while each `<platform>` it holds is that name followed by `-ros1` or `-ros2` | `openrosde-platform-ur5e` |
 | Device | One upstream driver of hardware anyone can buy, such as a gripper, a camera, or an input device, with every model that driver supports, and naming no robot | The driver | `openrosde-device-realsense` |
 | Extension | Anything else added beside a platform, such as the bindings of a product, the packages of a lab, or the setups of a company | Its owner or its purpose | `my-lab-packages` |
 
@@ -38,7 +38,7 @@ extensions/<extension>/
   docker/<platform>-devel/Dockerfile     # Platform image, built on 'openrosde-base-ros1', or on 'openrosde-base-ros2' for a platform on ROS 2 (platforms only).
   docker/<name>-devel/Dockerfile         # Docker layer of a device or an extension, built on the image below it (optional).
   docker/docker-compose-<name>.yaml      # Docker Compose overlay: environment variables, volumes, devices.
-  ros1/<name>_catkin_ws/src/              # One or more Catkin workspaces, for a platform on ROS 1.
+  ros1/<name>_catkin_ws/src/             # One or more Catkin workspaces, for a platform on ROS 1.
   ros2/<name>_colcon_ws/src/             # One or more colcon workspaces, for a platform on ROS 2, as 'docs/ros2.md' describes.
   scripts/<platform>/                    # Optional platform scripts (shell, bringup, Chrony), as for the core.
   tmux/<name>.panes                      # Panes of the 'tmux' session, in its standard windows 'robot' and 'extra'.
@@ -76,7 +76,7 @@ extensions/<extension>/
   .gitmodules                            # Git submodules of every part.
   parts/acme-bench/                      # Setup of one robot: 'env/acme-ur5e-lab.env', 'env/acme-ur5e-lab.repos', 'tmux/acme-ur5e-lab.panes', and its workspaces and layers.
   parts/acme-binding/                    # Packages added beside a platform, such as the bindings of a product: 'ros1/' or 'ros2/', 'docker/', and 'tmux/'.
-  parts/acme-robot/                      # Private platform with its setups: 'env/<platform>.env', 'docker/<platform>-devel/', and 'ros1/<platform>_catkin_ws/'.
+  parts/acme-robot/                      # Private platform with its setups: 'env/<platform>.env', 'docker/<platform>-devel/', and 'ros1/<robot>_catkin_ws/'.
 ```
 
 - OpenRoSDE looks up the templates of every part right after those of its extension, so the platforms and setups of a part are listed and selected like any other.
@@ -113,7 +113,7 @@ extensions/<extension>/
 A setup is an environment template `env/<setup>.env` that declares its own name, its platform, and its extensions:
 
 ```shell
-OPENROSDE_ROBOT_PLATFORM=ur5e
+OPENROSDE_ROBOT_PLATFORM=ur5e-ros1
 OPENROSDE_ROBOT_SETUP=my-lab-ur5e-bench
 OPENROSDE_ROBOT_EXTENSIONS="openrosde-device-onrobot openrosde-device-realsense"
 ```
@@ -237,24 +237,24 @@ The canonical platforms of OpenRoSDE live in public repositories of their own, u
 
 | Platform | Robot | Repository |
 | --- | --- | --- |
-| `cobotta` | Denso COBOTTA | [https://github.com/openrosde/openrosde-platform-cobotta](https://github.com/openrosde/openrosde-platform-cobotta) |
-| `fetch` | Fetch Robotics Fetch | [https://github.com/openrosde/openrosde-platform-fetch](https://github.com/openrosde/openrosde-platform-fetch) |
-| `hsr` | Toyota HSR (Human Support Robot) | [https://github.com/openrosde/openrosde-platform-hsr](https://github.com/openrosde/openrosde-platform-hsr) |
-| `sciurus17` | RT Sciurus17 | [https://github.com/openrosde/openrosde-platform-sciurus17](https://github.com/openrosde/openrosde-platform-sciurus17) |
-| `turtlebot3` | Robotis TurtleBot3 (Waffle Pi) | [https://github.com/openrosde/openrosde-platform-turtlebot3](https://github.com/openrosde/openrosde-platform-turtlebot3) |
-| `ur5e` | Universal Robots UR5e | [https://github.com/openrosde/openrosde-platform-ur5e](https://github.com/openrosde/openrosde-platform-ur5e) |
+| `cobotta-ros1` | Denso COBOTTA | [https://github.com/openrosde/openrosde-platform-cobotta](https://github.com/openrosde/openrosde-platform-cobotta) |
+| `fetch-ros1` | Fetch Robotics Fetch | [https://github.com/openrosde/openrosde-platform-fetch](https://github.com/openrosde/openrosde-platform-fetch) |
+| `hsr-ros1` | Toyota HSR (Human Support Robot) | [https://github.com/openrosde/openrosde-platform-hsr](https://github.com/openrosde/openrosde-platform-hsr) |
+| `sciurus17-ros1` | RT Sciurus17 | [https://github.com/openrosde/openrosde-platform-sciurus17](https://github.com/openrosde/openrosde-platform-sciurus17) |
+| `turtlebot3-ros1` | Robotis TurtleBot3 (Waffle Pi) | [https://github.com/openrosde/openrosde-platform-turtlebot3](https://github.com/openrosde/openrosde-platform-turtlebot3) |
+| `ur5e-ros1` | Universal Robots UR5e | [https://github.com/openrosde/openrosde-platform-ur5e](https://github.com/openrosde/openrosde-platform-ur5e) |
 
 Clone one into `extensions/`, then switch to it, as for any platform extension:
 
 ```shell
 git clone https://github.com/openrosde/openrosde-platform-fetch.git extensions/openrosde-platform-fetch
-bash ./SWITCH-ROBOT-PLATFORM.bash fetch
+bash ./SWITCH-ROBOT-PLATFORM.bash fetch-ros1
 ```
 
 - `ci/extensions.repos` pins each of them at a commit of its `main`, so the CI of the core clones them, builds or reuses their images, and publishes them as `ghcr.io/openrosde/<platform>-devel`.
 - Each platform repository tests its own changes with its workflow `.github/workflows/test-with-openrosde.yml`, which [Testing a Public Extension](#-testing-a-public-extension) describes, and a pull request of the core moves the pin once a change of the platform is merged.
 - The `NOTICE` of each platform repository records the licenses of its third-party software, some of which allow no commercial use.
-- The UR5e in `openrosde-platform-ur5e` is the plain robot as sold, and a setup that mounts a gripper or cameras on it names its own description package in `OPENROSDE_UR5E_DESCRIPTION_PACKAGE`, as `docs/robot-platforms/ur5e.md` of that repository describes.
+- The UR5e in `openrosde-platform-ur5e` is the plain robot as sold, and a setup that mounts a gripper or cameras on it names its own description package in `OPENROSDE_UR5E_DESCRIPTION_PACKAGE`, as `docs/robot-platforms/ur5e-ros1.md` of that repository describes.
 
 ## 🧪 Testing an Extension
 
@@ -277,7 +277,7 @@ Update a `version` by hand, and never write the file with `vcs export` of the wh
 - It then checks that every launch entry point of the panes of the setup resolves with `roslaunch --files`, and that no two panes of one layout start a node of the same name with `roslaunch --nodes`, both of which start no node, and fails when neither the setup nor its platform has a pane file.
 - On ROS 2, it loads every launch entry point with `ros2 launch --show-args`, which starts no node either, and leaves out the node names, which ROS 2 cannot list without starting the nodes.
 - It then runs `ci/check-in-container.bash` of every active extension that holds one, with the setup as its argument, in the container where the workspaces of the setup are built and sourced, once `check-scripts-job` has passed.
-- The panes that name no package run the launch package of the platform, `openrosde_<platform>_launch`, unless `scripts/<setup or platform>/initialize-bash-shell.bash` sets another `OPENROSDE_LAUNCH_PACKAGE`, as it does in a shell of the container.
+- The panes that name no package run the launch package of the platform, `openrosde_<robot>_launch`, where `<robot>` is the platform without its `-ros1` or `-ros2`, unless `scripts/<setup or platform>/initialize-bash-shell.bash` sets another `OPENROSDE_LAUNCH_PACKAGE`, as it does in a shell of the container.
 
 Two panes of one layout that start a node of the same name shut each other down, so the check names both.
 An extension that does this on purpose lists the node in `ci/allowed-duplicate-nodes.txt`, one `<layout> <node-name> [<launch-file> ...]` per line, where `<layout>` is `*` for every layout.
@@ -345,7 +345,7 @@ jobs:
 
 - The workflow checks out the core at `core-ref`, clones the extensions of `ci/extensions.repos`, and checks out the commit under test in place of the pinned clone, which works for a fork, a pull request, and an extension that the file does not list.
 - It tests only the setups that activate the extension, and a device that no setup lists yet passes `extra-extensions: openrosde-device-<driver>` to add it to every setup.
-- `setups` keeps the test jobs of the setups it names, separated by spaces, such as `ur5e` for a device of ROS 1 that `extra-extensions` adds to every setup, so that the device is never built on a setup of ROS 2, and the workflow fails when none of them activates the extension.
+- `setups` keeps the test jobs of the setups it names, separated by spaces, such as `ur5e-ros1` for a device of ROS 1 that `extra-extensions` adds to every setup, so that the device is never built on a setup of ROS 2, and the workflow fails when none of them activates the extension.
 - It runs in the repository that calls it, which cannot push to the registry of the core, so each test job builds the image of its platform locally on the published images of `core-ref`, with the published image of that platform as its cache, and it publishes nothing.
 - Keep `core-ref` on the version after the `@`, since the workflow runs the scripts of the core that it checks out.
 - Its other inputs name the folder of the extension when it differs from the name of the repository (`extension-name`), the core (`core-repository`), and the published images (`image-registry`, `image-tag`).

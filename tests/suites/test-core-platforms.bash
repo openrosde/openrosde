@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # This suite checks the platforms of the core and the canonical platforms cloned into 'extensions/' of the repository under test, with no other extension: the switch, the folders and workspaces, the Docker Compose files, the images, and the platform scripts.
-# The canonical platforms live in repositories of their own, 'openrosde-platform-<platform>', so the suite checks those that a developer cloned into 'extensions/', and names the others that it skips.
-# A repository may hold several platforms, such as 'turtlebot3' on ROS 1 and 'turtlebot3-ros2' on ROS 2, so the suite checks every platform that the templates of a clone declare.
+# The canonical platforms live in repositories of their own, 'openrosde-platform-<robot>', so the suite checks those that a developer cloned into 'extensions/', and names the others that it skips.
+# A repository may hold several platforms, such as 'turtlebot3-ros1' on ROS 1 and 'turtlebot3-ros2' on ROS 2, so the suite checks every platform that the templates of a clone declare.
 # The bringup and the Chrony restart run with the fake platform 'rover' of the extension 'openrosde-platform-rover', which the suite writes.
 #
 # Usage: bash ./tests/run.bash test-core-platforms

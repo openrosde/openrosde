@@ -51,9 +51,9 @@ A platform on ROS 2 takes the layout of any platform, as the [Extensions](extens
 2. Its `docker/<platform>-devel/Dockerfile` builds on `ARG OPENROSDE_BASE_IMAGE=ghcr.io/openrosde/openrosde-base-ros2:main`, which the build and the CI replace with the base image of ROS 2.
 3. Its packages live in colcon workspaces, `ros2/<name>_colcon_ws/src/`, with the sources that no distribution releases as Git submodules pinned by commit, and patches for Lyrical in `patches/ros2/<name>_colcon_ws/src/<submodule>/`.
 4. Its panes in `tmux/<platform>.panes` name launch files of ROS 2, such as `turtlebot3_bringup_default_gazebo.launch.py`, in its launch package.
-5. A platform whose name holds a dash, such as `turtlebot3-ros2`, names its launch package in `scripts/<platform>/initialize-bash-shell.bash`, with `OPENROSDE_LAUNCH_PACKAGE=openrosde_turtlebot3_launch`, since no ROS package may take the name `openrosde_turtlebot3-ros2_launch` that the core derives.
+5. Its name ends in `-ros2`, which the launch package and the workspaces leave out, so `turtlebot3-ros2` starts the launch files of `openrosde_turtlebot3_launch`.
 
-One repository may hold the same robot on both ROS as two platforms, as `openrosde-platform-turtlebot3` holds `turtlebot3` on ROS 1 and `turtlebot3-ros2` on ROS 2.
+One repository may hold the same robot on both ROS as two platforms, as `openrosde-platform-turtlebot3` holds `turtlebot3-ros1` on ROS 1 and `turtlebot3-ros2` on ROS 2.
 The loader then takes the workspaces, the Docker Compose overlay, and the panes of the active platform alone, since a file named after the other platform is left out.
 
 ## 🔌 Network on ROS 2

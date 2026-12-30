@@ -117,7 +117,7 @@ The user workspace is automatically:
 | | User overlay | New platform |
 | --- | --- | --- |
 | Use case | Project-specific or personal customization | Upstream contribution adding support for a new robot |
-| Where it lives | Your clone of OpenRoSDE, never pushed to `openrosde/openrosde` | A repository of its own, `openrosde-platform-<platform>`, listed in the core by a pull request into `dev` |
+| Where it lives | Your clone of OpenRoSDE, never pushed to `openrosde/openrosde` | A repository of its own, `openrosde-platform-<robot>`, listed in the core by a pull request into `dev` |
 | Files touched | This page only | The step-by-step list in [CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-new-robot-platform) |
 | CI/CD | None (built locally) | The CI of the core, and the workflow `test-with-openrosde.yml` of the platform repository |
 | Image registry | Local-only (`openrosde-local/<setup>/user-devel:latest`, which no `docker push` can publish) | Published by the CI to `ghcr.io/openrosde/<platform>-devel` as `main` and `dev`, and as `vX.Y.Z` for a release |

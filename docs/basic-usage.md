@@ -90,10 +90,10 @@ Select the target robot platform with the following instructions.
 2. Switch to the platform, which also updates the Git submodules of every clone and applies their patches:
 
     ```shell
-    bash ./SWITCH-ROBOT-PLATFORM.bash turtlebot3
+    bash ./SWITCH-ROBOT-PLATFORM.bash turtlebot3-ros1
     ```
 
-The default `.env` selects `turtlebot3`, and the entry scripts stop with the commands that clone the platform when `.env` or `.env.custom` selects a platform cloned nowhere.
+The default `.env` selects `turtlebot3-ros1`, and the entry scripts stop with the commands that clone the platform when `.env` or `.env.custom` selects a platform cloned nowhere.
 For platform-specific details, refer to the documentation of each platform repository, which [Supported Robot Platforms](../README.md#-supported-robot-platforms) lists.
 For a robot whose setup lives in an extension, such as a platform with its devices for one installation, switch with `bash ./SWITCH-ROBOT-SETUP.bash <setup>` instead, as the [Extensions](extensions.md) guide explains.
 

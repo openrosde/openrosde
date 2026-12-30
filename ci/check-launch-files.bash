@@ -13,7 +13,7 @@
 #
 # Usage: bash ./ci/check-launch-files.bash <robot-setup>
 #
-# <robot-setup>: The setup whose entry points to check, selected in '.env.custom', such as 'ur5e', whose Catkin or colcon workspaces are already built, or 'openrosde-ros1' or 'openrosde-ros2' for the panes of the core alone on ROS 1 or ROS 2, with no platform.
+# <robot-setup>: The setup whose entry points to check, selected in '.env.custom', such as 'ur5e-ros1', whose Catkin or colcon workspaces are already built, or 'openrosde-ros1' or 'openrosde-ros2' for the panes of the core alone on ROS 1 or ROS 2, with no platform.
 
 ################################################################################
 

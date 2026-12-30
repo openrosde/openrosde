@@ -7,7 +7,7 @@
 #
 # Usage: bash ./.github/scripts/build-local-platform-image.bash <platform> <platform-root-dir> <base-image>
 #
-# <platform>:          Name of the platform, such as 'ur5e'.
+# <platform>:          Name of the platform, such as 'ur5e-ros1'.
 # <platform-root-dir>: Folder that holds the platform, relative to the repository root, such as 'extensions/openrosde-platform-ur5e'.
 # <base-image>:        Base image to build on, such as 'ghcr.io/openrosde/openrosde-base-ros1:dev'.
 #

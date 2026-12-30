@@ -202,7 +202,7 @@ fi
 
 # Set platform-specific configuration.
 
-# Name the launch package of the platform, which every platform calls 'openrosde_<platform>_launch'.
+# Name the launch package of the platform, which every platform calls 'openrosde_<robot>_launch'.
 OPENROSDE_LAUNCH_PACKAGE=openrosde_${OPENROSDE_ROBOT_NAME}_launch
 export OPENROSDE_LAUNCH_PACKAGE
 

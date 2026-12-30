@@ -147,9 +147,9 @@ Key configuration variables:
 
 | Variable | Description | Default |
 | --- | --- | --- |
-| `OPENROSDE_ROBOT_PLATFORM` | Target robot platform | `turtlebot3` |
+| `OPENROSDE_ROBOT_PLATFORM` | Target robot platform | `turtlebot3-ros1` |
 | `OPENROSDE_CONTAINER_ROOT_DIR` | OpenRoSDE root path inside the container | `/root/OpenRoSDE` |
-| `OPENROSDE_ROBOT_SETUP` | Active setup, named after its template (see [Extensions](extensions.md)) | `turtlebot3` |
+| `OPENROSDE_ROBOT_SETUP` | Active setup, named after its template (see [Extensions](extensions.md)) | `turtlebot3-ros1` |
 | `OPENROSDE_ROBOT_EXTENSIONS` | Active extensions in `extensions/`, separated by spaces (see [Extensions](extensions.md)) | *(empty)* |
 | `OPENROSDE_PLATFORM_REPOSITORY_URL` | Repository of a public platform, with `%s` for its name, which the entry scripts name when the selected platform is cloned nowhere | `https://github.com/openrosde/openrosde-platform-%s.git` |
 | `OPENROSDE_DOCKER_REGISTRY` | Registry of the base and platform images | `ghcr.io/openrosde` |

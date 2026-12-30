@@ -34,13 +34,13 @@ Every platform runs ROS 1 Noetic, apart from `turtlebot3-ros2`, which runs ROS 2
 
 | Platform | Robot | Repository | Documentation |
 | --- | --- | --- | --- |
-| `turtlebot3` | [Robotis TurtleBot3 (Waffle Pi)](https://emanual.robotis.com/docs/en/platform/turtlebot3/overview/) | [https://github.com/openrosde/openrosde-platform-turtlebot3](https://github.com/openrosde/openrosde-platform-turtlebot3) | [docs/robot-platforms/turtlebot3.md](https://github.com/openrosde/openrosde-platform-turtlebot3/blob/main/docs/robot-platforms/turtlebot3.md) |
+| `turtlebot3-ros1` | [Robotis TurtleBot3 (Waffle Pi)](https://emanual.robotis.com/docs/en/platform/turtlebot3/overview/) | [https://github.com/openrosde/openrosde-platform-turtlebot3](https://github.com/openrosde/openrosde-platform-turtlebot3) | [docs/robot-platforms/turtlebot3-ros1.md](https://github.com/openrosde/openrosde-platform-turtlebot3/blob/main/docs/robot-platforms/turtlebot3-ros1.md) |
 | `turtlebot3-ros2` | [Robotis TurtleBot3 (Waffle Pi)](https://emanual.robotis.com/docs/en/platform/turtlebot3/overview/) on ROS 2 | [https://github.com/openrosde/openrosde-platform-turtlebot3](https://github.com/openrosde/openrosde-platform-turtlebot3) | [docs/robot-platforms/turtlebot3-ros2.md](https://github.com/openrosde/openrosde-platform-turtlebot3/blob/main/docs/robot-platforms/turtlebot3-ros2.md) |
-| `ur5e` | [Universal Robots UR5e](https://www.universal-robots.com/products/ur5e/) | [https://github.com/openrosde/openrosde-platform-ur5e](https://github.com/openrosde/openrosde-platform-ur5e) | [docs/robot-platforms/ur5e.md](https://github.com/openrosde/openrosde-platform-ur5e/blob/main/docs/robot-platforms/ur5e.md) |
-| `fetch` | [Fetch Robotics Fetch](https://fetchrobotics.github.io/docs/) | [https://github.com/openrosde/openrosde-platform-fetch](https://github.com/openrosde/openrosde-platform-fetch) | [docs/robot-platforms/fetch.md](https://github.com/openrosde/openrosde-platform-fetch/blob/main/docs/robot-platforms/fetch.md) |
-| `sciurus17` | [RT Sciurus17](https://rt-net.jp/products/sciurus17/) | [https://github.com/openrosde/openrosde-platform-sciurus17](https://github.com/openrosde/openrosde-platform-sciurus17) | [docs/robot-platforms/sciurus17.md](https://github.com/openrosde/openrosde-platform-sciurus17/blob/main/docs/robot-platforms/sciurus17.md) |
-| `cobotta` | [Denso COBOTTA](https://www.denso-wave.com/en/robot/product/collaborative/cobotta.html) | [https://github.com/openrosde/openrosde-platform-cobotta](https://github.com/openrosde/openrosde-platform-cobotta) | [docs/robot-platforms/cobotta.md](https://github.com/openrosde/openrosde-platform-cobotta/blob/main/docs/robot-platforms/cobotta.md) |
-| `hsr` | [Toyota HSR (Human Support Robot)](https://github.com/hsr-project) | [https://github.com/openrosde/openrosde-platform-hsr](https://github.com/openrosde/openrosde-platform-hsr) | [docs/robot-platforms/hsr.md](https://github.com/openrosde/openrosde-platform-hsr/blob/main/docs/robot-platforms/hsr.md) |
+| `ur5e-ros1` | [Universal Robots UR5e](https://www.universal-robots.com/products/ur5e/) | [https://github.com/openrosde/openrosde-platform-ur5e](https://github.com/openrosde/openrosde-platform-ur5e) | [docs/robot-platforms/ur5e-ros1.md](https://github.com/openrosde/openrosde-platform-ur5e/blob/main/docs/robot-platforms/ur5e-ros1.md) |
+| `fetch-ros1` | [Fetch Robotics Fetch](https://fetchrobotics.github.io/docs/) | [https://github.com/openrosde/openrosde-platform-fetch](https://github.com/openrosde/openrosde-platform-fetch) | [docs/robot-platforms/fetch-ros1.md](https://github.com/openrosde/openrosde-platform-fetch/blob/main/docs/robot-platforms/fetch-ros1.md) |
+| `sciurus17-ros1` | [RT Sciurus17](https://rt-net.jp/products/sciurus17/) | [https://github.com/openrosde/openrosde-platform-sciurus17](https://github.com/openrosde/openrosde-platform-sciurus17) | [docs/robot-platforms/sciurus17-ros1.md](https://github.com/openrosde/openrosde-platform-sciurus17/blob/main/docs/robot-platforms/sciurus17-ros1.md) |
+| `cobotta-ros1` | [Denso COBOTTA](https://www.denso-wave.com/en/robot/product/collaborative/cobotta.html) | [https://github.com/openrosde/openrosde-platform-cobotta](https://github.com/openrosde/openrosde-platform-cobotta) | [docs/robot-platforms/cobotta-ros1.md](https://github.com/openrosde/openrosde-platform-cobotta/blob/main/docs/robot-platforms/cobotta-ros1.md) |
+| `hsr-ros1` | [Toyota HSR (Human Support Robot)](https://github.com/hsr-project) | [https://github.com/openrosde/openrosde-platform-hsr](https://github.com/openrosde/openrosde-platform-hsr) | [docs/robot-platforms/hsr-ros1.md](https://github.com/openrosde/openrosde-platform-hsr/blob/main/docs/robot-platforms/hsr-ros1.md) |
 
 ## 🔌 Supported Devices
 
@@ -125,11 +125,11 @@ Extensions cloned into `extensions/` can add their own layers between Layers 2 a
     sudo reboot
     ```
 
-2. Clone a robot platform into `extensions/`, then switch to it (the default `.env` selects `turtlebot3`):
+2. Clone a robot platform into `extensions/`, then switch to it (the default `.env` selects `turtlebot3-ros1`):
 
     ```shell
     git clone https://github.com/openrosde/openrosde-platform-turtlebot3.git extensions/openrosde-platform-turtlebot3
-    bash ./SWITCH-ROBOT-PLATFORM.bash turtlebot3
+    bash ./SWITCH-ROBOT-PLATFORM.bash turtlebot3-ros1
     ```
 
     > [!NOTE]
@@ -224,7 +224,7 @@ tmux/
   openrosde-ros1.panes                   # Panes of the core in every 'tmux' session on ROS 1.
   openrosde-ros2.panes                   # Panes of the core in every 'tmux' session on ROS 2.
 patches/                                 # Submodule patch files.
-extensions/                              # Extensions cloned from their own repositories (ignored by Git), such as 'openrosde-platform-<platform>/'.
+extensions/                              # Extensions cloned from their own repositories (ignored by Git), such as 'openrosde-platform-<robot>/'.
 tests/                                   # Test suites of the scripts, run by 'tests/run.bash'.
 ci/                                      # Scripts of the CI, which the workflows of GitHub Actions run.
 .github/                                 # GitHub Actions workflows, their composite actions, and their scripts.
@@ -332,12 +332,12 @@ Each platform repository records the licenses of its platform in its `NOTICE`, a
 
 | Platform | Notice | Notable terms |
 | --- | --- | --- |
-| `turtlebot3` | [https://github.com/openrosde/openrosde-platform-turtlebot3/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-turtlebot3/blob/main/NOTICE) | TurtleBot3 packages of ROBOTIS under Apache-2.0 |
-| `fetch` | [https://github.com/openrosde/openrosde-platform-fetch/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-fetch/blob/main/NOTICE) | `fetch_description` in the image `fetch-devel` under CC BY-NC-SA 4.0 |
-| `sciurus17` | [https://github.com/openrosde/openrosde-platform-sciurus17/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-sciurus17/blob/main/NOTICE) | `sciurus17_description` under the non-commercial license of RT Corporation |
-| `cobotta` | [https://github.com/openrosde/openrosde-platform-cobotta/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-cobotta/blob/main/NOTICE) | `denso_cobotta_ros` and the four patches of the platform under GPL-2.0-or-later |
-| `ur5e` | [https://github.com/openrosde/openrosde-platform-ur5e/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-ur5e/blob/main/NOTICE) | The default kinematics of `ur_description` under BSD 3-Clause, and the meshes of some UR models in the image `ur5e-devel` under the terms of Universal Robots A/S |
-| `hsr` | [https://github.com/openrosde/openrosde-platform-hsr/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-hsr/blob/main/NOTICE) | `tmc_wrs_binary` in the image `hsr-devel` under BSD 3-Clause Clear, and `hsrb_meshes` under CC BY-NC-ND 4.0 |
+| `turtlebot3-ros1` | [https://github.com/openrosde/openrosde-platform-turtlebot3/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-turtlebot3/blob/main/NOTICE) | TurtleBot3 packages of ROBOTIS under Apache-2.0 |
+| `fetch-ros1` | [https://github.com/openrosde/openrosde-platform-fetch/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-fetch/blob/main/NOTICE) | `fetch_description` in the image `fetch-ros1-devel` under CC BY-NC-SA 4.0 |
+| `sciurus17-ros1` | [https://github.com/openrosde/openrosde-platform-sciurus17/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-sciurus17/blob/main/NOTICE) | `sciurus17_description` under the non-commercial license of RT Corporation |
+| `cobotta-ros1` | [https://github.com/openrosde/openrosde-platform-cobotta/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-cobotta/blob/main/NOTICE) | `denso_cobotta_ros` and the four patches of the platform under GPL-2.0-or-later |
+| `ur5e-ros1` | [https://github.com/openrosde/openrosde-platform-ur5e/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-ur5e/blob/main/NOTICE) | The default kinematics of `ur_description` under BSD 3-Clause, and the meshes of some UR models in the image `ur5e-ros1-devel` under the terms of Universal Robots A/S |
+| `hsr-ros1` | [https://github.com/openrosde/openrosde-platform-hsr/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-hsr/blob/main/NOTICE) | `tmc_wrs_binary` in the image `hsr-ros1-devel` under BSD 3-Clause Clear, and `hsrb_meshes` under CC BY-NC-ND 4.0 |
 | All | [ROS Noetic](https://www.ros.org/), [ROS 2 Lyrical](https://docs.ros.org/en/lyrical/), [Gazebo](http://gazebosim.org/), [FlexBE](http://flexbe.github.io/), and platform-specific upstream packages | Per upstream (BSD, Apache 2.0, MIT, etc.) |
 | All | [ROS#](https://github.com/siemens/ros-sharp) `file_server` and `file_server2` `2.3.1` (Siemens AG), built from source in the base images with the patches of `docker/openrosde-base-ros1/patches/ros-sharp/` and `docker/openrosde-base-ros2/patches/ros-sharp/` | [Apache 2.0](https://github.com/siemens/ros-sharp/blob/2.3.1/LICENSE.md) |
 | All | [`trimesh`](https://github.com/mikedh/trimesh) and [`pycollada`](https://github.com/pycollada/pycollada) in the converter of robot meshes of the base images | [MIT](https://github.com/mikedh/trimesh/blob/main/LICENSE.md) and [BSD 3-Clause](https://github.com/pycollada/pycollada/blob/master/COPYING) |

@@ -43,7 +43,7 @@ on:
         required: false
         default: ""
       setups:
-        description: Setups to test, separated by spaces, among those that activate the extension, such as 'ur5e' for a device of ROS 1 that 'extra-extensions' adds to every setup, or empty for all of them.
+        description: Setups to test, separated by spaces, among those that activate the extension, such as 'ur5e-ros1' for a device of ROS 1 that 'extra-extensions' adds to every setup, or empty for all of them.
         type: string
         required: false
         default: ""
