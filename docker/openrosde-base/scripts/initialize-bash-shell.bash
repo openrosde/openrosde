@@ -33,9 +33,13 @@ stty -ixon
 
 # TODO: If switched from Dockerfile-sensitive generation to folder-sensitive generation,
 # then show latest commit of the platform-devel folder with 'git log -n 1 --format="%h %aN %s %ad" -- $directory'.
-# Git reads a repository that the user of the development machine owns, such as an extension, only once it is in the list of safe directories.
-if ! git config --global --get-all safe.directory | grep -qxF "${OPENROSDE_ROBOT_PLATFORM_ROOT_DIR}"; then
-  git config --global --add safe.directory "${OPENROSDE_ROBOT_PLATFORM_ROOT_DIR}"
+# Git reads a repository that the user of the development machine owns, such as an extension, only once its top folder, which can lie above the part of an extension that holds the platform, is in the list of safe directories.
+OPENROSDE_PLATFORM_REPOSITORY_DIR="${OPENROSDE_ROBOT_PLATFORM_ROOT_DIR}"
+while [ "${#OPENROSDE_PLATFORM_REPOSITORY_DIR}" -gt 1 ] && [ ! -e "${OPENROSDE_PLATFORM_REPOSITORY_DIR}/.git" ]; do
+  OPENROSDE_PLATFORM_REPOSITORY_DIR="$(dirname "${OPENROSDE_PLATFORM_REPOSITORY_DIR}")"
+done
+if ! git config --global --get-all safe.directory | grep -qxF "${OPENROSDE_PLATFORM_REPOSITORY_DIR}"; then
+  git config --global --add safe.directory "${OPENROSDE_PLATFORM_REPOSITORY_DIR}"
 fi
 OPENROSDE_DOCKERFILE_LATEST_HASH=$(git -C ${OPENROSDE_ROBOT_PLATFORM_ROOT_DIR}/ log -n 1 --no-merges --pretty=format:%h ./docker/${OPENROSDE_ROBOT_PLATFORM}-devel/Dockerfile)
 OPENROSDE_DOCKERFILE_LATEST_DATE=$(git -C ${OPENROSDE_ROBOT_PLATFORM_ROOT_DIR}/ log -n 1 --no-merges --pretty=format:%cd ./docker/${OPENROSDE_ROBOT_PLATFORM}-devel/Dockerfile)

@@ -276,6 +276,15 @@ openrosde-test-check "updates the submodules of every clone and applies the patc
 
 ################################################################################
 
+# Check that a shell in the container lets Git read the repository of a platform in a part, whose top folder lies above the part.
+openrosde-test-run env "OPENROSDE_ROBOT_PLATFORM_ROOT_DIR=${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_ROBOT_DIR}" OPENROSDE_ROBOT_PLATFORM=crobot \
+  bash -c "source <(sed '/^# Disable ROS end-of-life/,\$d' ./docker/openrosde-base/scripts/initialize-bash-shell.bash)"
+openrosde-test-check "adds the top folder of the repository of a platform in a part to the safe directories of Git" \
+  "git config --global --add safe.directory ./${OPENROSDE_TEST_ACME_DIR}" \
+  "$(openrosde-test-print-calls | grep 'config --global --add safe.directory')"
+
+################################################################################
+
 # Remove the scratch copy and report the result.
 openrosde-test-remove-copy
 openrosde-test-finish-suite
