@@ -40,6 +40,14 @@ function openrosde-print-setting-names () {
   sed -nE 's/^(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=.*/\2/p' "$1" | awk '!seen[$0]++'
 }
 
+# Print the names of today of the settings that a file sets, all on one line between spaces, since the template of an extension may still use the names of before.
+function openrosde-print-current-names () {
+  local OPENROSDE_SETTING_NAME
+  for OPENROSDE_SETTING_NAME in $(openrosde-print-setting-names "$1"); do
+    printf ' %s ' "$(openrosde-translate-setting-name "${OPENROSDE_SETTING_NAME}")"
+  done
+}
+
 # Print the last line of a file that sets a name, which is the one that counts.
 function openrosde-print-setting-line () {
   grep -E "^(export[[:space:]]+)?$2=" "$1" | tail -n 1
@@ -68,8 +76,8 @@ fi
 
 # Sort the settings of '.env.custom' into those that stay and those that only the saved file holds.
 # Nothing stays when the template of the previous setup is gone, since nothing tells its settings from those of the person, nor when the value spans several lines.
-OPENROSDE_OLD_TEMPLATE_NAMES=" $(openrosde-print-setting-names "${OPENROSDE_OLD_TEMPLATE_FILE}" | tr '\n' ' ') "
-OPENROSDE_NEW_TEMPLATE_NAMES=" $(openrosde-print-setting-names "${OPENROSDE_NEW_TEMPLATE_FILE}" | tr '\n' ' ') "
+OPENROSDE_OLD_TEMPLATE_NAMES="$(openrosde-print-current-names "${OPENROSDE_OLD_TEMPLATE_FILE}")"
+OPENROSDE_NEW_TEMPLATE_NAMES="$(openrosde-print-current-names "${OPENROSDE_NEW_TEMPLATE_FILE}")"
 OPENROSDE_KEPT_SETTING_LINES=()
 OPENROSDE_KEPT_SETTING_NAMES=""
 OPENROSDE_LEFT_SETTING_NAMES=""

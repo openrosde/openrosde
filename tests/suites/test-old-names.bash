@@ -63,6 +63,20 @@ openrosde-test-check "resolves the platform, the setup, and the workspaces of th
   "$(printf '%s\n' "platform: foo-ros1" "setup: my-lab-foo-bench" "workspaces: ./ros1/openrosde_catkin_ws ./${OPENROSDE_TEST_FOO_DIR}/ros1/foo_catkin_ws ./${OPENROSDE_TEST_LAB_DIR}/ros/my_lab_catkin_ws ./ros1/user_catkin_ws")" \
   "$(openrosde-test-print-paths | grep -E '^(platform|setup|workspaces):')"
 
+# Check that a setup whose template still uses an old setting name takes the new address of that template, when it is selected again.
+OPENROSDE_TEST_LAB_TEMPLATE="${OPENROSDE_TEST_LAB_DIR}/env/my-lab-foo-bench.env"
+cp "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_LAB_TEMPLATE}" "${OPENROSDE_TEST_WORK_DIR}/lab-template.env"
+for OPENROSDE_TEST_ROBOT_HOSTNAME in old-robot.local new-robot.local; do
+  { grep -v '^OPENROSDE_ROS_REMOTE_HOSTNAME=' "${OPENROSDE_TEST_WORK_DIR}/lab-template.env"; echo "OPENROSDE_ROS_MASTER_HOSTNAME=${OPENROSDE_TEST_ROBOT_HOSTNAME}"; } > "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_LAB_TEMPLATE}"
+  openrosde-test-run bash ./SWITCH-ROBOT-SETUP.bash my-lab-foo-bench
+done
+openrosde-test-check "takes the new address of a template that still uses the old name, and keeps none of before" \
+  "0 new-robot.local" \
+  "${OPENROSDE_TEST_EXIT_CODE} $(sed -n 's/^OPENROSDE_ROS_\(MASTER\|REMOTE\)_HOSTNAME=//p' "${OPENROSDE_TEST_ROOT_DIR}/.env.custom" | paste -s -d ' ' -)"
+mv "${OPENROSDE_TEST_WORK_DIR}/lab-template.env" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_LAB_TEMPLATE}"
+rm -f "${OPENROSDE_TEST_ROOT_DIR}/.env.custom.my-lab-foo-bench"
+openrosde-test-run bash ./SWITCH-ROBOT-SETUP.bash my-lab-foo-bench
+
 # Check a platform written before the new layout, whose own workspace in 'ros/' is still built before its other one.
 mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/extensions/openrosde-platform-qux/ros/a_tools_catkin_ws/src" "${OPENROSDE_TEST_ROOT_DIR}/extensions/openrosde-platform-qux/ros/qux_catkin_ws/src"
 openrosde-test-create-extension openrosde-platform-qux
