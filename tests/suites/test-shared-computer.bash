@@ -208,6 +208,11 @@ openrosde-test-check "refuses another setup of the same platform than the one th
   "$(printf '%s\n' "1" "Error: The 'tmux' session 'openrosde-rover-test' already runs the setup 'rover', not 'other-rover'." \
     "Close it with './openrosde close --project test' first, or select its setup again with 'bash ./SWITCH-ROBOT-SETUP.bash rover'.")" \
   "$(echo "${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | sed -n '/^Error/,$p')"
+openrosde-test-run bash ./RUN-DOCKER-CONTAINER.bash test
+openrosde-test-check "enters no container of a session with another setup, whose shell would take the settings of the one selected now" \
+  "$(printf '%s\n' "1, 0 entered" "Error: The 'tmux' session 'openrosde-rover-test' runs the setup 'rover' in the container 'openrosde-rover-test-1', not 'other-rover'." \
+    "Close it with './openrosde close --project test' first, or select its setup again with 'bash ./SWITCH-ROBOT-SETUP.bash rover'.")" \
+  "$(echo "${OPENROSDE_TEST_EXIT_CODE}, $(openrosde-test-print-calls | grep -c '^docker exec ') entered"; echo "${OPENROSDE_TEST_OUTPUT}" | sed -n '/^Error/,$p')"
 rm -f "${OPENROSDE_TEST_ROOT_DIR}/env/other-rover.env"
 
 # Check that nothing stops the container of a running session, neither the start of another platform nor a build.

@@ -77,7 +77,15 @@ fi
 # Run the Docker container in the background.
 # Any change of './docker/docker-compose*.yaml', of a setting, of an image, or of 'DISPLAY' over SSH makes Docker Compose recreate the container, which ends every program in it.
 # So a running container is entered as it is while its 'tmux' session runs, whose panes would all close otherwise, or while a launch file runs in it, such as the driver of a real robot in another terminal.
-if tmux has-session -t "=openrosde-${OPENROSDE_ROBOT_PLATFORM}-${OPENROSDE_DOCKER_PROJECT}" > /dev/null 2>&1 && [ "$(docker inspect --format '{{.State.Running}}' "${OPENROSDE_DOCKER_CONTAINER}" 2>/dev/null)" = "true" ]; then
+OPENROSDE_RUNNING_SESSION_NAME="openrosde-${OPENROSDE_ROBOT_PLATFORM}-${OPENROSDE_DOCKER_PROJECT}"
+if tmux has-session -t "=${OPENROSDE_RUNNING_SESSION_NAME}" > /dev/null 2>&1 && [ "$(docker inspect --format '{{.State.Running}}' "${OPENROSDE_DOCKER_CONTAINER}" 2>/dev/null)" = "true" ]; then
+  # Refuse a setup other than the one that the session runs, as 'RUN-TMUX-SESSION.bash' does, since a new shell reads the settings selected now, such as the address of another robot.
+  OPENROSDE_RUNNING_SESSION_SETUP="$(tmux show-options -v -t "=${OPENROSDE_RUNNING_SESSION_NAME}:" @openrosde-setup 2>/dev/null)"
+  if [ -n "${OPENROSDE_RUNNING_SESSION_SETUP}" ] && [ "${OPENROSDE_ROBOT_SETUP}" != "${OPENROSDE_RUNNING_SESSION_SETUP}" ]; then
+    echo "Error: The 'tmux' session '${OPENROSDE_RUNNING_SESSION_NAME}' runs the setup '${OPENROSDE_RUNNING_SESSION_SETUP}' in the container '${OPENROSDE_DOCKER_CONTAINER}', not '${OPENROSDE_ROBOT_SETUP}'." >&2
+    echo "Close it with './openrosde close --project ${OPENROSDE_DOCKER_PROJECT}' first, or select its setup again with 'bash ./SWITCH-ROBOT-SETUP.bash ${OPENROSDE_RUNNING_SESSION_SETUP}'." >&2
+    exit 1
+  fi
   echo "Entering the running container '${OPENROSDE_DOCKER_CONTAINER}' of the 'tmux' session, which takes changed settings once the session is closed and started again."
 elif openrosde-container-runs-launch-file "${OPENROSDE_DOCKER_CONTAINER}"; then
   echo "Entering the running container '${OPENROSDE_DOCKER_CONTAINER}' of a launch file, which takes changed settings once the launch file is stopped and this script runs again."
