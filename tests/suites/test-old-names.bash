@@ -100,6 +100,15 @@ openrosde-test-check "names each of them, with where the packages of a person go
   "${OPENROSDE_TEST_OUTPUT}"
 rm -rf "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros" "${OPENROSDE_TEST_ROOT_DIR}/ros"
 
+# Check an extension at an older version, whose workspace is in 'ros/' while a build of a newer version stays in 'ros1/' without packages.
+mv "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros1" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros"
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros1/foo_catkin_ws/devel"
+openrosde-test-check "takes the workspace with packages in 'ros/' over a build that stays in 'ros1/'" \
+  "./ros1/openrosde_catkin_ws ./${OPENROSDE_TEST_FOO_DIR}/ros/foo_catkin_ws ./${OPENROSDE_TEST_LAB_DIR}/ros/my_lab_catkin_ws ./ros1/user_catkin_ws" \
+  "$(openrosde-test-print-path workspaces 2> /dev/null)"
+rm -r "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros1"
+mv "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros1"
+
 # Check a device whose overlay and panes still hold the old name of a platform, which are taken for that platform on ROS 1 alone.
 openrosde-test-create-extension openrosde-device-baz
 openrosde-test-write-file extensions/openrosde-device-baz/docker/docker-compose-foo.yaml "services: {}"
@@ -147,6 +156,14 @@ for OPENROSDE_TEST_OLD_PREFIX in OPENROSDE SDE; do
   openrosde-test-check "reads the old settings '${OPENROSDE_TEST_OLD_PREFIX}_*' in a condition and in another file, and none that is not reached" "foo-robot.local 192.0.2.10 0" "${OPENROSDE_TEST_OUTPUT}"
 done
 rm "${OPENROSDE_TEST_ROOT_DIR}/robot-address.env"
+openrosde-test-write-file .env.custom "OPENROSDE_ROBOT_PLATFORM=foo-ros1" "OPENROSDE_ROBOT_SETUP=foo-ros1" "OPENROSDE_ROS_MASTER_HOSTNAME=foo-robot.local" "if false; then" "  OPENROSDE_ROS_REMOTE_HOSTNAME=lab-robot.local" "fi"
+openrosde-test-run bash -c 'source ./scripts/load-openrosde-env.bash test > /dev/null 2>&1; echo "${OPENROSDE_ROS_REMOTE_HOSTNAME}"'
+openrosde-test-check "keeps an old setting beside the one of today in a condition that does not hold" "foo-robot.local" "${OPENROSDE_TEST_OUTPUT}"
+
+# Follow the advice about the names of before 'OPENROSDE_*', which then repairs a setting in a condition too.
+openrosde-test-write-file .env.custom "OPENROSDE_ROBOT_PLATFORM=foo-ros1" "OPENROSDE_ROBOT_SETUP=foo-ros1" "if true; then" "  export SDE_ROS_REMOTE_HOSTNAME=foo-robot.local" "fi"
+openrosde-test-run bash -c 'eval "$(source ./scripts/load-openrosde-env.bash test 2>&1 > /dev/null | sed -n "s/^Rename them for good with: //p")"; source ./scripts/load-openrosde-env.bash test 2>&1 > /dev/null; grep ROS_REMOTE .env.custom'
+openrosde-test-check "ends the warning about the names 'SDE_*' once its advice is followed" "  export OPENROSDE_ROS_REMOTE_HOSTNAME=foo-robot.local" "${OPENROSDE_TEST_OUTPUT}"
 
 # Check a script of an extension that still reads the old settings, which hold the values of today, with '.env.custom' or without.
 openrosde-test-write-file .env.custom "OPENROSDE_ROBOT_PLATFORM=foo-ros1" "OPENROSDE_ROBOT_SETUP=foo-ros1" "OPENROSDE_ROS_REMOTE_HOSTNAME=foo-robot.local" "OPENROSDE_ROS2_DOMAIN_ID=30"

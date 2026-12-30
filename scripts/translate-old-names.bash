@@ -55,7 +55,7 @@ function openrosde-print-old-workspace-folder () {
 # The core keeps no workspace in 'ros/' at all, while an extension keeps one there until it moves it, so there the twin in 'ros1/' tells.
 function openrosde-is-left-workspace () {
   local OPENROSDE_WORKSPACE_ROOT_DIR="${1%/ros/*}"
-  [[ "${1%/*}" == */ros ]] && { [ "${OPENROSDE_WORKSPACE_ROOT_DIR}" = "${OPENROSDE_LOOKUP_ROOT_DIR}" ] || [ -d "${OPENROSDE_WORKSPACE_ROOT_DIR}/ros1/${1##*/}" ] || [ ! -d "$1/src" ]; }
+  [[ "${1%/*}" == */ros ]] && { [ "${OPENROSDE_WORKSPACE_ROOT_DIR}" = "${OPENROSDE_LOOKUP_ROOT_DIR}" ] || [ -d "${OPENROSDE_WORKSPACE_ROOT_DIR}/ros1/${1##*/}/src" ] || [ ! -d "$1/src" ]; }
 }
 
 # Name every workspace that an update left in 'ros/' of the core and of the active extensions, since it may hold packages of a person.
@@ -101,7 +101,7 @@ function openrosde-forget-old-settings () {
 # Copy the value of every old setting that a file sets to the setting of today, unless the file sets that one too, whether its names start with 'OPENROSDE_' or still with 'SDE_', which 'scripts/load-env-custom.bash' reads first.
 function openrosde-translate-old-settings () {
   local OPENROSDE_NAME_PAIR OPENROSDE_OLD_NAME OPENROSDE_NEW_NAME
-  local OPENROSDE_SETTING_START='^[[:space:]]*(export[[:space:]]+)?(OPENROSDE|SDE)_'
+  local OPENROSDE_SETTING_START='^(export[[:space:]]+)?(OPENROSDE|SDE)_'
   for OPENROSDE_NAME_PAIR in ${OPENROSDE_OLD_SETTING_PAIRS}; do
     OPENROSDE_OLD_NAME="${OPENROSDE_NAME_PAIR%%:*}"
     OPENROSDE_NEW_NAME="${OPENROSDE_NAME_PAIR#*:}"

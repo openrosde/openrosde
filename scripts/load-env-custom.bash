@@ -26,7 +26,7 @@ if [ -f "$1/.env.custom" ]; then
       fi
     done
     echo "Warning: '.env.custom' still names its variables 'SDE_*', which OpenRoSDE now reads as 'OPENROSDE_*'." >&2
-    echo "Rename them for good with: sed -i -E 's/^(export +)?SDE_/\\1OPENROSDE_/' '$1/.env.custom'" >&2
+    echo "Rename them for good with: sed -i -E 's/^([[:space:]]*(export +)?)SDE_/\\1OPENROSDE_/' '$1/.env.custom'" >&2
   fi
   unset OPENROSDE_OLD_VARIABLES OPENROSDE_OLD_VARIABLE
 
