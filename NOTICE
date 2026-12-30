@@ -31,7 +31,7 @@ SOFTWARE.
 
 Third-party software
 
-The Docker images of OpenRoSDE bundle third-party software under its own licenses, which the section Third-Party Software of README.md lists, such as ROS# file_server of Siemens AG under the Apache License 2.0, with the patches of docker/openrosde-base-ros1/patches/ros-sharp/.
+The Docker images of OpenRoSDE bundle third-party software under its own licenses, which the section Third-Party Software of README.md lists, such as ROS# file_server and file_server2 of Siemens AG under the Apache License 2.0, with the patches of docker/openrosde-base-ros1/patches/ros-sharp/ and docker/openrosde-base-ros2/patches/ros-sharp/.
 
 FlexBE generic states
 

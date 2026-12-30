@@ -325,7 +325,7 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) for detailed contribution guidelines, i
 ### 🙏 Contributors
 
 - Hiroyuki Okada
-- Kazuki Miyzawa
+- Kazuki Miyazawa
 - Keisuke Takeshita
 - Kensuke Iwata
 - Luis Contreras
@@ -359,7 +359,7 @@ Each platform repository records the licenses of its platform in its `NOTICE`, a
 | `sciurus17-ros1` | [https://github.com/openrosde/openrosde-platform-sciurus17/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-sciurus17/blob/main/NOTICE) | `sciurus17_description` under the non-commercial license of RT Corporation |
 | `cobotta-ros1` | [https://github.com/openrosde/openrosde-platform-cobotta/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-cobotta/blob/main/NOTICE) | `denso_cobotta_ros` and the four patches of the platform under GPL-2.0-or-later |
 | `ur5e-ros1`, `ur5e-ros2` | [https://github.com/openrosde/openrosde-platform-ur5e/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-ur5e/blob/main/NOTICE) | The default kinematics of `ur_description` under BSD 3-Clause, and the meshes of some UR models in the image `ur5e-ros1-devel` under the terms of Universal Robots A/S |
-| `hsr-ros1` | [https://github.com/openrosde/openrosde-platform-hsr/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-hsr/blob/main/NOTICE) | `tmc_wrs_binary` in the image `hsr-ros1-devel` under BSD 3-Clause Clear, and `hsrb_meshes` under CC BY-NC-ND 4.0 |
+| `hsr-ros1` | [https://github.com/openrosde/openrosde-platform-hsr/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-hsr/blob/main/NOTICE) | `tmc_wrs_binary` in the image `hsr-ros1-devel` mostly under BSD 3-Clause Clear, with `hsrb_meshes` under CC BY-NC-ND 4.0 and the models of the simulated world under CC BY 4.0 and CC BY 3.0 |
 | `kachaka-ros2` | [https://github.com/openrosde/openrosde-platform-kachaka/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-kachaka/blob/main/NOTICE) | `kachaka-api` of Preferred Robotics, with the patches of the platform, under Apache-2.0 |
 | `reachy-mini-ros2` | [https://github.com/openrosde/openrosde-platform-reachy-mini/blob/main/NOTICE](https://github.com/openrosde/openrosde-platform-reachy-mini/blob/main/NOTICE) | The driver of the SocialMinds Lab, the robot model and the recorded motions of Pollen Robotics, and MuJoCo, under Apache-2.0 |
 | All | [ROS Noetic](https://www.ros.org/), [ROS 2 Lyrical](https://docs.ros.org/en/lyrical/), [Gazebo](http://gazebosim.org/), [FlexBE](http://flexbe.github.io/), and platform-specific upstream packages | Per upstream (BSD, Apache 2.0, MIT, etc.) |
