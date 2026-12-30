@@ -106,7 +106,8 @@ fi
 # Tell how the tabs, the panes, and the prompts of the panes work.
 openrosde-add-splash-line "Tabs" "click a tab, or Ctrl+b then its number, n for next, p for previous"
 openrosde-add-splash-line "Panes" "click to focus, wheel to scroll, Ctrl+b z to zoom, Ctrl+b [ to copy"
-openrosde-add-splash-line "Launch" "every pane waits for a key before it launches anything"
+openrosde-add-splash-line "Launch" "every pane waits for a key, and Ctrl+C brings it back to its prompt"
+openrosde-add-splash-line "Status" "Ctrl+b 0 for the dashboard, or ./openrosde status on the host"
 
 # Tell how to detach and come back with the same command, and how to close the session, both on the host, such as in the tab 'host'.
 openrosde-add-splash-line "Detach" "Ctrl+b d, and come back on the host with the same command:"

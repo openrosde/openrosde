@@ -20,6 +20,7 @@ openrosde-test-write-file extensions/openrosde-platform-rover/tmux/rover.panes \
   "default-gazebo     robot  rover_launch:rover_moveit_default.launch" \
   "default-gazebo     robot  rover_launch:rover_broken_default.launch" \
   "default-realworld  robot  rover_launch:rover_bringup_default_realworld.launch"
+openrosde-test-write-file extensions/openrosde-platform-rover/scripts/rover/bringup-ros-robot.bash "ssh rover \$1"
 
 # Replace Docker with a stand-in whose container always runs, and which runs the command of 'docker exec' here, with the variables of its options.
 cat > "${OPENROSDE_TEST_STUB_DIR}/docker" <<'EOF_STUB'
@@ -122,6 +123,30 @@ openrosde-test-check "refuses an unknown layout" "2" "${OPENROSDE_TEST_EXIT_CODE
 
 ################################################################################
 
+# Check that no program starts what reaches the computer of a real robot, and that a person answers in a terminal.
+openrosde-test-run bash ./openrosde bringup
+openrosde-test-check "asks for the host name of the bringup" "2" "${OPENROSDE_TEST_EXIT_CODE}"
+openrosde-test-run bash ./openrosde bringup rover.local
+openrosde-test-check "refuses the bringup of a real robot without a person" "5 0" "${OPENROSDE_TEST_EXIT_CODE} $(grep -c '^ssh ' "${OPENROSDE_TEST_COMMAND_LOG}")"
+openrosde-test-run bash ./openrosde bringup rover.local --json
+openrosde-test-check "refuses the bringup in JSON" "5 5" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-json "answer['error']['code']")"
+openrosde-test-run script -qec "bash -c 'bash ./openrosde bringup rover.local <<< yes'" /dev/null
+openrosde-test-check "refuses an answer that comes from no terminal" "5 0" "${OPENROSDE_TEST_EXIT_CODE} $(grep -c '^ssh ' "${OPENROSDE_TEST_COMMAND_LOG}")"
+openrosde-test-run bash -c "(command -p sleep 1; echo no) | script -qec 'bash ./openrosde bringup rover.local' /dev/null"
+openrosde-test-check "refuses the bringup when the person does not answer 'yes'" "0" "$(grep -c '^ssh ' "${OPENROSDE_TEST_COMMAND_LOG}")"
+openrosde-test-run bash -c "(command -p sleep 1; echo yes) | script -qec 'bash ./openrosde bringup rover.local' /dev/null"
+openrosde-test-check "runs the bringup script once the person answers 'yes'" "ssh rover rover.local" "$(grep '^ssh ' "${OPENROSDE_TEST_COMMAND_LOG}")"
+openrosde-test-run bash ./openrosde restart-chrony
+openrosde-test-check "restarts the clock service of the host alone when the platform has no Chrony script" "0 sudo service chrony restart" "${OPENROSDE_TEST_EXIT_CODE} $(grep -m 1 '^sudo ' "${OPENROSDE_TEST_COMMAND_LOG}")"
+openrosde-test-write-file extensions/openrosde-platform-rover/scripts/rover/restart-chrony-service.bash "ssh rover chrony"
+openrosde-test-run bash ./openrosde restart-chrony
+openrosde-test-check "refuses to reach the clock of a real robot without a person" "5 0" "${OPENROSDE_TEST_EXIT_CODE} $(grep -c '^ssh ' "${OPENROSDE_TEST_COMMAND_LOG}")"
+openrosde-test-write-file SETUP-DEVEL-MACHINE.bash "echo The machine is ready."
+openrosde-test-run bash ./openrosde setup-machine
+openrosde-test-check "sets up the machine with its script" "0 The machine is ready." "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT}"
+openrosde-test-run bash ./openrosde enter --json
+openrosde-test-check "refuses to open a shell with an answer in JSON" "2 2" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-json "answer['error']['code']")"
+
 # Check the state without a session, then open the simulation without attaching to it.
 openrosde-test-run bash ./openrosde status --project test --json
 openrosde-test-check "answers the state of a closed session" "0 1 status closed []" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-json "answer['schema'], answer['command'], answer['data']['session']['state'], answer['data']['panes']" | tr -d "(,)'")"
@@ -190,7 +215,7 @@ tmux send-keys -t "=openrosde-rover-test:0" y Enter
 openrosde-test-check-contains "starts nothing without the whole word" "robot.1 stays as it is." "$(openrosde-test-wait-for-text "stays as it is" tmux capture-pane -p -t "=openrosde-rover-test:0")"
 openrosde-test-check "keeps the launch file at its prompt" "robot.1 finished local" "$(openrosde-test-print-states | grep '^robot.1')"
 tmux send-keys -t "=openrosde-rover-test:0" q
-openrosde-test-check "removes what it drew when it ends" "" "$(command -p sleep 1; tmux show-options -t "=openrosde-rover-test:" @openrosde-summary; tmux show-options -w -t "=openrosde-rover-test:robot" @openrosde-mark; tmux list-windows -t "=openrosde-rover-test" -F '#{window_index}' | grep -x 0)"
+openrosde-test-check "removes what it drew when it ends" "" "$(command -p sleep 1; tmux show-options -q -t "=openrosde-rover-test:" @openrosde-summary; tmux show-options -q -w -t "=openrosde-rover-test:robot" @openrosde-mark; tmux list-windows -t "=openrosde-rover-test" -F '#{window_index}' | grep -x 0)"
 
 ################################################################################
 

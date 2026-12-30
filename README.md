@@ -164,8 +164,8 @@ Extensions cloned into `extensions/` can add their own layers between Layers 2 a
     bash ./RUN-TMUX-SESSION.bash
     ```
 
-    The session opens its tabs in the same standard order on every platform, `robot`, `extra`, `tools`, `user`, and `host`, and leaves out a tab with no pane.
-    Its first pane shows how to use its tabs and panes, which `openrosde-help` prints again in any shell of the container.
+    The session opens its dashboard, which shows the state of every launch file, then its tabs in the same standard order on every platform, `robot`, `extra`, `tools`, `user`, and `host`, and leaves out a tab with no pane.
+    The first pane of the tab `robot` shows how to use its tabs and panes, which `openrosde-help` prints again in any shell of the container.
 
 For detailed instructions, see the [Basic Usage](docs/basic-usage.md) guide.
 For advanced features, see the [Advanced Usage](docs/advanced-usage.md) guide.
@@ -181,6 +181,7 @@ SETUP-DEVEL-MACHINE.bash                 # Host machine setup script.
 BUILD-DOCKER-IMAGE.bash                  # Docker image build/pull script.
 RUN-DOCKER-CONTAINER.bash                # Docker container run/enter script.
 RUN-TMUX-SESSION.bash                    # Multi-terminal 'tmux' session script.
+openrosde                                # One command over these scripts, for a person or a program.
 BRINGUP-ROS-ROBOT.bash                   # Robot bringup script.
 RESTART-CHRONY-SERVICE.bash              # Host and robot clock sync script.
 SWITCH-ROBOT-PLATFORM.bash               # Platform switching script.
@@ -193,8 +194,11 @@ scripts/
   list-robot-setups.bash                 # Lists the setups found by name.
   update-git-submodules.bash             # Updates the Git submodules of the core and the extensions, and applies their patches.
   generate-mesh-glbs.bash                # Gives every robot mesh of the workspaces its GLB file.
+  load-session-panes.bash                # Reads the panes of a session from the pane files.
   print-tmux-splash.bash                 # Prints the splash and the help of the 'tmux' sessions.
   <platform>/                            # Optional platform scripts (shell, bringup, Chrony).
+cli/
+  openrosde_cli/                         # Python package of the state, the dashboard, and the control of a session.
 docker/
   docker-compose.yaml                    # Docker service definitions.
   docker-compose-user.yaml               # User overlay (always loaded).
@@ -220,6 +224,7 @@ ros2/
 docs/                                    # Documentation.
   basic-usage.md
   advanced-usage.md
+  command-line.md
   user-overlay.md
   extensions.md
   ros2.md
@@ -240,6 +245,7 @@ ci/                                      # Scripts of the CI, which the workflow
 | --- | --- |
 | [Basic Usage](docs/basic-usage.md) | Full setup guide: prerequisites, installation, build, and run |
 | [Advanced Usage](docs/advanced-usage.md) | Bash functions, the `tmux` sessions and their standard tabs, Docker configuration, environment variables |
+| [Command Line](docs/command-line.md) | The command `openrosde` and the dashboard: the state of every launch file, the commands, their answers in JSON, and what only a person may start |
 | [Supported Robot Platforms](#-supported-robot-platforms) | The canonical platforms, each documented in its own repository |
 | [User Overlay](docs/user-overlay.md) | Add your own ROS packages, Docker layer, and environment variables without forking OpenRoSDE, run from the tab `user` of the `tmux` sessions |
 | [Extensions](docs/extensions.md) | Add a platform, a device, or other packages from a repository of their own, public or private, cloned into `extensions/` |

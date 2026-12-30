@@ -26,6 +26,9 @@ It needs nothing beyond Python 3.8, which Ubuntu holds since 20.04.
 | `build` | Runs `BUILD-DOCKER-IMAGE.bash`, with its fast local build for `--local` |
 | `enter` | Runs `RUN-DOCKER-CONTAINER.bash` |
 | `run` | Runs `RUN-TMUX-SESSION.bash`, without attaching to the session for `--detach` |
+| `setup-machine` | Runs `SETUP-DEVEL-MACHINE.bash`, which asks for the password of `sudo` |
+| `restart-chrony` | Runs `RESTART-CHRONY-SERVICE.bash`, which asks for the password of `sudo` |
+| `bringup <host>` | Runs `BRINGUP-ROS-ROBOT.bash` with the host name or the IP address of the ROS master |
 | `start <launch>` | Starts a launch file in its pane, as local, or as remote with `--remote` |
 | `stop <launch>` | Stops a launch file as `Ctrl+C` does, and waits for its end |
 | `restart <launch>` | Stops a launch file, and starts it again in the same mode |
@@ -93,6 +96,7 @@ Each session keeps these facts in `.openrosde/sessions/<session>/`, which Git ig
 
 Only a person beside the robot may start what can move it.
 `start` and `restart` ask for the whole word `yes` in a terminal, as the dashboard does, and refuse with the exit code 5 when a program calls them without a terminal or with `--json`.
+`bringup` always asks the same, and so does `restart-chrony` for a setup whose Chrony script reaches the computer of the robot.
 
 A launch file starts without that question only when all of this holds:
 

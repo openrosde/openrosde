@@ -36,6 +36,9 @@ Commands that call the entry scripts:
   build [--local]             BUILD-DOCKER-IMAGE.bash
   enter                       RUN-DOCKER-CONTAINER.bash
   run [--detach]              RUN-TMUX-SESSION.bash
+  setup-machine               SETUP-DEVEL-MACHINE.bash
+  restart-chrony              RESTART-CHRONY-SERVICE.bash
+  bringup <host>              BRINGUP-ROS-ROBOT.bash
 
 Commands that drive the running session:
   start <launch> [--remote]   Start a launch file in its pane, as local by default.
@@ -121,6 +124,18 @@ function openrosde-stop-with-error () {
   exit "$1"
 }
 
+# Ask in a terminal whether a person is beside the robot, which no program may answer, and stop with the exit code 5 without that person.
+function openrosde-ask-for-person () {
+  local OPENROSDE_PERSON_ANSWER=""
+  if [ "${OPENROSDE_JSON_WANTED}" = "false" ] && [ -t 0 ] && [ -t 2 ]; then
+    echo "$1" >&2
+    read -r -p "Type 'yes' if a person is beside the robot now: " OPENROSDE_PERSON_ANSWER
+  fi
+  if [ "${OPENROSDE_PERSON_ANSWER}" != "yes" ]; then
+    openrosde-stop-with-error 5 "Error: 'openrosde ${OPENROSDE_COMMAND_NAME}' reaches a real robot, so only a person beside the robot may run it."
+  fi
+}
+
 # Run an entry script with its arguments.
 # With '--json', its output goes to the standard error, and the answer says whether it succeeded.
 function openrosde-run-script () {
@@ -142,7 +157,10 @@ case "${OPENROSDE_COMMAND_NAME}" in
     openrosde-print-usage
     exit 0
     ;;
-  status | dashboard | logs | doctor | build | enter | run | start | stop | restart | close) ;;
+  status | dashboard | logs | doctor | build | enter | run | restart-chrony | bringup | start | stop | restart | close) ;;
+  setup-machine)
+    openrosde-run-script ./SETUP-DEVEL-MACHINE.bash
+    ;;
   switch)
     openrosde-run-script ./SWITCH-ROBOT-SETUP.bash "${OPENROSDE_COMMAND_ARGS[@]}"
     ;;
@@ -182,7 +200,24 @@ case "${OPENROSDE_COMMAND_NAME}" in
     fi
     openrosde-run-script ./BUILD-DOCKER-IMAGE.bash "${OPENROSDE_COMMAND_PROJECT}"
     ;;
+  restart-chrony)
+    # The Chrony script of a setup reaches the computer of the robot, while the clock of the host alone concerns no robot.
+    if [ -n "$(openrosde-find-setup-file "scripts/%s/restart-chrony-service.bash")" ]; then
+      openrosde-ask-for-person "This restarts the clock service on the computer of the real robot of '${OPENROSDE_ROBOT_PLATFORM}'."
+    fi
+    openrosde-run-script ./RESTART-CHRONY-SERVICE.bash "${OPENROSDE_COMMAND_PROJECT}"
+    ;;
+  bringup)
+    if [ "${#OPENROSDE_COMMAND_ARGS[@]}" -ne 1 ]; then
+      openrosde-stop-with-error 2 "Error: 'openrosde bringup' takes the host name or the IP address of the ROS master."
+    fi
+    openrosde-ask-for-person "This starts the drivers of the real robot of '${OPENROSDE_ROBOT_PLATFORM}'."
+    openrosde-run-script ./BRINGUP-ROS-ROBOT.bash "${OPENROSDE_COMMAND_ARGS[0]}" "${OPENROSDE_COMMAND_PROJECT}"
+    ;;
   enter)
+    if [ "${OPENROSDE_JSON_WANTED}" = "true" ]; then
+      openrosde-stop-with-error 2 "Error: 'openrosde enter' opens a shell for a person, so it has no answer in JSON."
+    fi
     openrosde-run-script ./RUN-DOCKER-CONTAINER.bash "${OPENROSDE_COMMAND_PROJECT}" "${OPENROSDE_COMMAND_ARGS[@]}"
     ;;
   run)

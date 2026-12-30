@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A layout that ends with `-mujoco` or `-simulation` counts as a simulation beside those that end with `-gazebo`, and a session without a named layout opens the simulation that the platform has, such as `default-simulation` for a robot without Gazebo (#24).
 - `mcp/` holds `openrosde-mcp`, a server of the Model Context Protocol that lets an AI agent observe a robot and, only when a person starts it with `--allow-changes`, drive a simulation, as `docs/mcp-server.md` describes (#23).
 - `goal_watchdog_default.launch.xml` cancels the goals of a client of `rosbridge` that goes silent while its robot moves, on ROS 2, since `rosbridge` keeps them running, and no session starts it by itself (#26).
+- `openrosde` is one command over the entry scripts, which shows what is selected and what runs, starts and stops a launch file in its pane, and answers in JSON with stable exit codes, as `docs/command-line.md` describes (#22).
+  It refuses to start without a person what can reach a real robot.
+- The tab `dashboard` opens first in every `tmux` session, shows the setup, the container, and the state of every launch file on one screen, and starts, stops, and restarts them with one key (#20).
+- Every pane of a session records the state of its launch file in `.openrosde/sessions/`, with the log of the current run and of the previous one, which the borders of the panes and the tabs show (#19).
 - `OPENROSDE_GZ_PARTITION` names the partition of Gazebo on ROS 2, by default one for each Docker project of each machine, so that two simulations on one network never mix their clocks and their robots (#21).
 
 ### Removed
@@ -36,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Migration: run `bash ./SWITCH-ROBOT-PLATFORM.bash <robot>-ros1` once the platform is updated, copy your own values into the new `.env.custom`, move a user workspace of your own from `ros/user_catkin_ws/` to `ros1/user_catkin_ws/`, and build a Dockerfile of your own on `openrosde-base-ros1`, while the images published so far keep their names.
 - **Breaking:** The scripts of the CI move from `gitlab-ci/` to `ci/`, the folder where an extension keeps its own checks, and `test-catkin-workspaces.bash` becomes `test-ros-workspaces.bash` (#13).
   Migration: replace `gitlab-ci/` with `ci/` in a pipeline that calls the scripts of the core.
+- `Ctrl+C` in a pane stops its launch file and returns to its prompt, which says how the run ended, where it closed the pane, and a pane whose container stops stays open with its last lines (#19).
 - `openrosde-kill-ros-nodes` stops what runs in its own container alone, and names the nodes of ROS 1 that it leaves running, where it stopped every node that the ROS master knows, those of a real robot included (#21).
 - `RUN-TMUX-SESSION.bash` refuses a layout that no pane file names, and another layout than the one of the running session, with the command that closes the session, where it attached to the running one without a word (#21).
 - `RUN-DOCKER-CONTAINER.bash` enters the container of a running `tmux` session as it is, where a changed setting recreated the container and closed every pane of the session (#21).

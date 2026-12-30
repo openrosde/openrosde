@@ -51,8 +51,11 @@ Every session opens the same standard windows, as tabs numbered from 1 in this o
 `scripts/load-extension-paths.bash` names the standard windows in `OPENROSDE_TMUX_STANDARD_WINDOWS`.
 A window outside them still opens, after them, with a warning of `RUN-TMUX-SESSION.bash`, while the CI fails on it in every pane file that it checks, so put every pane of a platform, a setup, or an extension in `robot` or `extra`.
 
-The first pane of the session shows the OpenRoSDE wordmark and a short help right before its prompt, and `openrosde-help` prints that help again in any shell of the container, as `bash ./scripts/print-tmux-splash.bash --help` does on the Ubuntu development machine.
-The status bar names OpenRoSDE, the setup, and the layout on the left, holds the tabs in the middle, and points to `openrosde-help` on the right, in a purple accent, or plain when `NO_COLOR` is set.
+The tab `dashboard`, which holds the number 0 and opens first, shows the state of every launch file on one screen and takes the keys that start and stop them, as [Command Line](command-line.md) describes.
+While it runs, the border of every pane names its launch file and its state, and every tab carries the mark of the worst state in it.
+
+The first pane of the tab `robot` shows the OpenRoSDE wordmark and a short help right before its prompt, and `openrosde-help` prints that help again in any shell of the container, as `bash ./scripts/print-tmux-splash.bash --help` does on the Ubuntu development machine.
+The status bar names OpenRoSDE, the setup, and the layout on the left, holds the tabs in the middle, and says `REAL ROBOT` for a layout that is no simulation, sums up the launch files, and points to `openrosde-help` on the right, in a purple accent, or plain when `NO_COLOR` is set.
 The session sets it with options of its own, so the other sessions of `tmux` keep their look and their key bindings.
 
 - Click a tab, or press `Ctrl+b` then its number, to show its window, and press `Ctrl+b` then `n` or `p` for the next or the previous one.
@@ -63,7 +66,8 @@ The session sets it with options of its own, so the other sessions of `tmux` kee
 A running session keeps its layout, so the script refuses another one, such as `default-realworld` while the simulation runs, and prints the command that closes the session first.
 The session opens only once its container has started, and shows the output of Docker Compose otherwise.
 While it runs, `RUN-DOCKER-CONTAINER.bash` enters its container as it is, so a setting or an image that you change takes effect once you close the session and start it again.
-- Run `tmux kill-session -t openrosde-<platform>-<docker-project>` on the Ubuntu development machine, such as in the tab `host`, to close the session and every terminal in it.
+
+Close the session and every terminal in it with `./openrosde close` on the Ubuntu development machine, such as in the tab `host`, which stops every launch file first, or with `tmux kill-session -t openrosde-<platform>-<docker-project>`.
 
 Each line of a pane file reads `<layouts> <window> <launch-file> [<arg:=value> ...]`, where `<layouts>` is `*` or a comma-separated list, `<window>` is one of the standard windows, and the words `shell` and `host` open a shell in the container or on the host.
 

@@ -49,6 +49,7 @@ The earlier issues and milestones are in the GitLab archive, at `https://gitlab.
 - `openrosde_launch:rosbridge_server_default.launch` on port `9090` is the one transport the core provides to web and Unity clients, and the core holds no Unity ROS TCP Endpoint.
 - The user layer stays in the core as the template every extension starts from.
 - `RUN-TMUX-SESSION.bash` builds the `tmux` session of a setup from the panes that each part declares.
+- `openrosde` is the one command over the entry scripts, for a person or a program, and never replaces them, as [Command Line](#command-line) describes.
 - The repository moved to GitHub as OpenRoSDE, `https://github.com/openrosde/openrosde`, under the Apache License 2.0 from version 3.0.0, with a `NOTICE` that keeps the MIT notice of the earlier code, while `https://gitlab.com/coarobo/SDE` stays as an archive, since papers cite it.
 - ROS 2 comes beside ROS 1 and never replaces it, since robots such as the Fetch run only on ROS 1, and each platform declares the ROS it runs, as [ROS 2](#ros-2) describes (#2).
 
@@ -197,11 +198,25 @@ A layout counts as a simulation when its name ends with a simulator of `OPENROSD
 The windows are the standard windows that `OPENROSDE_TMUX_STANDARD_WINDOWS` of `scripts/load-extension-paths.bash` names, which open as tabs numbered from 1 in this order whatever order the pane files declare them in, each only when it holds a pane of the layout: `robot` (the bringup, visualization, planning, and drivers of the platform and its devices), `extra` (optional processes of a setup or an extension, such as cameras, perception, or a demo), `tools` (the FlexBE App on ROS 1 or the FlexBE WebUI on ROS 2, the rqt suite, `rosbridge`), `user` (the user overlay starter and a container shell), and `host`.
 A window outside them opens after them with a warning of `RUN-TMUX-SESSION.bash`, and `ci/check-launch-files.bash` fails on it in every pane file that the CI checks, so put every pane of a platform, a setup, or an extension in `robot` or `extra`.
 The session turns the mouse on and titles the terminal `OpenRoSDE (<session>)`, which `maximize-app-window.bash` matches to give the focus back.
-It gives itself a status bar, with `OpenRoSDE`, the setup, and the layout on the left, the tabs in the middle, and `help: openrosde-help` on the right, in a purple accent, or plain when `NO_COLOR` is set or the terminal has fewer than 8 colors.
+It gives itself a status bar, with `OpenRoSDE`, the setup, and the layout on the left, the tabs in the middle, and `REAL ROBOT` for a layout that is no simulation, the summary of the dashboard, and `help: openrosde-help` on the right, in a purple accent, or plain when `NO_COLOR` is set or the terminal has fewer than 8 colors.
 Set every option of a session with `tmux set-option -t <session>`, or on each of its windows, and never a global option or a `bind-key`, since both are shared by every session of the `tmux` server, which `tests/suites/test-tmux-sessions.bash` checks.
 The first pane that enters the container gets `OPENROSDE_TMUX_SESSION_NAME` and `OPENROSDE_TMUX_SESSION_LAYOUT` in its environment, which `RUN-DOCKER-CONTAINER.bash` passes into the container with the Docker project, the container, and `NO_COLOR`.
 `initialize-bash-shell.bash` then prints the splash of `scripts/print-tmux-splash.bash`, a wordmark drawn in the script and a short help, right before the prompt of the pane, since it clears the pane when it starts, and clears those variables.
 `openrosde-help` prints the same help under a one-line wordmark in every shell of the container, as `bash ./scripts/print-tmux-splash.bash --help` does on the host.
+
+### Command Line
+
+`openrosde` at the root loads the settings, calls the entry scripts for what they do, and leaves the state, the dashboard, and the control of a session to the Python package `cli/openrosde_cli/`, which `docs/command-line.md` describes for its users.
+
+- Keep `cli/openrosde_cli/` on the standard library of Python 3.8, since it runs on the host, which OpenRoSDE asks to install nothing more.
+- Keep one owner for each fact: `tmux` for the panes, `.openrosde/sessions/<session>/panes/<pane>.json` for what a launch file does, the log of the pane for the nodes that died, Docker for the container, and the pane files for what a layout opens, which `scripts/load-session-panes.bash` alone reads.
+- `run-ros-launch-repeatedly.bash` writes the state file of its pane, which `RUN-TMUX-SESSION.bash` names in `OPENROSDE_PANE_STATE_FILE`, and the state counts as `closed` once its process is gone.
+- Start and stop a launch file only by pressing the keys of its pane, after reading the state of the pane again, so that a person sees in the pane what a program did.
+- Refuse, with the exit code 5, to start without a person what can reach a real robot: everything outside a layout that ends with `-gazebo`, `-mujoco`, or `-simulation`, the remote mode, the window `user`, and any launch file while another session of the machine drives a real robot.
+  Never add an option that skips this question.
+- Keep the schema of the answers in JSON and the exit codes stable, add a field rather than change one, and raise `SCHEMA_VERSION` for a change that breaks a reader.
+- Show every state with a mark and a word, never with a color alone, and fit every screen in 80 columns by 24 lines.
+- Add the checks of a new command to `tests/suites/test-command-line.bash`, which runs real `tmux` sessions with stand-ins for Docker and ROS.
 
 ### Names of ROS 1 & ROS 2
 
@@ -557,6 +572,7 @@ Then list a public platform in the files of this repository that name the public
 - Switch setup: `bash ./SWITCH-ROBOT-SETUP.bash <setup>` (clones the repositories of `env/<setup>.repos` with `vcstool`, then selects the setup).
 - Run Docker container: `bash ./RUN-DOCKER-CONTAINER.bash`.
 - Run `tmux` session: `bash ./RUN-TMUX-SESSION.bash [docker-project] [session-layout]`.
+- Read what is selected and what runs: `./openrosde status --json`, and `./openrosde help` for the other commands.
 - Restart Chrony service: `bash ./RESTART-CHRONY-SERVICE.bash` (resyncs host and robot clocks via Chrony).
 - Bringup robot: `bash ./BRINGUP-ROS-ROBOT.bash <rosmaster-hostname>` (SSH into the robot and launch bringup nodes).
 
@@ -566,7 +582,7 @@ Then list a public platform in the files of this repository that name the public
 - Verify the workspaces build inside the container with `openrosde-reset-ros-workspaces`.
 - Check for hardcoded paths: `grep -rn '/root/OpenRoSDE' --include='*.bash' --include='*.yaml' --include='*.yml' --include='Dockerfile' .`
   The defaults in `.github/`, `ci/`, `tests/`, and the two base Dockerfiles are expected, and any other match is an error.
-- Run the test suites of the scripts with `bash ./tests/run.bash`, which needs only Docker on the host, or runs directly inside a Debian container with `tmux` installed, and add a suite to `tests/suites/` for every change of the loader or the entry scripts.
+- Run the test suites of the scripts with `bash ./tests/run.bash`, which needs only Docker on the host, or runs directly inside a Debian container with `tmux`, `git`, and `python3` installed, and add a suite to `tests/suites/` for every change of the loader or the entry scripts.
 - Check the shell scripts with `bash ./.github/scripts/check-shell-scripts.bash`, which needs Docker and Bash 4.4 or later, and leave actionlint to `checks.yml` where it is not installed.
 
 ## Deployment Considerations
@@ -654,7 +670,7 @@ Another section of this file can add to these rules or name an exception, and th
 ### Real Robots
 
 - Never publish a topic, call a service or an action, or start a node or a launch file that can move a real robot or its gripper, unless a person is with the robot and has asked for it.
-- Never run a script or open a layout that reaches the computer of a real robot or starts its drivers, such as `BRINGUP-ROS-ROBOT.bash`, `RESTART-CHRONY-SERVICE.bash`, or a `default-realworld` layout, unless a person is with the robot and has asked for it.
+- Never run a script or open a layout that reaches the computer of a real robot or starts its drivers, such as `BRINGUP-ROS-ROBOT.bash` or `openrosde bringup`, `RESTART-CHRONY-SERVICE.bash` or `openrosde restart-chrony`, or a `default-realworld` layout, unless a person is with the robot and has asked for it.
 - Check a change in Gazebo first, and leave the test on the real robot to a person standing by it.
 
 ### Working Rules

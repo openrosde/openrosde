@@ -278,7 +278,8 @@ openrosde-test-check "prints the large splash of the session right before the pr
     "  Session  openrosde-rover-test, container openrosde-rover-test-1" \
     "  Tabs     click a tab, or Ctrl+b then its number, n for next, p for previous" \
     "  Panes    click to focus, wheel to scroll, Ctrl+b z to zoom, Ctrl+b [ to copy" \
-    "  Launch   every pane waits for a key before it launches anything" \
+    "  Launch   every pane waits for a key, and Ctrl+C brings it back to its prompt" \
+    "  Status   Ctrl+b 0 for the dashboard, or ./openrosde status on the host" \
     "  Detach   Ctrl+b d, and come back on the host with the same command:" \
     "           bash ./RUN-TMUX-SESSION.bash test default-gazebo" \
     "  Close    tmux kill-session -t openrosde-rover-test, on the host" \
@@ -293,7 +294,8 @@ openrosde-test-check "prints the help with 'openrosde-help', under a one-line wo
     "  Robot    rover" \
     "  Tabs     click a tab, or Ctrl+b then its number, n for next, p for previous" \
     "  Panes    click to focus, wheel to scroll, Ctrl+b z to zoom, Ctrl+b [ to copy" \
-    "  Launch   every pane waits for a key before it launches anything" \
+    "  Launch   every pane waits for a key, and Ctrl+C brings it back to its prompt" \
+    "  Status   Ctrl+b 0 for the dashboard, or ./openrosde status on the host" \
     "  Detach   Ctrl+b d, and come back on the host with the same command:" \
     "           bash ./RUN-TMUX-SESSION.bash [docker-project] [session-layout]" \
     "  Close    tmux kill-session -t openrosde-rover-<docker-project>, on the host" \
