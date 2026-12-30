@@ -25,6 +25,7 @@ The FlexBE App has no launch file here, since no release of it exists for ROS 2 
 2. Publish `true` on `/goal_watchdog/heartbeat`, a `std_msgs/msg/Bool`, several times per second, from just before the goal is sent.
 3. Publish `false` once the goal has ended.
 
+The heartbeat can share the connection of the goal, since `rosbridge` sends each goal and calls each service in a thread of its own.
 When `true` is the last message and nothing follows it for a second, the watchdog cancels every goal of its actions, whoever sent them.
 It watches one client at a time, since the heartbeat of a second client would hide that the first went silent, and it cannot tell two clients of one `rosbridge` apart.
 It replaces no emergency stop.
