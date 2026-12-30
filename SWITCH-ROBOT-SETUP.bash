@@ -135,7 +135,11 @@ echo "Switched to '$1' setup."
 ################################################################################
 
 # Update Git submodules and apply patches to ensure the workspace is in sync.
-bash "${OPENROSDE_ROOT_DIR}/scripts/update-git-submodules.bash"
+OPENROSDE_SWITCH_EXIT_CODE=0
+if ! bash "${OPENROSDE_ROOT_DIR}/scripts/update-git-submodules.bash"; then
+  echo "Error: The setup is now '$1', but the Git submodules are not up to date, as the messages above explain." >&2
+  OPENROSDE_SWITCH_EXIT_CODE=1
+fi
 
 ################################################################################
 
@@ -149,3 +153,4 @@ if [ -n "${OPENROSDE_SETUP_CORE_VERSION}" ]; then
     echo "Check out the pinned version, then switch again, with: git -C '${OPENROSDE_ROOT_DIR}' checkout '${OPENROSDE_SETUP_CORE_VERSION}' && bash '${OPENROSDE_ROOT_DIR}/SWITCH-ROBOT-SETUP.bash' '$1'"
   fi
 fi
+exit "${OPENROSDE_SWITCH_EXIT_CODE}"

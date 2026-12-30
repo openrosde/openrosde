@@ -57,6 +57,6 @@ source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/source-ros-
 
 # Report the workspaces that failed to build, and end with a failure status if any did, which 'reset-ros-workspaces.bash' and the CI pass on.
 if [ -n "${OPENROSDE_FAILED_CATKIN_WORKSPACES}" ]; then
-  echo "Failed to build the Catkin workspaces:${OPENROSDE_FAILED_CATKIN_WORKSPACES}"
+  echo "Failed to build the ROS workspaces:${OPENROSDE_FAILED_CATKIN_WORKSPACES}"
 fi
 [ -z "${OPENROSDE_FAILED_CATKIN_WORKSPACES}" ]
