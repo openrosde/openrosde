@@ -37,11 +37,13 @@ if [ -n "${OPENROSDE_OTHER_CONTAINERS}" ]; then
     if tmux has-session -t "=${OPENROSDE_OTHER_CONTAINER%-1}" > /dev/null 2>&1; then
       echo "Error: The 'tmux' session '${OPENROSDE_OTHER_CONTAINER%-1}' of another platform still runs, and starting '${OPENROSDE_ROBOT_PLATFORM}' would stop its container '${OPENROSDE_OTHER_CONTAINER}'." >&2
       echo "Select its platform again and close it with './openrosde close --project ${OPENROSDE_DOCKER_PROJECT}' first, or start this platform under another project name." >&2
+      echo "For a session from before an update of OpenRoSDE, attach to it with \"tmux attach -t '=${OPENROSDE_OTHER_CONTAINER%-1}'\", stop its launch files with 'Ctrl+C', and end it with \"tmux kill-session -t '=${OPENROSDE_OTHER_CONTAINER%-1}'\"." >&2
       exit 1
     fi
     if openrosde-container-runs-launch-file "${OPENROSDE_OTHER_CONTAINER}"; then
       echo "Error: A launch file still runs in the container '${OPENROSDE_OTHER_CONTAINER}' of another platform, and starting '${OPENROSDE_ROBOT_PLATFORM}' would stop it." >&2
-      echo "Stop it with 'Ctrl+C' in its terminal first, or start this platform under another project name." >&2
+      openrosde-print-launch-stop-advice "${OPENROSDE_OTHER_CONTAINER}" >&2
+      echo "You can also start this platform under another project name." >&2
       exit 1
     fi
   done

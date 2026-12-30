@@ -260,6 +260,7 @@ openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash test
 openrosde-test-check "refuses to build while a launch file runs in the container" \
   "$(printf '%s\n' "1 0 calls" "Error: A launch file still runs in the container 'openrosde-rover-test-1', and a build would stop it.")" \
   "$(echo "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-calls | grep -cE '^docker (stop|rm|compose)') calls"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error')"
+openrosde-test-check-contains "says how to stop it once its terminal is gone" "'docker exec openrosde-rover-test-1 kill -INT 4102'" "${OPENROSDE_TEST_OUTPUT}"
 openrosde-test-select-template env/crawler.env
 openrosde-test-run bash ./RUN-DOCKER-CONTAINER.bash test --no-exec
 openrosde-test-check "refuses to start another platform while a launch file runs under the same project" \

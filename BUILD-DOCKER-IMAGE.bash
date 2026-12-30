@@ -48,7 +48,7 @@ function openrosde-refuse-running-container () {
   fi
   if openrosde-container-runs-launch-file "${OPENROSDE_DOCKER_CONTAINER}"; then
     echo "Error: A launch file still runs in the container '${OPENROSDE_DOCKER_CONTAINER}', and a build would stop it." >&2
-    echo "Stop it with 'Ctrl+C' in its terminal first." >&2
+    openrosde-print-launch-stop-advice "${OPENROSDE_DOCKER_CONTAINER}" >&2
     exit 1
   fi
 }
