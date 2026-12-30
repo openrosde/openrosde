@@ -58,6 +58,32 @@ A platform on ROS 2 takes the layout of any platform, as the [Extensions](extens
 One repository may hold the same robot on both ROS as two platforms, as `openrosde-platform-turtlebot3` holds `turtlebot3-ros1` on ROS 1 and `turtlebot3-ros2` on ROS 2.
 The loader then takes the workspaces, the Docker Compose overlay, and the panes of the active platform alone, since a file named after the other platform is left out.
 
+## 🩹 Porting Packages to Lyrical
+
+Most makers release their packages for an earlier distribution, such as Humble or Jazzy, so a platform pins the sources of the maker as Git submodules and patches only what Lyrical changed.
+These changes came up in the platforms of OpenRoSDE:
+
+| Where | What fails on Lyrical | What the patch does |
+| --- | --- | --- |
+| `CMakeLists.txt` | `ament_target_dependencies` no longer exists | Links the targets with `target_link_libraries`, such as `rclcpp::rclcpp` or `${sensor_msgs_TARGETS}` |
+| C++ sources | The headers of `tf2`, its packages, and `message_filters` that end in `.h` are gone | Includes the ones that end in `.hpp` |
+| C++ sources | `cv::aruco::getPredefinedDictionary` of OpenCV returns a value and no pointer | Keeps the dictionary by value |
+| Packages with PCL | CMake stops on a missing `jsoncpp`, which VTK needs | Installs `libjsoncpp-dev`, and calls `find_package(jsoncpp REQUIRED)` before PCL |
+| Hardware of `ros2_control` | `export_state_interfaces` and `export_command_interfaces` no longer exist | Lets the base class create the interfaces, and uses `get_command`, `set_state`, and `set_command` |
+| Controllers of `ros2_control` | `get_value()` of an interface no longer exists | Reads `get_optional()`, and handles a value that is missing |
+| Controllers of `ros2_control` | `trylock()` and `msg_` of `realtime_tools::RealtimePublisher` no longer exist | Fills a message of its own, and calls `try_publish` |
+| Launch files with controllers | The controllers no longer inherit the settings of the simulator, and fail to configure | Gives the settings to each `spawner` with `--param-file` |
+| Files for Gazebo | The types `ignition.msgs.*` and the plugins `ignition-gazebo-*` are unknown | Names them `gz.msgs.*` and `gz-sim-*` |
+| Launch files with transforms | `static_transform_publisher` refuses plain values | Names each one, such as `--frame-id` and `--child-frame-id` |
+| Settings of Nav2 | `bt_navigator` stops on `error_code_names` | Writes `error_code_name_prefixes`, such as `compute_path` and `follow_path` |
+| Settings of Nav2 | Nav2 sends `geometry_msgs/msg/TwistStamped`, which the base ignores | Sets `enable_stamped_cmd_vel: false`, or gives the base the stamped type |
+| Launch files with Nav2 | `localization_launch.py` starts no lifecycle manager, so the map and AMCL stay inactive | Adds `map_server` and `amcl` to the nodes of the lifecycle manager |
+
+- Change the least that works, since each patch has to follow the next release of the maker, and drop a patch once the maker releases for Lyrical.
+- Keep a patch that adds a file apart from those that change one, since `scripts/apply-submodule-patches.bash` compares the files that it changed.
+- Leave the packages that the simulation does not need out of the build, with `packages-ignore` in a file that `COLCON_DEFAULTS_FILE` of the image names, rather than patch them too.
+- Check the motion of the simulated robot, and not the build alone, since a controller without its settings or a base that ignores its velocity still builds and starts.
+
 ## 🔌 Network on ROS 2
 
 ROS 2 has no master, so the shell of the container sets the domain and the discovery instead:
