@@ -695,7 +695,7 @@ Shared Conventions stands above, between the lines `<!-- shared-conventions:star
 Shared Workflow stands in [`CONTRIBUTING.md`](CONTRIBUTING.md#shared-workflow), between the lines `<!-- shared-workflow:start -->` and `<!-- shared-workflow:end -->`, and `CONTRIBUTING.md` of `.github` and `docs/project/contributing.md` of `openrosde-docs` carry a copy.
 
 - Change a shared rule here, in a pull request into `dev`, and never in a copy.
-- Compare the copies with `bash ./scripts/copy-shared-rules.bash`, which reads every clone named `.github` or `openrosde-*` beside this repository and every clone named `openrosde-*` in `extensions/`, writes nothing, and fails on a copy that differs or lacks its markers.
+- Compare the copies with `bash ./scripts/copy-shared-rules.bash`, which reads every clone named `.github`, `openrosde-*`, or `openrois-adapter-*` beside this repository and every clone named `openrosde-*` in `extensions/`, writes nothing, and fails on a copy that differs or lacks its markers.
 - Update the copies with `bash ./scripts/copy-shared-rules.bash --write`, which replaces only the lines between the markers and never stages or commits, then open one pull request per repository.
 - Give a new repository an `AGENTS.md` with the two marker lines of Shared Conventions, placed by hand, since the script never adds a block to a file without its markers.
 - Write the markers of a page in MDX as `{/* shared-workflow:start */}` and `{/* shared-workflow:end */}`, since MDX reads no HTML comment.
