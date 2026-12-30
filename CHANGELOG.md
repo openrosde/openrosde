@@ -69,7 +69,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The migration notes of 3.0.0 clone the platforms from `https://github.com/openrosde/`, where they live since the move, rather than from the GitLab namespace where they were staged before it, which is deleted (#15).
 - The check of the robot model waits up to 60 seconds for `rosapi` to know the type of the file service, rather than failing when the service registers late (#12).
 - `AGENTS.md` names `ci/publish-ci-images.bash` and the `main` image of the platform under the user overlay, in place of a removed script and of the `latest` tag that the registry no longer keeps (#14).
-- `RUN-DOCKER-CONTAINER.bash` and `BUILD-DOCKER-IMAGE.bash` stop at a `tmux` session that still runs in the container that they would remove, also one of another platform under the same project (#31).
+- `RUN-DOCKER-CONTAINER.bash` and `BUILD-DOCKER-IMAGE.bash` stop at a `tmux` session or at a launch file that still runs in the container that they would remove, also one of another platform under the same project (#31).
+- `BUILD-DOCKER-IMAGE.bash` removes the container once the images are ready, where a failed build left the user without a container (#31).
+- `RUN-DOCKER-CONTAINER.bash` opens the display of the user to the `root` user of a container alone, where it opened it to every user of the computer (#31).
+- `ci/check-launch-files.bash` finds a missing include, a missing program, and an argument that a launch file does not declare on ROS 2 too, where it read the arguments of the launch file alone (#31).
+- `scripts/update-git-submodules.bash` names the files that Git still hides although no patch covers them any more (#31).
 - `RUN-TMUX-SESSION.bash` opens one session out of two runs at the same time, where the second one added its panes to the session of the first, such as those of a real robot to a simulation, and ends with an error without `tmux` (#31).
 - `RUN-TMUX-SESSION.bash` refuses to attach to the session of another setup of the same platform, and keeps the settings of a setup out of the sessions that the same `tmux` server opens later (#31).
 - `SWITCH-ROBOT-PLATFORM.bash` and `SWITCH-ROBOT-SETUP.bash` save `.env.custom` whenever a setting of it would be lost, and end with an error when a Git submodule does not update (#31).

@@ -14,12 +14,15 @@
 #                   (e.g., 'bash ./RUN-DOCKER-CONTAINER.bash myproject my_robot_launch:my_robot_bringup_default_realworld.launch robot_ip:=192.0.2.10').
 #
 # It stops with the exit code of Docker Compose when the container does not start.
-# While a 'tmux' session of 'RUN-TMUX-SESSION.bash' runs in the container, it enters the container as it is, without the settings changed since.
+# While a 'tmux' session of 'RUN-TMUX-SESSION.bash' or a launch file runs in the container, it enters the container as it is, without the settings changed since.
 
 ################################################################################
 
 # Load the OpenRoSDE environment variables.
 source ./scripts/load-openrosde-env.bash "$1"
+
+# Load the function that tells whether a launch file runs in a container.
+source ./scripts/find-running-launches.bash
 
 ################################################################################
 
@@ -29,11 +32,16 @@ source ./scripts/load-openrosde-env.bash "$1"
 # The labels of Docker Compose match the project exactly, where the end of a name would take 'my-test' for 'test'.
 OPENROSDE_OTHER_CONTAINERS=$(docker ps -a --filter "label=com.docker.compose.project=${OPENROSDE_DOCKER_PROJECT}" --filter "label=com.docker.compose.service=openrosde" --format "{{.Names}}" | grep -vxF "${OPENROSDE_DOCKER_CONTAINER}")
 if [ -n "${OPENROSDE_OTHER_CONTAINERS}" ]; then
-  # Refuse while the 'tmux' session of such a container runs, whose launch files may drive a real robot and would all end with the container.
+  # Refuse while the 'tmux' session of such a container runs, or a launch file outside it, which may drive a real robot and would end with the container.
   for OPENROSDE_OTHER_CONTAINER in ${OPENROSDE_OTHER_CONTAINERS}; do
     if tmux has-session -t "=${OPENROSDE_OTHER_CONTAINER%-1}" > /dev/null 2>&1; then
       echo "Error: The 'tmux' session '${OPENROSDE_OTHER_CONTAINER%-1}' of another platform still runs, and starting '${OPENROSDE_ROBOT_PLATFORM}' would stop its container '${OPENROSDE_OTHER_CONTAINER}'." >&2
       echo "Select its platform again and close it with './openrosde close --project ${OPENROSDE_DOCKER_PROJECT}' first, or start this platform under another project name." >&2
+      exit 1
+    fi
+    if openrosde-container-runs-launch-file "${OPENROSDE_OTHER_CONTAINER}"; then
+      echo "Error: A launch file still runs in the container '${OPENROSDE_OTHER_CONTAINER}' of another platform, and starting '${OPENROSDE_ROBOT_PLATFORM}' would stop it." >&2
+      echo "Stop it with 'Ctrl+C' in its terminal first, or start this platform under another project name." >&2
       exit 1
     fi
   done
@@ -66,9 +74,11 @@ fi
 
 # Run the Docker container in the background.
 # Any change of './docker/docker-compose*.yaml', of a setting, of an image, or of 'DISPLAY' over SSH makes Docker Compose recreate the container, which ends every program in it.
-# So a running container is entered as it is while its 'tmux' session runs, whose panes would all close otherwise.
+# So a running container is entered as it is while its 'tmux' session runs, whose panes would all close otherwise, or while a launch file runs in it, such as the driver of a real robot in another terminal.
 if tmux has-session -t "=openrosde-${OPENROSDE_ROBOT_PLATFORM}-${OPENROSDE_DOCKER_PROJECT}" > /dev/null 2>&1 && [ "$(docker inspect --format '{{.State.Running}}' "${OPENROSDE_DOCKER_CONTAINER}" 2>/dev/null)" = "true" ]; then
   echo "Entering the running container '${OPENROSDE_DOCKER_CONTAINER}' of the 'tmux' session, which takes changed settings once the session is closed and started again."
+elif openrosde-container-runs-launch-file "${OPENROSDE_DOCKER_CONTAINER}"; then
+  echo "Entering the running container '${OPENROSDE_DOCKER_CONTAINER}' of a launch file, which takes changed settings once the launch file is stopped and this script runs again."
 else
   OPENROSDE_CONTAINER_EXIT_CODE=0
   docker compose -p ${OPENROSDE_DOCKER_PROJECT} "${OPENROSDE_COMPOSE_FILES[@]}" up -d openrosde || OPENROSDE_CONTAINER_EXIT_CODE=$?
@@ -104,8 +114,8 @@ fi
 
 ################################################################################
 
-# Display GUIs through X Server by granting access to Docker.
-xhost +local:docker
+# Display GUIs through X Server by granting access to the user 'root' of this machine, as whom the programs of the container run, and to no other user.
+xhost +SI:localuser:root
 
 ################################################################################
 

@@ -224,7 +224,48 @@ openrosde-test-check "refuses to build while a session runs in the container" \
   "$(echo "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-calls | grep -cE '^docker (stop|rm|compose)') calls"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error')"
 tmux kill-server > /dev/null 2>&1
 openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash test
-openrosde-test-check "builds once the session is closed" "0" "${OPENROSDE_TEST_EXIT_CODE}"
+openrosde-test-check "builds once the session is closed, and removes the container after the images are built" \
+  "0 build stop rm" \
+  "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-calls | sed -n -e 's/^docker compose .* build openrosde$/build/p' -e 's/^docker \(stop\|rm\) .*/\1/p' | paste -s -d ' ' -)"
+OPENROSDE_TEST_FAILING_CALL=" build openrosde" openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash test
+openrosde-test-check "leaves the container as it was when an image does not build" \
+  "1 0 calls" \
+  "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-calls | grep -cE '^docker (stop|rm) ') calls"
+
+# Check that nothing stops a launch file that runs in the container outside a session, as 'docker top' lists it, while a prompt or an editor is no launch file.
+OPENROSDE_TEST_PROCESS_LIST="${OPENROSDE_TEST_WORK_DIR}/container-processes"
+export OPENROSDE_TEST_PROCESS_LIST
+sed -i 's/^case /[ "$1" = "top" ] \&\& cat "${OPENROSDE_TEST_PROCESS_LIST}"\n&/' "${OPENROSDE_TEST_STUB_DIR}/docker"
+OPENROSDE_TEST_LAUNCH_REPORT=""
+while read -r OPENROSDE_TEST_PROCESS; do
+  printf '%s\n' "    PID COMMAND" "    101 tail -f /dev/null" "   4102 ${OPENROSDE_TEST_PROCESS}" > "${OPENROSDE_TEST_PROCESS_LIST}"
+  openrosde-test-run bash ./RUN-DOCKER-CONTAINER.bash test
+  OPENROSDE_TEST_LAUNCH_REPORT="${OPENROSDE_TEST_LAUNCH_REPORT}$(openrosde-test-print-calls | grep -c ' up -d ') started: ${OPENROSDE_TEST_PROCESS}"$'\n'
+done <<'EOF'
+/usr/bin/python3 /opt/ros/noetic/bin/roslaunch rover_launch rover.launch
+/usr/bin/python3 /opt/ros/lyrical/bin/ros2 launch rover_launch rover.launch.xml
+/usr/bin/python3 /opt/ros/lyrical/bin/ros2 topic list
+bash -i -c source /root/OpenRoSDE/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash rover.launch
+vim roslaunch notes.txt
+EOF
+openrosde-test-check "enters the container as it is while a launch file runs in it, and only then" \
+  "$(printf '%s\n' "0 started: /usr/bin/python3 /opt/ros/noetic/bin/roslaunch rover_launch rover.launch" \
+    "0 started: /usr/bin/python3 /opt/ros/lyrical/bin/ros2 launch rover_launch rover.launch.xml" \
+    "1 started: /usr/bin/python3 /opt/ros/lyrical/bin/ros2 topic list" \
+    "1 started: bash -i -c source /root/OpenRoSDE/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash rover.launch" \
+    "1 started: vim roslaunch notes.txt")" \
+  "${OPENROSDE_TEST_LAUNCH_REPORT%$'\n'}"
+printf '%s\n' "    PID COMMAND" "   4102 /usr/bin/python3 /opt/ros/noetic/bin/roslaunch rover_launch rover.launch" > "${OPENROSDE_TEST_PROCESS_LIST}"
+openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash test
+openrosde-test-check "refuses to build while a launch file runs in the container" \
+  "$(printf '%s\n' "1 0 calls" "Error: A launch file still runs in the container 'openrosde-rover-test-1', and a build would stop it.")" \
+  "$(echo "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-calls | grep -cE '^docker (stop|rm|compose)') calls"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error')"
+openrosde-test-select-template env/crawler.env
+openrosde-test-run bash ./RUN-DOCKER-CONTAINER.bash test --no-exec
+openrosde-test-check "refuses to start another platform while a launch file runs under the same project" \
+  "$(printf '%s\n' "1 0 calls" "Error: A launch file still runs in the container 'openrosde-rover-test-1' of another platform, and starting 'crawler' would stop it.")" \
+  "$(echo "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-calls | grep -cE ' (down|up)( |$)') calls"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error')"
+openrosde-test-select-template env/rover.env
 openrosde-test-add-stub docker
 
 ################################################################################

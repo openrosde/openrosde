@@ -115,9 +115,11 @@ You can continue with one or both of the following options depending on the pres
 
 ## 👥 Shared Computer Operation
 
-Several people or several projects can use OpenRoSDE on one computer, each with a `[docker-project]` of its own, which names the container, the `tmux` session, and the images of the user overlay.
+Several people or several projects can use OpenRoSDE on one computer, each with a `[docker-project]` of its own, which names the container and the `tmux` session.
 
-- `BUILD-DOCKER-IMAGE.bash` and `RUN-DOCKER-CONTAINER.bash` only stop the containers of their own project.
+- `BUILD-DOCKER-IMAGE.bash` and `RUN-DOCKER-CONTAINER.bash` only stop the containers of their own project, and neither stops one in which a `tmux` session or a launch file still runs.
+- The images of the extensions and of the user overlay carry the name of the setup, so everyone who selects the same setup on one computer shares them, and the last build counts for all.
+  Select a setup of your own, as [Extensions](extensions.md) describes, to keep a user overlay of your own.
 - `openrosde-kill-ros-nodes` only stops what runs in its own container.
 - On ROS 2, each project runs its simulations in a partition of Gazebo of its own, which `OPENROSDE_GZ_PARTITION` names, and takes its own domain once you set `OPENROSDE_ROS2_DOMAIN_ID` to a number that nobody else on the network uses.
 
