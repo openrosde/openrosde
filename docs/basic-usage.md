@@ -67,6 +67,8 @@ Set up the environment of the Ubuntu development machine with the following inst
     sudo reboot
     ```
 
+    Then go back into `openrosde/`, where every command of the steps below runs.
+
 > [!NOTE]
 > The `SETUP-DEVEL-MACHINE.bash` script is divided into two parts: system-wide installations (with `sudo`) and local user environment setup (without `sudo`).
 > The system-wide part makes changes that require a reboot or re-login to take effect.
@@ -121,8 +123,8 @@ Create a virtual environment using Docker (= Docker image) on the Ubuntu develop
 > Set `OPENROSDE_DOCKER_BUILD_FALLBACK=false` in `.env.custom` to stop with an error rather than build the image locally when its download fails, as a CI job should.
 
 > [!TIP]
-> A pull that fails with `denied` or `unauthorized` comes from an old login to `ghcr.io` kept in the Docker configuration of the machine, which Docker sends even though the public images need none.
-> Run `docker logout ghcr.io` once, then build again.
+> A pull that fails with `denied` or `unauthorized` comes from an old login to `ghcr.io` kept in the Docker configuration of the machine, which Docker sends even though the public images need none, so run `docker logout ghcr.io` once, then build again.
+> The registry gives the same answer for an image that is not published yet, such as one of a branch, which the script then builds on this machine.
 
 ## 🚀 Step 4: Run the Docker Container
 
@@ -181,6 +183,6 @@ Run the terminals of the platform together in a [`tmux`](https://github.com/tmux
     The first pane of the tab `robot` shows the OpenRoSDE wordmark and how to use the tabs and the panes, which `openrosde-help` prints again in any shell of the container.
 3. Each pane that runs a launch file waits for a key before it launches anything, as [Advanced Usage](advanced-usage.md) shows, so you choose when each one starts, in its pane or from the dashboard, as [Command Line](command-line.md) describes.
 4. Press `Ctrl+b` then `d` to detach from the session, which keeps running, and run the same command again to attach to it.
-5. Close the session with `./openrosde close`, which stops every launch file first, before you open another layout, since the script refuses to mix two layouts in one session.
+5. Close the session with `./openrosde close`, which stops the launch files of its panes first, before you open another layout, since the script refuses to mix two layouts in one session.
 
 For the tabs, the panes, and the other advanced features, refer to the [Advanced Usage](advanced-usage.md) guide.

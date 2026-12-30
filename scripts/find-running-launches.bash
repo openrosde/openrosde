@@ -22,4 +22,5 @@ function openrosde-container-runs-launch-file () {
 # Say how to stop the launch files of the container given as argument, whose terminal may be gone, while the container shares its process IDs with the host.
 function openrosde-print-launch-stop-advice () {
   echo "Stop it with 'Ctrl+C' in its terminal first, or with 'docker exec $1 kill -INT $(openrosde-print-launch-processes "$1" | paste -s -d ' ' -)' when that terminal is gone."
+  echo "Then run 'docker exec $1 bash -ic openrosde-kill-ros-nodes' for what a simulation leaves behind."
 }

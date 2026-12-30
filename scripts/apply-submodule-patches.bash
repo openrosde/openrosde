@@ -45,7 +45,7 @@ find "${OPENROSDE_PATCHES_DIR}" -name '*.patch' -type f | sort | while read OPEN
     git -C "${OPENROSDE_REPOSITORY_ROOT_DIR}/${OPENROSDE_SUBMODULE_PATH}" apply "${OPENROSDE_PATCH_FILE}"
     echo "Successfully applied '${OPENROSDE_PATCH_BASENAME}'."
   else
-    echo "Patch '${OPENROSDE_PATCH_BASENAME}' already applied or conflicts detected, skipping."
+    echo "Patch '${OPENROSDE_PATCH_BASENAME}' is in place already, unless an error below says otherwise."
   fi
 
   # Mark all files touched by this patch as 'skip-worktree' so that patched files do not appear as tracked changes in VS Code or 'git status' output.

@@ -134,6 +134,8 @@ Extensions cloned into `extensions/` can add their own layers between Layers 2 a
     sudo reboot
     ```
 
+    Go back into `openrosde/` after the reboot, since every command below runs from there.
+
 2. Clone a robot platform into `extensions/`, then switch to it (the default `.env` selects `turtlebot3-ros1`):
 
     ```shell

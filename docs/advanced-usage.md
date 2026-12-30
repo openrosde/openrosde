@@ -67,7 +67,7 @@ A running session keeps its layout, so the script refuses another one, such as `
 The session opens only once its container has started, and shows the output of Docker Compose otherwise.
 While it runs, `RUN-DOCKER-CONTAINER.bash` enters its container as it is, so a setting or an image that you change takes effect once you close the session and start it again.
 
-Close the session and every terminal in it with `./openrosde close` on the Ubuntu development machine, such as in the tab `host`, which stops every launch file first.
+Close the session and every terminal in it with `./openrosde close` on the Ubuntu development machine, such as in the tab `host`, which stops the launch files of its panes first, while one that you started in a shell of the container runs on.
 `tmux kill-session` closes the terminals alone, and the launch files go on in the container, such as the driver of a robot.
 
 Each line of a pane file reads `<layouts> <window> <launch-file> [<arg:=value> ...]`, where `<layouts>` is `*` or a comma-separated list, `<window>` is one of the standard windows, and the words `shell` and `host` open a shell in the container or on the host.

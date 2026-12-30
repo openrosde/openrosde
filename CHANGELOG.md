@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `check-no-motion.bash` refuses `rosbag play` and more commands of ROS 2 in the checks of an extension, as the head of the script lists.
 - `Ctrl+C` in a pane stops its launch file and returns to its prompt, which says how the run ended, where it closed the pane, and a pane whose container stops stays open with its last lines (#19).
 - `openrosde-kill-ros-nodes` stops what runs in its own container alone, and names the nodes of ROS 1 that it leaves running, where it stopped every node that the ROS master knows, those of a real robot included (#21).
+- `SWITCH-ROBOT-SETUP.bash` refuses a setup that names another ROS than its platform, where it selected ROS 1 for a setup of ROS 2 whose template names none (#31).
 - Pane files that name no layout have the one layout `default`, which counts as no simulation, where any name opened them (#31).
 - `RUN-TMUX-SESSION.bash` refuses a layout that no pane file names, and another layout than the one of the running session, with the command that closes the session, where it attached to the running one without a word (#21).
 - `RUN-DOCKER-CONTAINER.bash` enters the container of a running `tmux` session as it is, where a changed setting recreated the container and closed every pane of the session (#21).
@@ -80,7 +81,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `scripts/apply-submodule-patches.bash` fails on a patch that no longer fits its submodule, and names a patched file that differs, where it skipped both as already applied (#31).
 - `SETUP-DEVEL-MACHINE.bash`, `RESTART-CHRONY-SERVICE.bash`, `BRINGUP-ROS-ROBOT.bash`, and `openrosde-build-ros-workspaces` end with an error when a step of theirs fails, where they ended with success (#31).
 - A key pressed in a pane while its launch file runs no longer starts the launch file again once it ends (#31).
-- A user name that Docker refuses as a project, such as one with a dot or a capital, gives a valid project name (#31).
+- A name that Docker refuses as a project, such as one with a dot or a capital, gives a valid project name, whether it comes from the user of the machine or from an argument (#31).
+- The shell of the container reads the repository of the platform, whose owner is the user of the machine, where Git refused it with an error at every start of a shell (#31).
 - The CI fails when a platform that it pins is missing, where some test suites skipped it and passed (#31).
 - A launch argument whose value holds spaces or quotes, such as `names:="['left', 'right']"`, reaches its launch file in one piece from a pane file and from `RUN-DOCKER-CONTAINER.bash`, where the shell of the container split it again, and `ci/check-launch-files.bash` reads it the same way (#31).
 
