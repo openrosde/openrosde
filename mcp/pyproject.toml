@@ -19,3 +19,8 @@ Homepage = "https://github.com/openrosde/openrosde"
 
 [tool.setuptools]
 packages = ["openrosde_mcp"]
+
+# Build the server again once a file of it changes, since 'uvx' otherwise keeps its first build of a local folder until this file changes.
+# https://docs.astral.sh/uv/concepts/cache/#dynamic-metadata
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "openrosde_mcp/**/*.py" }]

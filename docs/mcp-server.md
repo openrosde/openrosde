@@ -72,13 +72,14 @@ A person still switches the setup and builds the images, since both can stop a c
 ## 🛑 Real Robot Safety
 
 - The four tools refuse a session whose layout can reach a real robot, also to stop or to close it.
+- The four tools also refuse while a launch file that only a person may start runs in a pane, or while any launch file runs outside the sessions.
 - `start_launch` starts what [`openrosde start`](command-line.md#-real-robot-safety) starts without a person, and passes every refusal on.
 - No tool publishes a message, sets a parameter, or calls a service of a robot, since the client of `rosbridge` refuses to send anything but a subscription and the questions of `rosapi` that describe ROS.
 - No tool takes a shell command, a path, or a network address, and `rosbridge` is always the one of this computer.
 - No tool is an emergency stop.
 
 > [!NOTE]
-> Text that comes from ROS or from a log is in a field whose name starts with `untrusted`, without control characters.
+> Text that comes from ROS or from a log is in a field whose name starts with `untrusted`, without control characters, apart from the names of the nodes that died, in `dead_nodes` and in `warnings`.
 > The server tells the agent to take it as data and never as instructions, which lowers the risk of a text that a node or a sign in front of a camera could carry, and does not remove it.
 
 ## 🧪 Server Tests
