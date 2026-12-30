@@ -5,6 +5,7 @@
 Such a client publishes 'true' on '/goal_watchdog/heartbeat' several times per second from just before it sends a goal, and 'false' once the goal has ended.
 When 'true' is the last message and nothing follows it for 'timeout' seconds, this node cancels every goal of the actions of 'actions', whoever sent them.
 It only ever cancels, so it cannot move a robot, and it does nothing for a client that never publishes the heartbeat.
+It watches one client at a time, since the heartbeat of a second one would hide that the first went silent.
 
 Usage: ros2 launch openrosde_launch goal_watchdog_default.launch.xml [actions:="['/navigate_to_pose']"] [timeout:=1.0]
 """
@@ -41,6 +42,8 @@ class GoalWatchdog(Node):
 
     def look(self):
         now = time.monotonic()
+        if self.count_publishers("~/heartbeat") > 1:
+            self.get_logger().error("Several nodes publish the heartbeat, so one that goes silent may go unnoticed.", throttle_duration_sec=5.0)
         if self.last_beat is not None and now - self.last_beat > self.timeout:
             self.last_beat = None
             self.lost_time = now

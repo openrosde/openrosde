@@ -26,7 +26,8 @@ The FlexBE App has no launch file here, since no release of it exists for ROS 2 
 3. Publish `false` once the goal has ended.
 
 When `true` is the last message and nothing follows it for a second, the watchdog cancels every goal of its actions, whoever sent them.
-It watches one client at a time, and it replaces no emergency stop.
+It watches one client at a time, since the heartbeat of a second client would hide that the first went silent, and it cannot tell two clients of one `rosbridge` apart.
+It replaces no emergency stop.
 
 ## Scripts
 
