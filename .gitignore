@@ -16,6 +16,9 @@
 .env.custom
 .env.custom.*
 
+# States and logs of the 'tmux' sessions:
+.openrosde/
+
 # Extensions cloned into 'extensions/', each a Git repository of its own:
 extensions/*
 !extensions/README.md

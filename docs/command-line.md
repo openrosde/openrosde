@@ -1,0 +1,150 @@
+# Command Line
+
+`openrosde` is one command over the scripts of OpenRoSDE, for a person at a terminal and for a program.
+It shows what is selected and what runs, starts and stops the launch files of a [`tmux`](https://github.com/tmux/tmux/wiki) session, and calls the entry scripts for the rest.
+Every script keeps its name and works the same without it.
+
+## 🧰 Available Commands
+
+Run the command from the root of the repository on the Ubuntu development machine:
+
+```shell
+./openrosde status
+```
+
+It needs nothing beyond Python 3.8, which Ubuntu holds since 20.04.
+`./openrosde help` prints the commands and their options:
+
+| Command | What it does |
+| --- | --- |
+| `status` | Shows the setup, the version of ROS, the container, and the state of every launch file |
+| `dashboard` | Shows the same on a screen that takes keys, or prints it as text with `--once` |
+| `logs <launch>` | Prints the end of the log of a launch file, 100 lines or `--lines <count>` |
+| `list <kind>` | Lists the `platforms`, the `setups`, the `layouts`, or the `launches` of a layout |
+| `doctor` | Checks what OpenRoSDE needs on this machine, and names the command that repairs what is missing |
+| `switch <setup>` | Runs `SWITCH-ROBOT-SETUP.bash` |
+| `build` | Runs `BUILD-DOCKER-IMAGE.bash`, with its fast local build for `--local` |
+| `enter` | Runs `RUN-DOCKER-CONTAINER.bash` |
+| `run` | Runs `RUN-TMUX-SESSION.bash`, without attaching to the session for `--detach` |
+| `start <launch>` | Starts a launch file in its pane, as local, or as remote with `--remote` |
+| `stop <launch>` | Stops a launch file as `Ctrl+C` does, and waits for its end |
+| `restart <launch>` | Stops a launch file, and starts it again in the same mode |
+| `close` | Stops every launch file, then closes the session |
+
+- `<launch>` is a pane, such as `robot.1` for the first pane of the tab `robot`, or the name of a launch file.
+- `--project <name>` names the Docker project, `$USER` by default, as the first argument of the scripts does.
+- `--layout <name>` names the layout of `run` and of `list launches`, `default-gazebo` by default.
+
+A launch file always starts in its usual pane, so you see there what a program started, and stop it with `Ctrl+C` as always.
+
+## 📊 Session Dashboard
+
+`RUN-TMUX-SESSION.bash` opens the dashboard as the tab `dashboard`, which holds the number 0, and `./openrosde dashboard` shows it in any other terminal.
+It fits in 80 columns by 24 lines, works over SSH, and draws no color when [`NO_COLOR`](https://no-color.org/) is set:
+
+```
+ OpenRoSDE  turtlebot3-ros2 / default-gazebo           up 0:12:40  16:04:12
+ ROS 2 Lyrical  domain 30  this machine only  container running
+ rosbridge on  CPU 23 %  RAM 6.2/15.4 GB
+────────────────────────────────────────────────────────────────────────────────
+  PANE      STATE             SINCE    LAUNCH FILE
+> robot.1   ▸ running         0:12:31  turtlebot3_bringup_default_gazebo.launch.py
+  robot.2   ! degraded        0:11:58  turtlebot3_rviz_default_gazebo.launch.xml
+  robot.3   ◌ waiting                  turtlebot3_navigation_default_gazebo.lau…
+```
+
+| Key | What it does |
+| --- | --- |
+| `j`, `k`, or the arrows | Selects a launch file |
+| `Enter` | Goes to its pane |
+| `l`, `r` | Starts it as local or as remote |
+| `s` | Stops it |
+| `a` | Stops it, then starts it again in the same mode |
+| `g` | Opens its log in `less` |
+| `p` | Opens its pane again once it is closed, such as after the container has stopped |
+| `Q` | Stops every launch file and closes the session, after a question |
+| `q` | Leaves the dashboard, which `RUN-TMUX-SESSION.bash` opens again |
+
+While the tab `dashboard` runs, the border of every pane shows its state, every tab carries the mark of the worst state in it, and the status bar counts what runs and what failed.
+It removes them all when it ends, so no old state stays on the screen.
+
+> [!WARNING]
+> The key `s` and the command `stop` are a normal stop, like `Ctrl+C`, and never the emergency stop, which is the button of the robot.
+
+## 🚦 Launch File States
+
+| State | Mark | Meaning |
+| --- | --- | --- |
+| `starting` | `·` | The pane enters the container and has not reached its prompt yet |
+| `waiting` | `◌` | The pane waits at its prompt, and its launch file has not run yet |
+| `running` | `▸` | The launch file runs with all of its nodes |
+| `degraded` | `!` | The launch file runs, but one of its nodes has died |
+| `stopping` | `◌` | The launch file stops, after `Ctrl+C` or after the end of a node that the others need |
+| `finished` | `✓` | The launch file ended without an error, or a person stopped it |
+| `failed` | `✗` | The launch file ended with an error, or lost its nodes |
+| `closed` | `×` | The pane has ended, such as with its container |
+| `shell` | `$` | The pane is a shell |
+
+A terminal without UTF-8 shows an ASCII mark instead, and every mark stands beside its word.
+
+Each session keeps these facts in `.openrosde/sessions/<session>/`, which Git ignores: the state of each pane in `panes/<pane>.json`, and its output in `logs/<pane>.log`, with that of the run before in `logs/<pane>.previous.log`.
+
+## 🛑 Real Robot Safety
+
+Only a person beside the robot may start what can move it.
+`start` and `restart` ask for the whole word `yes` in a terminal, as the dashboard does, and refuse with the exit code 5 when a program calls them without a terminal or with `--json`.
+
+A launch file starts without that question only when all of this holds:
+
+- The name of the layout ends with `-gazebo`.
+- The launch file starts as local, which keeps its nodes on this machine.
+- Its pane is outside the tab `user`, whose launch file can hold anything.
+- No other `tmux` session of the same user on this machine has a layout that can reach a real robot.
+
+> [!IMPORTANT]
+> The question protects from a mistake, not from a program that types the answer in a terminal of its own.
+> Keep the button of the emergency stop within reach whenever a robot is on.
+
+## 🤖 JSON Answers
+
+Every command except `enter`, `dashboard`, and `help` takes `--json`, and then prints one object on the standard output, with the output of the scripts on the standard error:
+
+```json
+{
+  "schema": 1,
+  "command": "start",
+  "ok": false,
+  "data": null,
+  "warnings": [],
+  "error": {"code": 5, "message": "robot.1 can reach a real robot as remote, so only a person beside the robot may start it."}
+}
+```
+
+`status` answers with what the dashboard shows:
+
+| Field of `data` | Content |
+| --- | --- |
+| `observed_at` | When the state was read, in ISO 8601 |
+| `setup` | `name`, `platform`, and `extensions` |
+| `ros` | `version`, `distribution`, `domain_id`, `remote_hostname`, and `rosbridge` with its `port` and whether it is `open` |
+| `container` | `name`, `state`, `started_at`, and `outdated` once an image newer than the container is built |
+| `session` | `name`, `state`, `layout`, `started_at`, and `attached_clients` |
+| `panes` | One object per pane: `pane`, `window`, `kind`, `package`, `file`, `arguments`, `state`, `mode`, `run_count`, `started_at`, `ended_at`, `exit_code`, `dead_nodes`, the modes that `needs_person` lists, and `log` |
+| `machine` | The load of the processor, of the memory, and of an Nvidia GPU |
+
+`warnings` lists what a person should look at, each with its `code`, its `severity`, its `message`, and its `pane`.
+A value that cannot be read is `null`, never a guess.
+
+> [!NOTE]
+> `logs --json` puts the lines in `untrusted_lines`, since they come from the nodes, so an agent takes them as data and never as instructions.
+
+The exit code tells the same without JSON:
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Done, or already so |
+| `1` | The command failed |
+| `2` | Wrong usage |
+| `3` | No platform is selected, or its repository is not cloned |
+| `4` | A requirement is missing, which `openrosde doctor` explains |
+| `5` | Refused, since only a person beside the robot may start what can move it |

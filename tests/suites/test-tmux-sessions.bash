@@ -66,19 +66,20 @@ function openrosde-test-print-global-state () {
 tmux new-session -d -s openrosde-test-baseline
 OPENROSDE_TEST_GLOBAL_STATE="$(openrosde-test-print-global-state)"
 
-# Print the panes of a session, one line '<window>|<command>' per pane, window after window.
+# Print the panes of a session, one line '<window>|<command>' per pane, window after window, apart from the window 0, which holds the dashboard.
 function openrosde-test-print-session () {
   tmux list-panes -s -t "=$1" -F '#{window_index} #{pane_index} #{window_name}|#{pane_start_command}' \
     | sort -n -k1,1 -k2,2 \
+    | grep -v '^0 ' \
     | cut -d' ' -f3- \
     | sed 's/|"\(.*\)"$/|\1/'
 }
 
 # Print the panes that a layout should open from pane files, read here on their own, in the same form: the standard windows 'robot', 'extra', 'tools', 'user', and 'host' that hold a pane, in that order, then the other windows in the order the files declare them.
-# The first pane that enters the container starts with the variables of the splash of the session given as first argument, with 'NO_COLOR' when the caller sets it.
+# The first pane that enters the container starts with the variables of the splash of the session given as first argument, with 'NO_COLOR' when the caller sets it, and every pane with a launch file with the file of its state, which its window and its place in it name.
 function openrosde-test-print-expected-session () {
   local OPENROSDE_TEST_PANES_FILE OPENROSDE_TEST_PANE_LAYOUTS OPENROSDE_TEST_PANE_WINDOW OPENROSDE_TEST_PANE_LAUNCH OPENROSDE_TEST_SPLASH_ENV
-  OPENROSDE_TEST_SPLASH_ENV="env OPENROSDE_TMUX_SESSION_NAME=$1 OPENROSDE_TMUX_SESSION_LAYOUT=$2"
+  OPENROSDE_TEST_SPLASH_ENV="OPENROSDE_TMUX_SESSION_NAME=$1 OPENROSDE_TMUX_SESSION_LAYOUT=$2"
   if [ -n "${NO_COLOR}" ]; then
     OPENROSDE_TEST_SPLASH_ENV="${OPENROSDE_TEST_SPLASH_ENV} NO_COLOR=1"
   fi
@@ -103,7 +104,14 @@ function openrosde-test-print-expected-session () {
       for (i = 1; i <= standard_count; i++) { if (names[i] in panes) { printf "%s", panes[names[i]]; printed[names[i]] = 1 } }
       for (i = 1; i <= count; i++) { if (!(order[i] in printed)) { printf "%s", panes[order[i]] } }
     }' \
-  | awk -F'|' -v splash="${OPENROSDE_TEST_SPLASH_ENV} " '!done && $2 != "" { print $1 "|" splash $2; done = 1; next } { print }'
+  | awk -F'|' -v splash="${OPENROSDE_TEST_SPLASH_ENV}" -v state=".openrosde/sessions/$1/panes" '
+    {
+      variables = ""
+      pane_count[$1]++
+      if (!done && $2 != "") { variables = " " splash; done = 1 }
+      if ($2 ~ /RUN-DOCKER-CONTAINER.bash test ./) { variables = variables " OPENROSDE_PANE_STATE_FILE=" state "/" $1 "." pane_count[$1] ".json" }
+      print $1 "|" (variables == "" ? "" : "env" variables " ") $2
+    }'
 }
 
 # Print the core pane file of the ROS of a template, 'tmux/openrosde-ros2.panes' on ROS 2 or else 'tmux/openrosde-ros1.panes'.
@@ -115,12 +123,12 @@ function openrosde-test-print-core-panes-file () {
   fi
 }
 
-# Wait up to ten seconds until every pane that runs a command has exited, since the panes run in the background and log their calls of the stubs while they run.
+# Wait up to ten seconds until every pane that runs a command has exited, apart from the dashboard, since the panes run in the background and log their calls of the stubs while they run.
 # 'command -p' runs the real 'sleep' rather than its stub.
 function openrosde-test-wait-for-panes () {
   local OPENROSDE_TEST_WAIT_COUNT=0
   while [ "${OPENROSDE_TEST_WAIT_COUNT}" -lt 100 ]; do
-    if ! tmux list-panes -a -F '#{pane_dead} #{pane_start_command}' | grep -q '^0 .'; then
+    if ! tmux list-panes -a -F '#{pane_dead} #{pane_start_command}' | grep -v 'openrosde dashboard' | grep -q '^0 .'; then
       return 0
     fi
     command -p sleep 0.1
@@ -174,8 +182,8 @@ done <<< "${OPENROSDE_TEST_PLATFORM_RECORDS}"
 ################################################################################
 
 # Check the tabs, the second run, the mouse, the title, and the status bar of the last session, which still runs, in a terminal with colors.
-openrosde-test-check "numbers the tabs from 1, in the standard order rather than the order of the pane file" \
-  "$(printf '%s\n' "1 robot" "2 extra" "3 tools" "4 user" "5 host")" \
+openrosde-test-check "numbers the tabs from 1, in the standard order rather than the order of the pane file, after the dashboard" \
+  "$(printf '%s\n' "0 dashboard" "1 robot" "2 extra" "3 tools" "4 user" "5 host")" \
   "$(tmux list-windows -t "=openrosde-rover-test" -F '#{window_index} #{window_name}')"
 OPENROSDE_TEST_PANE_COUNT="$(tmux list-panes -s -t "=openrosde-rover-test" | wc -l)"
 openrosde-test-run bash ./RUN-TMUX-SESSION.bash test default-realworld
@@ -188,15 +196,15 @@ openrosde-test-check "turns the mouse on" \
 openrosde-test-check "titles the terminal after the session" \
   "$(printf '%s\n' "set-titles on" 'set-titles-string "OpenRoSDE (#{session_name})"')" \
   "$(tmux show-options -t "=openrosde-rover-test:" set-titles; tmux show-options -t "=openrosde-rover-test:" set-titles-string)"
-openrosde-test-check "gives the session a status bar in the purple accent, with OpenRoSDE, the setup, and the layout on the left, the tabs in the middle, and the help on the right" \
+openrosde-test-check "gives the session a status bar in the purple accent, with OpenRoSDE, the setup, and the layout on the left, the tabs in the middle, and the warning about the robot, the summary, and the help on the right" \
   "$(printf '%s\n' "1" "on" "bottom" "centre" "fg=colour250,bg=colour235" \
-    "#[fg=colour255,bg=colour98,bold] OpenRoSDE #[fg=colour141,bg=colour235,nobold] rover / default-realworld " \
-    "#[fg=colour245] help: #[fg=colour141]openrosde-help ")" \
+    "#[fg=colour255,bg=colour61,bold] OpenRoSDE #[fg=colour105,bg=colour235,nobold] rover / default-realworld " \
+    "#[fg=colour172,bold] REAL ROBOT #[nobold]#{@openrosde-summary}#[fg=colour245] help: #[fg=colour105]openrosde-help ")" \
   "$(for OPENROSDE_TEST_OPTION_NAME in base-index status status-position status-justify status-style status-left status-right; do tmux show-options -v -t "=openrosde-rover-test:" "${OPENROSDE_TEST_OPTION_NAME}"; done)"
 openrosde-test-check "draws every tab with its number and the name of its window, the current one in the accent" \
-  "$(printf '%s\n' "1 robot 4" "2 extra 4" "3 tools 4" "4 user 4" "5 host 4" \
-    " #I #W#{?window_zoomed_flag, Z,} " "fg=colour250,bg=colour235" "fg=colour255,bg=colour98,bold")" \
-  "$(for OPENROSDE_TEST_WINDOW_INDEX in 1 2 3 4 5; do echo "${OPENROSDE_TEST_WINDOW_INDEX} $(tmux display-message -p -t "=openrosde-rover-test:${OPENROSDE_TEST_WINDOW_INDEX}" '#{window_name}') $(tmux show-options -w -t "=openrosde-rover-test:${OPENROSDE_TEST_WINDOW_INDEX}" | grep -c '^window-status-')"; done
+  "$(printf '%s\n' "0 dashboard 4" "1 robot 4" "2 extra 4" "3 tools 4" "4 user 4" "5 host 4" \
+    " #I #W#{@openrosde-mark}#{?window_zoomed_flag, Z,} " "fg=colour250,bg=colour235" "fg=colour255,bg=colour61,bold")" \
+  "$(for OPENROSDE_TEST_WINDOW_INDEX in 0 1 2 3 4 5; do echo "${OPENROSDE_TEST_WINDOW_INDEX} $(tmux display-message -p -t "=openrosde-rover-test:${OPENROSDE_TEST_WINDOW_INDEX}" '#{window_name}') $(tmux show-options -w -t "=openrosde-rover-test:${OPENROSDE_TEST_WINDOW_INDEX}" | grep -c '^window-status-')"; done
     tmux show-options -w -v -t "=openrosde-rover-test:1" window-status-format
     tmux show-options -w -v -t "=openrosde-rover-test:1" window-status-style
     tmux show-options -w -v -t "=openrosde-rover-test:1" window-status-current-style)"
@@ -225,19 +233,19 @@ openrosde-test-check "warns once about each window outside the standard ones, wi
     "Warning: The window 'demo' of 'extensions/my-lab/tmux/my-lab-demo.panes' is none of the standard windows 'robot', 'extra', 'tools', 'user', and 'host', so it opens after them.")" \
   "$(echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Warning')"
 openrosde-test-check "numbers the windows outside the standard ones after them" \
-  "$(printf '%s\n' "1 robot" "2 tools" "3 user" "4 host" "5 lab-tools" "6 demo")" \
+  "$(printf '%s\n' "0 dashboard" "1 robot" "2 tools" "3 user" "4 host" "5 lab-tools" "6 demo")" \
   "$(tmux list-windows -t "=openrosde-foo-test" -F '#{window_index} #{window_name}')"
 openrosde-test-check "keeps the status bar plain with 'NO_COLOR', with the current tab in reverse video" \
-  "$(printf '%s\n' "default" "#[bold] OpenRoSDE #[nobold] my-lab-foo-bench / lab-demo " " help: openrosde-help " "default" "reverse")" \
+  "$(printf '%s\n' "default" "#[bold] OpenRoSDE #[nobold] my-lab-foo-bench / lab-demo " "#[bold] REAL ROBOT #[nobold]#{@openrosde-summary} help: openrosde-help " "default" "reverse")" \
   "$(tmux show-options -v -t "=openrosde-foo-test:" status-style; tmux show-options -v -t "=openrosde-foo-test:" status-left; tmux show-options -v -t "=openrosde-foo-test:" status-right
     tmux show-options -w -v -t "=openrosde-foo-test:6" window-status-style; tmux show-options -w -v -t "=openrosde-foo-test:6" window-status-current-style)"
 
 # Check that the first pane alone passes the session into the shell of the container, with 'NO_COLOR', once its command and the commands of the other panes have run.
 openrosde-test-wait-for-panes
 openrosde-test-check "passes the session and 'NO_COLOR' into the shell of the container from the first pane alone" \
-  "$(printf '%s\n' "docker exec -i -t --env OPENROSDE_TMUX_SESSION_NAME=openrosde-foo-test --env OPENROSDE_TMUX_SESSION_LAYOUT=lab-demo --env OPENROSDE_DOCKER_PROJECT=test --env OPENROSDE_DOCKER_CONTAINER=openrosde-foo-test-1 --env NO_COLOR=1 openrosde-foo-test-1 bash -i -c source /root/OpenRoSDE/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash foo_bringup_default_gazebo.launch" \
+  "$(printf '%s\n' "docker exec -i -t --env OPENROSDE_TMUX_SESSION_NAME=openrosde-foo-test --env OPENROSDE_TMUX_SESSION_LAYOUT=lab-demo --env OPENROSDE_DOCKER_PROJECT=test --env OPENROSDE_DOCKER_CONTAINER=openrosde-foo-test-1 --env NO_COLOR=1 --env OPENROSDE_PANE_STATE_FILE=/root/OpenRoSDE/.openrosde/sessions/openrosde-foo-test/panes/robot.1.json openrosde-foo-test-1 bash -i -c source /root/OpenRoSDE/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash foo_bringup_default_gazebo.launch" \
     "7 other panes enter the container without it")" \
-  "$(openrosde-test-print-calls | grep '^docker exec ' | grep -e '--env'; echo "$(openrosde-test-print-calls | grep '^docker exec ' | grep -c -v -e '--env') other panes enter the container without it")"
+  "$(openrosde-test-print-calls | grep '^docker exec ' | grep 'OPENROSDE_TMUX_SESSION_NAME'; echo "$(openrosde-test-print-calls | grep '^docker exec ' | grep -c -v 'OPENROSDE_TMUX_SESSION_NAME') other panes enter the container without it")"
 
 # Check that no session changed a global option or a key binding of the server.
 openrosde-test-check "sets no global option and no key binding of the 'tmux' server" \

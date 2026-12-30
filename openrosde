@@ -1,0 +1,208 @@
+#!/bin/bash
+
+# This script is the one command of OpenRoSDE: it shows what is selected and what runs, and calls the entry scripts, which keep their names and work the same without it.
+# It loads the settings with the scripts of 'scripts/', and leaves what reads or drives a session to the Python package 'cli/openrosde_cli/', which needs Python 3.8 or later and nothing else.
+#
+# Usage: ./openrosde <command> [options]
+#
+# 'openrosde help' prints the commands, their options, and the exit codes, and 'docs/command-line.md' describes the answers in JSON.
+
+################################################################################
+
+# Resolve the repository, also through a symbolic link such as '~/.local/bin/openrosde', and work from there, as the entry scripts expect.
+OPENROSDE_COMMAND_FILE="${BASH_SOURCE[0]}"
+while [ -L "${OPENROSDE_COMMAND_FILE}" ]; do
+  OPENROSDE_LINK_TARGET="$(readlink "${OPENROSDE_COMMAND_FILE}")"
+  if [ "${OPENROSDE_LINK_TARGET:0:1}" != "/" ]; then
+    OPENROSDE_LINK_TARGET="$(dirname "${OPENROSDE_COMMAND_FILE}")/${OPENROSDE_LINK_TARGET}"
+  fi
+  OPENROSDE_COMMAND_FILE="${OPENROSDE_LINK_TARGET}"
+done
+cd "$(dirname "${OPENROSDE_COMMAND_FILE}")" || exit 1
+
+function openrosde-print-usage () {
+  cat <<'EOF_USAGE'
+Usage: openrosde <command> [options]
+
+Commands that change nothing:
+  status                      Show the setup, ROS, the container, and the state of every launch file.
+  dashboard [--once]          Show the same on a screen that takes keys, or print it once as text.
+  logs <launch> [--lines N]   Print the end of the log of a launch file.
+  list <kind>                 List the 'platforms', the 'setups', the 'layouts', or the 'launches' of a layout.
+  doctor                      Check what OpenRoSDE needs on this machine.
+
+Commands that call the entry scripts:
+  switch <setup>              SWITCH-ROBOT-SETUP.bash
+  build [--local]             BUILD-DOCKER-IMAGE.bash
+  enter                       RUN-DOCKER-CONTAINER.bash
+  run [--detach]              RUN-TMUX-SESSION.bash
+
+Commands that drive the running session:
+  start <launch> [--remote]   Start a launch file in its pane, as local by default.
+  stop <launch>               Stop a launch file, as Ctrl+C does.
+  restart <launch>            Stop a launch file, and start it again the same way.
+  close                       Stop every launch file, then close the session.
+
+'<launch>' is a pane such as 'robot.1', or the name of a launch file.
+
+Options:
+  --project <name>            Docker project, '$USER' by default.
+  --layout <name>             Layout of 'run' and of 'list launches', 'default-gazebo' by default.
+  --json                      Print one JSON object on the standard output, and everything else on the standard error.
+
+Exit codes:
+  0  Done, or already so.
+  1  The command failed.
+  2  Wrong usage.
+  3  No platform is selected, or its repository is not cloned.
+  4  A requirement is missing, which 'openrosde doctor' explains.
+  5  Refused, since only a person beside the robot may start what can move it.
+EOF_USAGE
+}
+
+################################################################################
+
+# Parse the options of every command, and leave the others to the command.
+OPENROSDE_COMMAND_NAME=""
+OPENROSDE_COMMAND_ARGS=()
+OPENROSDE_COMMAND_PROJECT="${USER}"
+OPENROSDE_COMMAND_LAYOUT=""
+OPENROSDE_JSON_WANTED=false
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --json)
+      OPENROSDE_JSON_WANTED=true
+      ;;
+    --project | --layout)
+      if [ -z "$2" ]; then
+        echo "Error: '$1' needs a name." >&2
+        exit 2
+      elif [ "$1" = "--project" ]; then
+        OPENROSDE_COMMAND_PROJECT="$2"
+      else
+        OPENROSDE_COMMAND_LAYOUT="$2"
+      fi
+      shift
+      ;;
+    -h | --help)
+      openrosde-print-usage
+      exit 0
+      ;;
+    *)
+      if [ -z "${OPENROSDE_COMMAND_NAME}" ]; then
+        OPENROSDE_COMMAND_NAME="$1"
+      else
+        OPENROSDE_COMMAND_ARGS+=("$1")
+      fi
+      ;;
+  esac
+  shift
+done
+
+# Run a command of the Python package, which reads the settings from the environment, and leave no compiled file in the repository.
+function openrosde-run-python () {
+  if ! command -v python3 > /dev/null 2>&1; then
+    echo "Error: 'openrosde ${OPENROSDE_COMMAND_NAME}' needs 'python3', such as from 'sudo apt-get install python3'." >&2
+    exit 4
+  fi
+  if [ "${OPENROSDE_JSON_WANTED}" = "true" ]; then
+    set -- --json "$@"
+  fi
+  PYTHONPATH="${PWD}/cli" PYTHONDONTWRITEBYTECODE=1 python3 -m openrosde_cli "$@"
+}
+
+# Stop with a message and an exit code, as text or as JSON.
+function openrosde-stop-with-error () {
+  if [ "${OPENROSDE_JSON_WANTED}" = "true" ]; then
+    openrosde-run-python report "${OPENROSDE_COMMAND_NAME}" "$1" "$2"
+  else
+    echo "$2" >&2
+  fi
+  exit "$1"
+}
+
+# Run an entry script with its arguments.
+# With '--json', its output goes to the standard error, and the answer says whether it succeeded.
+function openrosde-run-script () {
+  local OPENROSDE_SCRIPT_EXIT_CODE=0
+  if [ "${OPENROSDE_JSON_WANTED}" = "true" ]; then
+    bash "$@" >&2 || OPENROSDE_SCRIPT_EXIT_CODE=1
+    openrosde-run-python report "${OPENROSDE_COMMAND_NAME}" "${OPENROSDE_SCRIPT_EXIT_CODE}"
+  else
+    bash "$@" || OPENROSDE_SCRIPT_EXIT_CODE=1
+  fi
+  exit "${OPENROSDE_SCRIPT_EXIT_CODE}"
+}
+
+################################################################################
+
+# Answer the commands that need no selected platform.
+case "${OPENROSDE_COMMAND_NAME}" in
+  "" | help)
+    openrosde-print-usage
+    exit 0
+    ;;
+  status | dashboard | logs | doctor | build | enter | run | start | stop | restart | close) ;;
+  switch)
+    openrosde-run-script ./SWITCH-ROBOT-SETUP.bash "${OPENROSDE_COMMAND_ARGS[@]}"
+    ;;
+  list)
+    case "${OPENROSDE_COMMAND_ARGS[0]}" in
+      platforms | setups)
+        OPENROSDE_LISTED_NAMES="$(bash "./scripts/list-robot-${OPENROSDE_COMMAND_ARGS[0]}.bash")" || openrosde-stop-with-error 1 "Error: A template declares its setup or its platform in a way that OpenRoSDE does not read."
+        openrosde-run-python list "${OPENROSDE_COMMAND_ARGS[0]}" <<< "${OPENROSDE_LISTED_NAMES}"
+        exit $?
+        ;;
+      layouts | launches) ;;
+      *)
+        openrosde-stop-with-error 2 "Error: 'openrosde list' takes 'platforms', 'setups', 'layouts', or 'launches'."
+        ;;
+    esac
+    ;;
+  *)
+    openrosde-stop-with-error 2 "Error: 'openrosde' has no command '${OPENROSDE_COMMAND_NAME}', and 'openrosde help' lists them."
+    ;;
+esac
+
+################################################################################
+
+# Load the settings, which stop with a hint when the selected platform is not cloned, so read that hint in a shell of its own first.
+OPENROSDE_LOADING_MESSAGE="$(OPENROSDE_QUIET=true bash -c 'source ./scripts/load-openrosde-env.bash "$1" > /dev/null' openrosde "${OPENROSDE_COMMAND_PROJECT}" 2>&1)" || openrosde-stop-with-error 3 "${OPENROSDE_LOADING_MESSAGE}"
+OPENROSDE_KEPT_ARGS=("${OPENROSDE_COMMAND_ARGS[@]}")
+OPENROSDE_KEPT_NAME="${OPENROSDE_COMMAND_NAME}"
+source ./scripts/load-openrosde-env.bash "${OPENROSDE_COMMAND_PROJECT}" > /dev/null
+OPENROSDE_COMMAND_ARGS=("${OPENROSDE_KEPT_ARGS[@]}")
+OPENROSDE_COMMAND_NAME="${OPENROSDE_KEPT_NAME}"
+source ./scripts/load-session-panes.bash
+
+case "${OPENROSDE_COMMAND_NAME}" in
+  build)
+    if [ "${OPENROSDE_COMMAND_ARGS[0]}" = "--local" ]; then
+      openrosde-run-script ./BUILD-DOCKER-IMAGE.bash local
+    fi
+    openrosde-run-script ./BUILD-DOCKER-IMAGE.bash "${OPENROSDE_COMMAND_PROJECT}"
+    ;;
+  enter)
+    openrosde-run-script ./RUN-DOCKER-CONTAINER.bash "${OPENROSDE_COMMAND_PROJECT}" "${OPENROSDE_COMMAND_ARGS[@]}"
+    ;;
+  run)
+    # An answer as JSON never attaches to the session, which would take the terminal.
+    if [ "${OPENROSDE_COMMAND_ARGS[0]}" = "--detach" ] || [ "${OPENROSDE_JSON_WANTED}" = "true" ]; then
+      openrosde-run-script ./RUN-TMUX-SESSION.bash "${OPENROSDE_COMMAND_PROJECT}" "${OPENROSDE_COMMAND_LAYOUT}" --detach
+    fi
+    openrosde-run-script ./RUN-TMUX-SESSION.bash "${OPENROSDE_COMMAND_PROJECT}" "${OPENROSDE_COMMAND_LAYOUT}"
+    ;;
+  list)
+    if [ "${OPENROSDE_COMMAND_ARGS[0]}" = "layouts" ]; then
+      openrosde-list-session-layouts | openrosde-run-python list layouts
+    else
+      if [ -n "${OPENROSDE_COMMAND_LAYOUT}" ] && ! openrosde-list-session-layouts | grep -qxF -- "${OPENROSDE_COMMAND_LAYOUT}"; then
+        openrosde-stop-with-error 2 "Error: The setup '${OPENROSDE_ROBOT_SETUP}' has no layout '${OPENROSDE_COMMAND_LAYOUT}', and 'openrosde list layouts' lists them."
+      fi
+      openrosde-list-session-panes "${OPENROSDE_COMMAND_LAYOUT:-default-gazebo}" | sed "s#${OPENROSDE_ROOT_DIR}/##" | openrosde-run-python list launches
+    fi
+    ;;
+  *)
+    openrosde-run-python "${OPENROSDE_COMMAND_NAME}" "${OPENROSDE_COMMAND_ARGS[@]}"
+    ;;
+esac

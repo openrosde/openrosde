@@ -110,6 +110,11 @@ if [ -n "${OPENROSDE_TMUX_SESSION_NAME}" ]; then
   fi
 fi
 
+# Pass the file where the pane of a session records the state of its launch file, which 'RUN-TMUX-SESSION.bash' names from the root of the repository, which the container mounts.
+if [ -n "${OPENROSDE_PANE_STATE_FILE}" ]; then
+  OPENROSDE_DOCKER_EXEC_OPTIONS+=(--env "OPENROSDE_PANE_STATE_FILE=${OPENROSDE_CONTAINER_ROOT_DIR}/${OPENROSDE_PANE_STATE_FILE}")
+fi
+
 ################################################################################
 
 # Enter the Docker container with a Bash shell (with or without preloading a custom [ros-launch] file).

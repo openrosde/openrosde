@@ -1,0 +1,119 @@
+"""Start and stop the launch files of a session, by pressing the keys that a person would press in their panes.
+
+A launch file so starts in its usual pane, where a person sees it and stops it with 'Ctrl+C' as always.
+A key only goes to a pane whose state allows it, read again right before, since it would type into a running program otherwise.
+"""
+
+import subprocess
+import time
+
+from .state import READY_STATES, RUNNING_STATES, SessionReader, run_command
+
+START_KEYS = {"local": "l", "remote": "r"}
+START_TIMEOUT = 10
+STOP_TIMEOUT = 45
+
+
+class ControlError(Exception):
+    """An action that did not happen, with the exit code of 'openrosde' for it."""
+
+    def __init__(self, message, exit_code=1):
+        super().__init__(message)
+        self.exit_code = exit_code
+
+
+class SessionControl:
+    """The actions on the panes of the session of a project."""
+
+    def __init__(self, settings):
+        self.settings = settings
+        self.reader = SessionReader(settings)
+
+    def read(self):
+        """Return the layout and the panes of the running session."""
+        session = self.reader.read_session()
+        if not session:
+            raise ControlError(f"No session runs for the project '{self.settings.project}'.")
+        return session["layout"], self.reader.read_panes(session["layout"])
+
+    def find(self, name):
+        """Return the pane with a launch file that a name gives, such as 'robot.1' or the name of its launch file."""
+        _, panes = self.read()
+        launches = [pane for pane in panes if pane["kind"] == "launch"]
+        matches = [pane for pane in launches if name in (pane["pane"], pane["file"], f"{pane['package']}:{pane['file']}")]
+        if not matches:
+            raise ControlError(f"No pane of the session holds '{name}', only: " + ", ".join(f"{pane['pane']} ({pane['file']})" for pane in launches) + ".", 2)
+        if len(matches) > 1:
+            raise ControlError(f"Several panes hold '{name}', so name one of them: " + ", ".join(pane["pane"] for pane in matches) + ".", 2)
+        return matches[0]
+
+    def send_key(self, pane, key):
+        """Press a key in a pane, once it has left the copy mode, which would take the key otherwise."""
+        if run_command("tmux", "display-message", "-p", "-t", pane["tmux_pane"], "#{pane_in_mode}") not in (None, "0"):
+            run_command("tmux", "send-keys", "-t", pane["tmux_pane"], "-X", "cancel")
+        if run_command("tmux", "send-keys", "-t", pane["tmux_pane"], key) is None:
+            raise ControlError(f"'tmux' could not reach the pane {pane['pane']}.")
+
+    def wait_for(self, name, states, timeout):
+        """Return a pane once it reaches one of the states, or None when it does not in time."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            pane = self.find(name)
+            if pane["state"] in states:
+                return pane
+            time.sleep(0.2)
+        return None
+
+    def start(self, name, mode, is_person_beside=False):
+        """Start the launch file of a pane that waits at its prompt, and return the pane once it runs."""
+        pane = self.find(name)
+        if mode in pane["needs_person"] and not is_person_beside:
+            raise ControlError(f"{pane['pane']} can reach a real robot as {mode}, so only a person beside the robot may start it.", 5)
+        if pane["state"] in RUNNING_STATES:
+            return pane
+        if pane["state"] not in READY_STATES:
+            raise ControlError(f"{pane['pane']} is {pane['state']}, so it cannot start.")
+        run_count = pane["run_count"]
+        self.send_key(pane, START_KEYS[mode])
+        deadline = time.monotonic() + START_TIMEOUT
+        while time.monotonic() < deadline:
+            pane = self.find(pane["pane"])
+            if pane["run_count"] > run_count:
+                if pane["state"] == "failed":
+                    raise ControlError(f"{pane['pane']} started and failed at once, and 'openrosde logs {pane['pane']}' shows why.")
+                return pane
+            time.sleep(0.2)
+        raise ControlError(f"{pane['pane']} did not start within {START_TIMEOUT} seconds.")
+
+    def stop(self, name, wait=True):
+        """Stop the launch file of a pane with 'Ctrl+C', and return the pane once it is back at its prompt."""
+        pane = self.find(name)
+        if pane["state"] not in RUNNING_STATES:
+            return pane
+        if pane["state"] != "stopping":
+            self.send_key(pane, "C-c")
+        if not wait:
+            return pane
+        stopped = self.wait_for(pane["pane"], READY_STATES + ("closed",), STOP_TIMEOUT)
+        if not stopped:
+            raise ControlError(f"{pane['pane']} did not stop within {STOP_TIMEOUT} seconds.")
+        return stopped
+
+    def reopen(self, name):
+        """Run the command of a closed pane again, which brings its prompt back."""
+        pane = self.find(name)
+        if pane["state"] != "closed":
+            raise ControlError(f"{pane['pane']} is {pane['state']}, not closed.")
+        if run_command("tmux", "respawn-pane", "-k", "-t", pane["tmux_pane"]) is None:
+            raise ControlError(f"'tmux' could not open the pane {pane['pane']} again.")
+
+    def close(self):
+        """Stop every launch file, the first pane last, since its launch file started the ROS 1 master most often, then close the session."""
+        _, panes = self.read()
+        running = [pane["pane"] for pane in panes if pane["state"] in RUNNING_STATES]
+        for name in running[1:]:
+            self.stop(name, wait=False)
+        for name in running[1:] + running[:1]:
+            self.stop(name)
+        subprocess.run(["tmux", "kill-session", "-t", f"={self.settings.session}"], stdin=subprocess.DEVNULL, check=False)
+        return running

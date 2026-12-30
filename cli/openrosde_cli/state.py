@@ -1,0 +1,358 @@
+"""Collect the state of a session from the one owner of each fact.
+
+'tmux' knows which panes exist, the state file of a pane what its launch file does, the log of a pane which nodes died, Docker the container, and the kernel the ports and the load of this machine.
+Nothing here changes any of them.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+ROSBRIDGE_PORT = 9090
+
+# The mark and the word of every state, with the mark of a terminal without UTF-8, from the worst to the calmest, which is how a tab picks the one it shows.
+STATE_MARKS = {
+    "failed": ("✗", "X"),
+    "degraded": ("!", "!"),
+    "closed": ("×", "x"),
+    "stopping": ("◌", "~"),
+    "running": ("▸", ">"),
+    "starting": ("·", "."),
+    "waiting": ("◌", "o"),
+    "finished": ("✓", "v"),
+    "shell": ("$", "$"),
+}
+
+# The states where a launch file runs, and those where its pane waits for a key at its prompt.
+RUNNING_STATES = ("running", "degraded", "stopping")
+READY_STATES = ("waiting", "finished", "failed")
+
+# The lines of 'roslaunch' and of 'ros2 launch' about their nodes, which differ in their brackets alone.
+ESCAPE_PATTERN = re.compile(rb"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-_])")
+DEATH_PATTERN = re.compile(rb"\[(?:ERROR\] \[)?([\w./-]+-\d+)\](?::)? process has died \[pid \d+, exit code (-?\d+)")
+START_PATTERN = re.compile(rb"process\[([\w./-]+-\d+)\]: started with pid|\[INFO\] \[([\w./-]+-\d+)\]: process started with pid")
+REQUIRED_PATTERN = re.compile(rb"REQUIRED process \[([\w./-]+)\] has died!|process\[([\w./-]+)\] was required: shutting down")
+INTERRUPTION_PATTERN = re.compile(rb"\] killing on exit|user interrupted with ctrl-c|\^C")
+
+
+@dataclass(frozen=True)
+class Settings:
+    """The settings of the active setup, as 'scripts/load-openrosde-env.bash' exports them."""
+
+    root_dir: Path
+    project: str
+    container: str
+    platform: str
+    setup: str
+    extensions: tuple
+    ros_version: int
+    ros_distro: str
+    remote_hostname: str
+    domain_id: str
+    image: str
+
+    @classmethod
+    def from_environment(cls):
+        def read(name):
+            return os.environ.get(f"OPENROSDE_{name}", "")
+
+        return cls(
+            root_dir=Path(read("ROOT_DIR") or "."),
+            project=read("DOCKER_PROJECT"),
+            container=read("DOCKER_CONTAINER"),
+            platform=read("ROBOT_PLATFORM"),
+            setup=read("ROBOT_SETUP"),
+            extensions=tuple(read("ROBOT_EXTENSIONS").split()),
+            ros_version=int(read("ROS_VERSION") or 1),
+            ros_distro=read("ROS_DISTRO"),
+            remote_hostname=read("ROS_REMOTE_HOSTNAME"),
+            domain_id=read("ROS2_DOMAIN_ID"),
+            image=f"{read('LOCAL_IMAGE_PREFIX')}/user-devel:latest",
+        )
+
+    @property
+    def session(self):
+        return f"openrosde-{self.platform}-{self.project}"
+
+    @property
+    def session_dir(self):
+        return self.root_dir / ".openrosde" / "sessions" / self.session
+
+
+def run_command(*command, timeout=5):
+    """Return the output of a command, or None when it is missing, fails, or takes too long."""
+    try:
+        result = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout, check=True)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.decode(errors="replace").rstrip("\n")
+
+
+def is_simulation(layout):
+    """Tell whether the name of a layout says that it runs in simulation, where any other layout may drive a real robot."""
+    return layout.endswith("-gazebo")
+
+
+def needs_person(layout, window, mode, is_robot_session_open):
+    """Tell whether a person beside the robot must agree before a launch file starts.
+
+    A launch file only counts as a simulation in a layout of the simulation, in the local mode, which keeps its nodes on this machine, and outside the window 'user', whose launch file can hold anything.
+    It also needs that no other session of this machine drives a real robot, since both would share the ROS master or the domain of this machine.
+    """
+    return not (is_simulation(layout) and mode == "local" and window != "user" and not is_robot_session_open)
+
+
+class PaneLog:
+    """The nodes that died in the current run of a launch file, read from the log of its pane, which grows between two readings."""
+
+    def __init__(self, path):
+        self.path = path
+        self._reset()
+
+    def _reset(self):
+        self.offset = 0
+        self.rest = b""
+        self.dead_nodes = {}
+        self.interrupted = False
+
+    def update(self):
+        try:
+            size = self.path.stat().st_size
+            if size < self.offset:  # A new run has emptied the log.
+                self._reset()
+            if size == self.offset:
+                return
+            with open(self.path, "rb") as log_file:
+                log_file.seek(self.offset)
+                while True:
+                    chunk = log_file.read(1 << 20)
+                    if not chunk:
+                        break
+                    self.offset += len(chunk)
+                    lines = (self.rest + chunk).split(b"\n")
+                    self.rest = lines.pop()[-4096:]
+                    for line in lines:
+                        self._read_line(line)
+        except OSError:  # No log yet.
+            pass
+
+    def _read_line(self, line):
+        if b"process" not in line and b"^C" not in line and b"killing on exit" not in line and b"ctrl-c" not in line:
+            return
+        line = ESCAPE_PATTERN.sub(b"", line)
+        death = DEATH_PATTERN.search(line)
+        start = START_PATTERN.search(line)
+        required = REQUIRED_PATTERN.search(line)
+        if required and not self.interrupted:  # The end of a node that the others need stops them all, so their own deaths are no news.
+            self.dead_nodes.setdefault((required.group(1) or required.group(2)).decode(), None)
+            self.interrupted = True
+        elif death and not self.interrupted:  # A node that ends after 'Ctrl+C' is part of a normal stop.
+            self.dead_nodes[death.group(1).decode()] = int(death.group(2))
+        elif start:  # A node that starts again after its death is back.
+            self.dead_nodes.pop((start.group(1) or start.group(2)).decode(), None)
+        elif INTERRUPTION_PATTERN.search(line):
+            self.interrupted = True
+
+
+def is_process_alive(process_id, process_start):
+    """Tell whether the script of a pane still runs, from its process ID, which the container shares with the host, and its start time.
+
+    A machine without '/proc', such as a Mac, cannot tell, so the pane keeps the state it wrote last.
+    """
+    if not Path("/proc/self/stat").exists() or not process_id:
+        return True
+    try:
+        fields = Path(f"/proc/{process_id}/stat").read_text(errors="replace").rpartition(") ")[2].split()
+    except OSError:
+        return False
+    return process_start is None or int(fields[19]) == process_start
+
+
+def format_time(seconds):
+    """Return a time in seconds since the epoch as ISO 8601 with the time zone of this machine."""
+    return None if seconds is None else datetime.fromtimestamp(int(seconds)).astimezone().isoformat()
+
+
+class SessionReader:
+    """The state of the session of a project, read again at each call, with the logs read on from where they were."""
+
+    def __init__(self, settings):
+        self.settings = settings
+        self.logs = {}
+        self.is_robot_session_open = False
+
+    def read_session(self):
+        """Return the session, or None when it does not run, and remember whether another one drives a real robot."""
+        output = run_command("tmux", "list-sessions", "-F", "#{session_name}|#{session_created}|#{session_attached}|#{@openrosde-layout}")
+        rows = {row[0]: row[1:] for row in (line.split("|", 3) for line in (output or "").splitlines()) if len(row) == 4 and row[3]}
+        self.is_robot_session_open = any(not is_simulation(row[2]) for name, row in rows.items() if name != self.settings.session)
+        if self.settings.session not in rows:
+            return None
+        created, attached, layout = rows[self.settings.session]
+        return {"name": self.settings.session, "state": "open", "layout": layout, "started_at": format_time(created), "attached_clients": int(attached)}
+
+    def read_panes(self, layout):
+        """Return the panes of the session that 'RUN-TMUX-SESSION.bash' named, in the order of their windows."""
+        output = run_command(
+            "tmux", "list-panes", "-s", "-t", f"={self.settings.session}", "-F",
+            "#{window_index}|#{pane_index}|#{pane_id}|#{pane_dead}|#{window_name}|#{@openrosde-pane}|#{@openrosde-launch}")
+        rows = [line.split("|", 6) for line in (output or "").splitlines()]
+        rows = sorted((row for row in rows if len(row) == 7 and row[5]), key=lambda row: (int(row[0]), int(row[1])))
+        return [self._read_pane(layout, *row[2:]) for row in rows]
+
+    def _read_pane(self, layout, tmux_pane, dead, window, name, launch):
+        pane = {"pane": name, "window": window, "tmux_pane": tmux_pane, "kind": launch if launch in ("shell", "host") else "launch"}
+        if pane["kind"] != "launch":
+            return {**pane, "state": "closed" if dead == "1" else "shell"}
+        target, *arguments = launch.split()
+        package, _, file = target.rpartition(":")
+        pane.update(
+            package=package or None, file=file, arguments=arguments, state="starting", mode=None, run_count=0, started_at=None, ended_at=None, exit_code=None, dead_nodes=[],
+            needs_person=[mode for mode in ("local", "remote") if needs_person(layout, window, mode, self.is_robot_session_open)],
+            log=str((self.settings.session_dir / "logs" / f"{name}.log").relative_to(self.settings.root_dir)))
+        try:
+            written = json.loads((self.settings.session_dir / "panes" / f"{name}.json").read_text())
+        except (OSError, ValueError):  # The script of the pane has not reached its prompt yet.
+            written = None
+        if written:
+            log = self.logs.setdefault(name, PaneLog(self.settings.session_dir / "logs" / f"{name}.log"))
+            log.update()
+            pane.update({key: written[key] for key in ("package", "state", "mode", "run_count", "exit_code")})
+            pane.update(started_at=format_time(written["started_at"]), ended_at=format_time(written["ended_at"]))
+            if written["run_count"]:
+                pane["dead_nodes"] = [{"name": node, "exit_code": code} for node, code in log.dead_nodes.items()]
+            if pane["state"] == "running" and log.interrupted:
+                pane["state"] = "stopping"
+            elif pane["state"] == "running" and pane["dead_nodes"]:
+                pane["state"] = "degraded"
+            elif pane["state"] == "finished" and pane["dead_nodes"] and not written["interrupted"]:
+                pane["state"] = "failed"  # 'roslaunch' ends with 0 once all of its nodes have died.
+            if not is_process_alive(written["process_id"], written["process_start"]):
+                pane["state"] = "closed"
+        if dead == "1":
+            pane["state"] = "closed"
+        return pane
+
+
+def read_container(settings):
+    """Return the container of the project, and whether an image built since would replace it."""
+    container = {"name": settings.container, "state": "unknown", "started_at": None, "outdated": None}
+    if not shutil.which("docker"):
+        return container
+    names = run_command("docker", "ps", "--all", "--filter", f"name=^{settings.container}$", "--format", "{{.Names}}")
+    if names is None:
+        return container
+    if settings.container not in names.splitlines():
+        return {**container, "state": "missing"}
+    output = run_command("docker", "inspect", "--format", "{{.State.Status}}|{{.State.StartedAt}}|{{.Image}}", settings.container)
+    if output and output.count("|") == 2:
+        state, started_at, image_id = output.split("|")
+        local_image_id = run_command("docker", "image", "inspect", "--format", "{{.Id}}", settings.image)
+        container.update(state=state, started_at=started_at, outdated=None if not local_image_id else local_image_id != image_id)
+    return container
+
+
+def is_port_open(port):
+    """Tell whether a program of this machine listens on a port, without connecting to it, or None where the kernel does not say."""
+    is_known = False
+    for path in ("/proc/net/tcp", "/proc/net/tcp6"):
+        try:
+            lines = Path(path).read_text().splitlines()[1:]
+        except OSError:
+            continue
+        is_known = True
+        for line in lines:
+            fields = line.split()
+            if fields[3] == "0A" and int(fields[1].rpartition(":")[2], 16) == port:
+                return True
+    return False if is_known else None
+
+
+class MachineReader:
+    """The load of this machine, where the processor needs two readings."""
+
+    def __init__(self):
+        self.cpu_times = None
+
+    def read(self):
+        machine = {"cpu_percent": None, "memory_used_bytes": None, "memory_total_bytes": None, "gpu_percent": None}
+        try:
+            times = [int(value) for value in Path("/proc/stat").read_text().splitlines()[0].split()[1:9]]
+            idle, total = times[3] + times[4], sum(times)
+            if self.cpu_times and total > self.cpu_times[1]:
+                machine["cpu_percent"] = round(100 * (1 - (idle - self.cpu_times[0]) / (total - self.cpu_times[1])))
+            self.cpu_times = (idle, total)
+            memory = dict(line.split(":", 1) for line in Path("/proc/meminfo").read_text().splitlines())
+            total_bytes, available_bytes = (int(memory[key].split()[0]) * 1024 for key in ("MemTotal", "MemAvailable"))
+            machine.update(memory_total_bytes=total_bytes, memory_used_bytes=total_bytes - available_bytes)
+        except (OSError, KeyError, ValueError, IndexError):  # No '/proc', such as on a Mac.
+            pass
+        if shutil.which("nvidia-smi"):
+            output = run_command("nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits")
+            values = [int(line) for line in (output or "").split() if line.isdigit()]
+            machine["gpu_percent"] = max(values) if values else None
+        return machine
+
+
+def build_state(settings, session, panes, container, rosbridge_open, machine):
+    """Join the facts of a session into the one state that every client reads."""
+    return {
+        "observed_at": format_time(time.time()),
+        "setup": {"name": settings.setup, "platform": settings.platform, "extensions": list(settings.extensions)},
+        "ros": {
+            "version": settings.ros_version, "distribution": settings.ros_distro, "domain_id": int(settings.domain_id or 0) if settings.ros_version == 2 else None,
+            "remote_hostname": settings.remote_hostname, "rosbridge": {"port": ROSBRIDGE_PORT, "open": rosbridge_open}},
+        "container": container,
+        "session": session or {"name": settings.session, "state": "closed", "layout": None, "started_at": None, "attached_clients": 0},
+        "panes": panes,
+        "machine": machine,
+    }
+
+
+def list_warnings(state):
+    """Return what a person should look at in a state, the errors first."""
+    warnings = []
+
+    def add(code, severity, message, pane=None):
+        warnings.append({"code": code, "severity": severity, "message": message, "pane": pane})
+
+    is_open = state["session"]["state"] == "open"
+    if is_open and state["container"]["state"] not in ("running", "unknown"):
+        add("container_down", "error", f"The container '{state['container']['name']}' does not run, so no launch file can.")
+    for pane in state["panes"]:
+        nodes = " and ".join(
+            f"{node['name']}, which ended " + ("and stopped the others" if node["exit_code"] is None else f"with the exit code {node['exit_code']}") for node in pane.get("dead_nodes", []))
+        if pane["state"] == "failed":
+            add("pane_failed", "error", f"{pane['pane']} failed" + (f" without {nodes}." if nodes else f" with the exit code {pane['exit_code']}."), pane["pane"])
+        elif pane["state"] == "degraded":
+            add("pane_degraded", "error", f"{pane['pane']} runs without {nodes}.", pane["pane"])
+    closed_panes = [pane["pane"] for pane in state["panes"] if pane["state"] == "closed" and pane["kind"] == "launch"]
+    if closed_panes:
+        add("panes_closed", "warning", "Closed, until the key 'p' of the dashboard opens it again: " + ", ".join(closed_panes) + ".")
+    modes = {pane["mode"] for pane in state["panes"] if pane["state"] in RUNNING_STATES}
+    if len(modes) > 1:
+        add("mixed_modes", "warning", "Some launch files run as local and others as remote, so their nodes may not find each other.")
+    if state["container"]["outdated"]:
+        add("container_outdated", "warning", "The container runs an older image than the one built last, which it takes once the session is closed and opened again.")
+    is_bridge_running = any("rosbridge" in pane.get("file", "") and pane["state"] in RUNNING_STATES for pane in state["panes"])
+    if is_open and state["ros"]["rosbridge"]["open"] and not is_bridge_running:
+        add("port_taken", "warning", f"Another program holds the port {ROSBRIDGE_PORT}, which 'rosbridge' of this session needs.")
+    return sorted(warnings, key=lambda warning: warning["severity"] != "error")
+
+
+def read_state(settings):
+    """Read the whole state of a session once."""
+    reader = SessionReader(settings)
+    machine_reader = MachineReader()
+    machine_reader.read()
+    session = reader.read_session()
+    panes = reader.read_panes(session["layout"]) if session else []
+    container = read_container(settings)
+    time.sleep(0.1)
+    return build_state(settings, session, panes, container, is_port_open(ROSBRIDGE_PORT), machine_reader.read())
