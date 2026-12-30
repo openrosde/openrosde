@@ -18,11 +18,11 @@ repositories:
   openrosde-platform-cobotta:
     type: git
     url: https://github.com/openrosde/openrosde-platform-cobotta.git
-    version: 16d3aafa2e7112b6bd902e6d31cec03bbcbe8e5c
+    version: 1731ac5c8d0202d037f3b9dc1c6c5248714552ae
   openrosde-platform-fetch:
     type: git
     url: https://github.com/openrosde/openrosde-platform-fetch.git
-    version: 874478be2b398a1464ffe4a95c32bc6c9390d718
+    version: 2a67c84720edb16ddfcd88e3c3c72cbd0918a524
   openrosde-platform-hsr:
     type: git
     url: https://github.com/openrosde/openrosde-platform-hsr.git
@@ -34,8 +34,8 @@ repositories:
   openrosde-platform-turtlebot3:
     type: git
     url: https://github.com/openrosde/openrosde-platform-turtlebot3.git
-    version: b47229564f3c3320d69eec20c08fc8c4e8affeb3
+    version: 550dc06c444548b950368c397f0cdee6858c7260
   openrosde-platform-ur5e:
     type: git
     url: https://github.com/openrosde/openrosde-platform-ur5e.git
-    version: 454049532c84027d2d63c669e75f08711f9aa04c
+    version: 87cf7afa029b765964353e9f71ba8b06e67a4ac0

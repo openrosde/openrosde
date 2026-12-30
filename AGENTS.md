@@ -41,7 +41,7 @@ The earlier issues and milestones are in the GitLab archive, at `https://gitlab.
   Each lives in `https://github.com/openrosde/openrosde-platform-<robot>`, and the six that come from the GitLab archive start from one import commit that names the commit of the archive.
   The UR5e there is the plain robot, fixed to `world` with nothing on its flange, whose description package a setup replaces to mount its devices, as `docs/robot-platforms/ur5e-ros1.md` of `openrosde-platform-ur5e` describes.
   The package that `OPENROSDE_UR5E_DESCRIPTION_PACKAGE` names holds `urdf/ur5e_<environment>.xacro`, `config/ur5e/ur5e_<environment>.srdf`, `config/ur5e/ur5e_calibration.yaml`, and `config/rviz/ur5e_rviz_default.rviz`, and its xacro files call the macro `openrosde_ur5e` of `urdf/inc/ur5e_macro.xacro` of `openrosde_ur5e_launch`, so the robot is described once for every setup.
-- A device is one upstream driver of hardware anyone can buy, such as a gripper, a camera, or an input device, with every model that driver supports, which names no robot and lives in a public `openrosde-device-<driver>` repository: `openrosde-device-onrobot` for the OnRobot RG and VG grippers with the gripper action shim, `openrosde-device-realsense` for the RealSense cameras, and `openrosde-device-spacenav` for the 3Dconnexion SpaceMouse.
+- A device is one upstream driver of hardware anyone can buy, such as a gripper, a camera, or an input device, with every model that driver supports, which names no robot and lives in a public `openrosde-device-<driver>` repository: `openrosde-device-onrobot` for the OnRobot RG2 and RG6 grippers with the gripper action shim, `openrosde-device-realsense` for the RealSense cameras, and `openrosde-device-spacenav` for the 3Dconnexion SpaceMouse.
 - A setup is one installation of a robot: it pins its platform, devices, and extensions, mounts the devices in the robot description, and holds the calibration, addresses, serial numbers, poses, layouts, and runbook of that installation alone.
   Each platform ships a default setup with the plain robot, and the user selects a setup rather than a platform.
 - A setup is a template that any extension holds, named `<owner>-<platform>-<place>`, so one private extension of a company can hold its packages and the setups of all its robots.
@@ -133,7 +133,7 @@ OpenRoSDE supports multiple robot platforms through a single codebase controlled
 - The active extensions may add Docker layers (`docker/<name>-devel/Dockerfile`, or `docker/<name>-ros1-devel/Dockerfile` and `docker/<name>-ros2-devel/Dockerfile` for one version of ROS each, `FROM ${OPENROSDE_PARENT_IMAGE}`) between the platform image and the user overlay, built locally only by `scripts/build-extension-layers.bash`, in the order of the active folders, as `openrosde-local/<setup>/<name>-devel:latest`, and `OPENROSDE_USER_PARENT_IMAGE` names the last one (see `docs/extensions.md`).
   Never tag a local layer or the user overlay with the name of a registry, since one `docker push` would then publish it.
 - The platform image is built from the folder that holds the platform, the core, an extension, or a part, so that its `COPY` instructions read from there, as those of a layer do.
-- The Catkin workspaces of `ros1/` are sourced in sequence: shared (`openrosde_catkin_ws`), platform-specific (`${OPENROSDE_ROBOT_NAME}_catkin_ws`), the workspaces of the active extensions, then user overlay (`user_catkin_ws`).
+- The Catkin workspaces of `ros1/` are sourced in sequence: shared (`openrosde_catkin_ws`), platform-specific (`${OPENROSDE_ROBOT_PACKAGE_NAME}_catkin_ws`), the workspaces of the active extensions, then user overlay (`user_catkin_ws`).
   On ROS 2, the colcon workspaces of `ros2/` take their place in the same order, from `openrosde_colcon_ws` to `user_colcon_ws`, and `OPENROSDE_ROS_WORKSPACE_DIRS` lists those of either version.
 - All scripts derive their behavior from `OPENROSDE_ROBOT_PLATFORM` and `OPENROSDE_ROBOT_EXTENSIONS` loaded via `scripts/load-openrosde-env.bash`.
 - A platform lives in the core, in an extension cloned into `extensions/`, or in a part of an extension, and `scripts/load-extension-paths.bash` resolves where its files are, on the host and inside the container alike (see `docs/extensions.md`).
@@ -147,8 +147,8 @@ OpenRoSDE supports multiple robot platforms through a single codebase controlled
 - `.env.custom`: User overrides (Git-ignored, created from a platform template in `env/`).
 - `scripts/write-env-custom.bash`: Writes `.env.custom` from a template for `SWITCH-ROBOT-SETUP.bash`, keeps the settings that no setup declares, apart from the address of a device, and saves the file as `.env.custom.<setup>` first when a person changed anything else in it.
 - `scripts/load-openrosde-env.bash`: Shared loader sourced by all top-level `*.bash` scripts. Resolves `OPENROSDE_ROOT_DIR`, loads `.env`/`.env.custom`, and exports every `OPENROSDE_*` variable for Docker Compose interpolation and for the platform scripts.
-- `scripts/load-openrosde-settings.bash`: Shared loader of the shell of the container and of the CI scripts that run in it. Loads `.env`/`.env.custom` and the paths of the extensions with every variable exported, so a script that the shell runs reads the same setup.
   It prints every `OPENROSDE_*` variable unless `OPENROSDE_QUIET=true`, and never prints the value of one whose name holds `PASSWORD`, `TOKEN`, or `SECRET`, so name every credential that way.
+- `scripts/load-openrosde-settings.bash`: Shared loader of the shell of the container and of the CI scripts that run in it. Loads `.env`/`.env.custom` and the paths of the extensions with every variable exported, so a script that the shell runs reads the same setup.
 
 ### Platform Switching
 
@@ -518,13 +518,14 @@ Current submodules:
 - The platforms and devices in repositories of their own declare their submodules in their own `.gitmodules`: `fetch_gazebo` in `openrosde-platform-fetch`, `sciurus17_ros` and `sciurus17_description` in `openrosde-platform-sciurus17`, `denso_cobotta_ros` in `openrosde-platform-cobotta`, and `onrobot` and `roboticsgroup_upatras_gazebo_plugins` in `openrosde-device-onrobot`, at the commits that this repository pinned.
 - UR5e (`openrosde-platform-ur5e`): no submodules, since the plain robot needs only the packages of its image.
 - TurtleBot3 on ROS 2 (`openrosde-platform-turtlebot3`): `turtlebot3` of ROBOTIS in `ros2/turtlebot3_colcon_ws/src/`, at the tag `2.3.7`, with a patch for Lyrical, since no distribution releases it for Lyrical.
+- Kachaka (`openrosde-platform-kachaka`): `kachaka-api` of Preferred Robotics in `ros2/kachaka_colcon_ws/src/`, at the tag `v3.18.1`.
 - HSR (`openrosde-platform-hsr`): no submodules, since its image copies the HSR stack of the Toyota binary image `ghcr.io/hsr-project/tmc_wrs_binary:noetic-latest`, as the documentation of that repository describes.
 
 Current patches:
 - `patches/ros1/openrosde_catkin_ws/src/flexbe_app/0001-fix-curl-redirect.patch`: Fixes a broken curl redirect in the FlexBE app.
 - `patches/ros1/openrosde_catkin_ws/src/flexbe_app/0002-set-window-maximized.patch`: Sets `"initial_state": "maximized"` in the nwjs `package.json` so the FlexBE App window opens maximized.
 - The four patches of `denso_cobotta_ros` and the Cartesian twist patch of `fetch_gazebo` live in `patches/` of `openrosde-platform-cobotta` and `openrosde-platform-fetch`, which `scripts/update-git-submodules.bash` and the CI apply from `extensions/`.
-- The patch of `onrobot` that comments out the `world` link of `onrobot_rg2.xacro` lives in `patches/` of `openrosde-device-onrobot`.
+- The two patches of `onrobot` that comment out the `world` link of `onrobot_rg2.xacro` and `onrobot_rg6.xacro` live in `patches/` of `openrosde-device-onrobot`.
 - The patch of `turtlebot3` that builds `turtlebot3_node` on Lyrical, with the headers `.hpp` and the QoS that `message_filters` now asks for, lives in `patches/ros2/turtlebot3_colcon_ws/src/turtlebot3/` of `openrosde-platform-turtlebot3`.
 - The patch of `turtlebot3` that lets the robot turn to its final heading from 25 cm on, the distance at which Nav2 counts a target as reached, lives beside it.
 

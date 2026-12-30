@@ -127,7 +127,13 @@ Several people or several projects can use OpenRoSDE on one computer, each with 
 ## 🕐 Clock Synchronization
 
 Some robot platforms require clock synchronization between the Ubuntu development machine and the physical robot.
-The `RESTART-CHRONY-SERVICE.bash` script restarts the [Chrony](https://chrony-project.org/) NTP service on both the host and the robot (via SSH):
+No script of OpenRoSDE installs [Chrony](https://chrony-project.org/), so install it once on the Ubuntu development machine, and on the computer of the robot when it lacks it:
+
+```shell
+sudo apt install chrony
+```
+
+The `RESTART-CHRONY-SERVICE.bash` script then restarts the Chrony service on both the host and the robot (via SSH):
 
 ```shell
 bash ./RESTART-CHRONY-SERVICE.bash #[docker-project]
