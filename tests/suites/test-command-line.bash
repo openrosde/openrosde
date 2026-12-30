@@ -313,7 +313,8 @@ openrosde-test-check-contains "asks before a second Ctrl+C for a launch file tha
 tmux send-keys -t "=openrosde-rover-test:0" yes Enter
 openrosde-test-check "stops it with the second one" "robot.1 finished local" "$(openrosde-test-wait-for-text "robot.1 finished" openrosde-test-print-states | grep '^robot.1')"
 tmux send-keys -t "=openrosde-rover-test:0" r
-openrosde-test-check-contains "asks for a person before a start as remote" "Type 'yes' if a person is beside it" "$(openrosde-test-wait-for-text "Type 'yes'" tmux capture-pane -p -t "=openrosde-rover-test:0")"
+openrosde-test-check-contains "asks for a person before a start as remote" "Type 'yes' if a person is beside the robot now" "$(openrosde-test-wait-for-text "Type 'yes'" tmux capture-pane -p -t "=openrosde-rover-test:0")"
+openrosde-test-check-contains "says why it asks" "robot.1 can reach a real robot as remote." "$(tmux capture-pane -p -t "=openrosde-rover-test:0")"
 tmux send-keys -t "=openrosde-rover-test:0" y Enter
 openrosde-test-check-contains "starts nothing without the whole word" "robot.1 stays as it is." "$(openrosde-test-wait-for-text "stays as it is" tmux capture-pane -p -t "=openrosde-rover-test:0")"
 openrosde-test-check "keeps the launch file at its prompt" "robot.1 finished local" "$(openrosde-test-print-states | grep '^robot.1')"

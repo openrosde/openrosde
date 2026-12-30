@@ -315,7 +315,8 @@ class Dashboard:
             return
         is_person_beside = False
         if mode in pane["needs_person"]:
-            if not self._ask("This can move a real robot. Type 'yes' if a person is beside it:", "yes"):
+            self.message = f"{self.control.explain_risk(pane, mode)}."
+            if not self._ask("Type 'yes' if a person is beside the robot now:", "yes"):
                 self.message = f"{pane['pane']} stays as it is."
                 return
             is_person_beside = True
