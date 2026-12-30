@@ -168,7 +168,7 @@ OpenRoSDE uses a two-file configuration system:
 
 A switch of the platform or of the setup writes `.env.custom` again from the new template, and keeps what you wrote in it.
 A setting that no setup declares, such as `OPENROSDE_BUILD_JOBS`, stays in the new file.
-A setting of the previous setup that you changed, such as the address of its robot, never moves to another robot, so the switch saves your whole file as `.env.custom.<setup>` first, and Git ignores that copy too.
+A setting of the previous setup that you changed, such as the address of its robot, never moves to another robot, and neither does the address of a device, such as `OPENROSDE_ONROBOT_COMPUTE_BOX_IP`, so the switch saves your whole file as `.env.custom.<setup>` first, and Git ignores that copy too.
 
 Key configuration variables:
 

@@ -115,6 +115,18 @@ openrosde-test-check "saves the file when a setting below those of the user goes
   "$(printf '%s\n' ".env.custom.crawler 192.0.2.55" "Your previous settings are saved in '.env.custom.crawler', since the new setup does not take 'OPENROSDE_CRAWLER_ADDRESS'.")" \
   "$(echo "$(openrosde-test-print-saved-files) $(sed -n 's/^OPENROSDE_CRAWLER_ADDRESS=//p' "${OPENROSDE_TEST_ENV_CUSTOM}.crawler" | tail -n 1)"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Your previous')"
 
+# Check the address of a device, which no template sets and which stays beside its robot.
+rm -f "${OPENROSDE_TEST_ENV_CUSTOM}".*
+echo "OPENROSDE_GRIPPER_BOX_IP=192.0.2.44" >> "${OPENROSDE_TEST_ENV_CUSTOM}"
+openrosde-test-run bash ./SWITCH-ROBOT-PLATFORM.bash rover
+openrosde-test-check "keeps the address of a device when the setup is switched to itself" \
+  "192.0.2.44, saved ''" \
+  "$(sed -n 's/^OPENROSDE_GRIPPER_BOX_IP=//p' "${OPENROSDE_TEST_ENV_CUSTOM}"), saved '$(openrosde-test-print-saved-files)'"
+openrosde-test-run bash ./SWITCH-ROBOT-PLATFORM.bash crawler
+openrosde-test-check "never moves the address of a device to another robot, and saves the file that holds it" \
+  "$(printf '%s\n' "'' in the new file, 192.0.2.44 in .env.custom.rover" "Your previous settings are saved in '.env.custom.rover', since the new setup does not take 'OPENROSDE_GRIPPER_BOX_IP'.")" \
+  "$(echo "'$(sed -n 's/^OPENROSDE_GRIPPER_BOX_IP=//p' "${OPENROSDE_TEST_ENV_CUSTOM}")' in the new file, $(sed -n 's/^OPENROSDE_GRIPPER_BOX_IP=//p' "${OPENROSDE_TEST_ENV_CUSTOM}.rover") in $(openrosde-test-print-saved-files)"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Your previous')"
+
 # Check a file that holds settings of the user alone, and relies on the setup of '.env'.
 cp "${OPENROSDE_TEST_ROOT_DIR}/.env" "${OPENROSDE_TEST_WORK_DIR}/env.before"
 sed -i -E 's/^(OPENROSDE_ROBOT_(PLATFORM|SETUP))=.*/\1=crawler/' "${OPENROSDE_TEST_ROOT_DIR}/.env"

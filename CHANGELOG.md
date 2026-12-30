@@ -56,7 +56,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - A robot whose name holds a `-`, such as `reachy-mini`, takes `_` in the names of its workspace and of its launch package, since a ROS package cannot hold a `-`, where its panes named a package that cannot exist (#25).
 - `BUILD-DOCKER-IMAGE.bash`, `RUN-DOCKER-CONTAINER.bash`, and `RUN-TMUX-SESSION.bash` stop at the first image that does not build and at a container that does not start, with the exit code and the name of the step, where they went on and could end with success (#28).
-- `SWITCH-ROBOT-PLATFORM.bash` and `SWITCH-ROBOT-SETUP.bash` keep the settings of `.env.custom` that no setup declares, and save the file as `.env.custom.<setup>` when a person changed anything else in it, where they overwrote it (#28).
+- `SWITCH-ROBOT-PLATFORM.bash` and `SWITCH-ROBOT-SETUP.bash` keep the settings of `.env.custom` that no setup declares, apart from the address of a device, and save the file as `.env.custom.<setup>` when a person changed anything else in it, where they overwrote it (#28).
 - `BUILD-DOCKER-IMAGE.bash` and `RUN-DOCKER-CONTAINER.bash` match the containers of their project exactly, where the project `test` also stopped the container of `my-test` (#21).
 - `openrosde-kill-ros-nodes` stops the server of Gazebo on ROS 2, whose process is `gz-sim-main`, and the nodes that `ros2 run` starts with no option (#21).
 - The migration notes of 3.0.0 clone the platforms from `https://github.com/openrosde/`, where they live since the move, rather than from the GitLab namespace where they were staged before it, which is deleted (#15).

@@ -3,6 +3,7 @@
 # This script writes '.env.custom' from the template of a setup, and loses no setting that a person wrote in the '.env.custom' of before.
 # 1. A setting that neither the template of the previous setup nor the new template sets belongs to the person rather than to a robot, such as 'OPENROSDE_BUILD_JOBS', so it stays, at the end of the new '.env.custom'.
 # 2. A setting of the previous setup that a person changed, such as the address of its robot, never moves to another robot, so the whole file is saved as '.env.custom.<previous setup>' first.
+# 3. An address that no template sets, such as 'OPENROSDE_ONROBOT_COMPUTE_BOX_IP' of a gripper, belongs to a machine beside the robot, so it stays only when the setup is switched to itself.
 # A file that holds nothing but its template and the settings that stay is not saved, and a saved file is never overwritten by another one, which takes the next free name, '.env.custom.<previous setup>.2'.
 # It is run by 'SWITCH-ROBOT-SETUP.bash'.
 #
@@ -78,6 +79,7 @@ for OPENROSDE_SETTING_NAME in $(openrosde-print-setting-names "${OPENROSDE_CUSTO
   if [ "${OPENROSDE_OLD_TEMPLATE_FILE}" != "/dev/null" ] \
     && [[ "${OPENROSDE_OLD_TEMPLATE_NAMES}" != *" ${OPENROSDE_NEW_SETTING_NAME} "* ]] \
     && [[ "${OPENROSDE_NEW_TEMPLATE_NAMES}" != *" ${OPENROSDE_NEW_SETTING_NAME} "* ]] \
+    && { [ "${OPENROSDE_OLD_TEMPLATE_FILE}" = "${OPENROSDE_NEW_TEMPLATE_FILE}" ] || ! [[ "${OPENROSDE_NEW_SETTING_NAME}" =~ _(IP|ADDRESS|HOSTNAME)$ ]]; } \
     && [[ "${OPENROSDE_SETTING_LINE}" != *\\ ]] && bash -n <<< "${OPENROSDE_SETTING_LINE}" 2>/dev/null; then
     OPENROSDE_SETTING_PREFIX=""
     if [[ "${OPENROSDE_SETTING_LINE}" == export[[:space:]]* ]]; then
