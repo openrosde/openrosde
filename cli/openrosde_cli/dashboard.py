@@ -13,6 +13,7 @@ import signal
 import subprocess
 import sys
 import termios
+import textwrap
 import threading
 import time
 import tty
@@ -122,6 +123,8 @@ def describe_header(state, style):
 
     bridge = {True: ("good", "on"), False: ("dim", "off"), None: ("dim", "unknown")}[ros["rosbridge"]["open"]]
     parts = [(None, " rosbridge "), bridge]
+    if ros["rosbridge"]["public"]:
+        parts.append((None, " for the network"))
     if machine["cpu_percent"] is not None:
         parts.append((None, f"  CPU {machine['cpu_percent']} %"))
     if machine["memory_total_bytes"]:
@@ -148,10 +151,12 @@ def build_screen(state, warnings, style, width, height, selected=0, message=None
     state = {**state, "width": width}
     rule = style.paint("dim", style.rule * width)
     lines = [*describe_header(state, style), rule]
-    footer = [rule, join_line(style, width, [("warning", f" {question}")] if question else [("dim", " j/k select  Enter go  l local  r remote  s stop  a again  g log  Q close  ? help")])]
+    footer = [rule, join_line(style, width, [("warning", f" {question}")] if question else [("dim", " j/k move  Enter go  l local  r remote  s stop  a again  g log  Q close  ? help")])]
     room = height - len(lines) - len(footer)
     notes = [("accent", f" {message}")] if message else []
     notes += [("error" if warning["severity"] == "error" else "warning", f" ! {warning['message']}") for warning in warnings]
+    # A note goes on over the lines below it, since the process or the command that it names stands at its end.
+    notes = [(role, line) for role, text in notes for line in textwrap.wrap(text, max(20, width), subsequent_indent="   ")]
     if is_help:
         body = ["", *(f" {line}" for line in HELP_LINES)]
         body = [style.clip(line, width) for line in body][:room]

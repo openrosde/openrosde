@@ -233,18 +233,20 @@ OPENROSDE_REAL_ROBOT_TEXT=""
 if ! openrosde-is-simulation-layout "${OPENROSDE_TMUX_SESSION_LAYOUT}"; then
   OPENROSDE_REAL_ROBOT_TEXT="REAL ROBOT"
 fi
+# A terminal of less than 120 columns leaves out the setup, which the dashboard names too, and the help, so that every tab stays visible.
+OPENROSDE_STATUS_WIDE_START='#{?#{e|<:#{client_width},120},,'
 OPENROSDE_STATUS_COLOR_COUNT="$(tput colors 2>/dev/null)"
 if [ -z "${NO_COLOR}" ] && [[ "${OPENROSDE_STATUS_COLOR_COUNT}" =~ ^[0-9]+$ ]] && [ "${OPENROSDE_STATUS_COLOR_COUNT}" -ge 8 ]; then
   OPENROSDE_STATUS_BAR_STYLE="fg=colour250,bg=colour235"
-  OPENROSDE_STATUS_LEFT_TEXT="#[fg=colour255,bg=colour61,bold] OpenRoSDE #[fg=colour105,bg=colour235,nobold] ${OPENROSDE_STATUS_ROBOT_TEXT} "
-  OPENROSDE_STATUS_RIGHT_TEXT="${OPENROSDE_REAL_ROBOT_TEXT:+#[fg=colour172,bold] ${OPENROSDE_REAL_ROBOT_TEXT} #[nobold]}#{@openrosde-summary}#[fg=colour245] help: #[fg=colour105]openrosde-help "
+  OPENROSDE_STATUS_LEFT_TEXT="#[fg=colour255,bg=colour61,bold] OpenRoSDE #[fg=colour105,bg=colour235,nobold]${OPENROSDE_STATUS_WIDE_START} ${OPENROSDE_STATUS_ROBOT_TEXT} }"
+  OPENROSDE_STATUS_RIGHT_TEXT="${OPENROSDE_REAL_ROBOT_TEXT:+#[fg=colour172,bold] ${OPENROSDE_REAL_ROBOT_TEXT} #[nobold]}#{@openrosde-summary}${OPENROSDE_STATUS_WIDE_START}#[fg=colour245] help: #[fg=colour105]openrosde-help }"
   OPENROSDE_STATUS_TAB_STYLE="fg=colour250,bg=colour235"
   OPENROSDE_STATUS_CURRENT_TAB_STYLE="fg=colour255,bg=colour61,bold"
   OPENROSDE_STATUS_BORDER_STYLE="fg=colour105"
 else
   OPENROSDE_STATUS_BAR_STYLE="default"
-  OPENROSDE_STATUS_LEFT_TEXT="#[bold] OpenRoSDE #[nobold] ${OPENROSDE_STATUS_ROBOT_TEXT} "
-  OPENROSDE_STATUS_RIGHT_TEXT="${OPENROSDE_REAL_ROBOT_TEXT:+#[bold] ${OPENROSDE_REAL_ROBOT_TEXT} #[nobold]}#{@openrosde-summary} help: openrosde-help "
+  OPENROSDE_STATUS_LEFT_TEXT="#[bold] OpenRoSDE #[nobold]${OPENROSDE_STATUS_WIDE_START} ${OPENROSDE_STATUS_ROBOT_TEXT} }"
+  OPENROSDE_STATUS_RIGHT_TEXT="${OPENROSDE_REAL_ROBOT_TEXT:+#[bold] ${OPENROSDE_REAL_ROBOT_TEXT} #[nobold]}#{@openrosde-summary}${OPENROSDE_STATUS_WIDE_START} help: openrosde-help }"
   OPENROSDE_STATUS_TAB_STYLE="default"
   OPENROSDE_STATUS_CURRENT_TAB_STYLE="reverse"
   OPENROSDE_STATUS_BORDER_STYLE="bold"
@@ -269,11 +271,11 @@ for OPENROSDE_SESSION_WINDOW_ID in $(tmux list-windows -t "=${OPENROSDE_TMUX_SES
   tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" window-status-current-format " #I #W#{@openrosde-mark}#{?window_zoomed_flag, Z,} " > /dev/null
   tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" window-status-style "${OPENROSDE_STATUS_TAB_STYLE}" > /dev/null
   tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" window-status-current-style "${OPENROSDE_STATUS_CURRENT_TAB_STYLE}" > /dev/null
-  # Title every pane with its name, its launch file, and its state, and number the panes from 1, so that 'tmux' names them the same, apart from the window of the dashboard.
+  # Title every pane with its name, its state, and its launch file, which a narrow pane cuts first, and number the panes from 1, so that 'tmux' names them the same, apart from the window of the dashboard.
   if [ "$(tmux display-message -p -t "${OPENROSDE_SESSION_WINDOW_ID}" '#{window_index}')" != "0" ]; then
     tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" pane-base-index 1 > /dev/null
     tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" pane-border-status top > /dev/null
-    tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" pane-border-format " #{@openrosde-pane}  #{@openrosde-launch} #{@openrosde-state}" > /dev/null
+    tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" pane-border-format " #{@openrosde-pane} #{@openrosde-state} #{@openrosde-launch} " > /dev/null
     tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" pane-active-border-style "${OPENROSDE_STATUS_BORDER_STYLE}" > /dev/null
   fi
 done

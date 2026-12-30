@@ -199,8 +199,8 @@ openrosde-test-check "titles the terminal after the session" \
   "$(tmux show-options -t "=openrosde-rover-test:" set-titles; tmux show-options -t "=openrosde-rover-test:" set-titles-string)"
 openrosde-test-check "gives the session a status bar in the purple accent, with OpenRoSDE, the setup, and the layout on the left, the tabs in the middle, and the warning about the robot, the summary, and the help on the right" \
   "$(printf '%s\n' "1" "on" "bottom" "centre" "fg=colour250,bg=colour235" \
-    "#[fg=colour255,bg=colour61,bold] OpenRoSDE #[fg=colour105,bg=colour235,nobold] rover / default-realworld " \
-    "#[fg=colour172,bold] REAL ROBOT #[nobold]#{@openrosde-summary}#[fg=colour245] help: #[fg=colour105]openrosde-help ")" \
+    "#[fg=colour255,bg=colour61,bold] OpenRoSDE #[fg=colour105,bg=colour235,nobold]#{?#{e|<:#{client_width},120},, rover / default-realworld }" \
+    "#[fg=colour172,bold] REAL ROBOT #[nobold]#{@openrosde-summary}#{?#{e|<:#{client_width},120},,#[fg=colour245] help: #[fg=colour105]openrosde-help }")" \
   "$(for OPENROSDE_TEST_OPTION_NAME in base-index status status-position status-justify status-style status-left status-right; do tmux show-options -v -t "=openrosde-rover-test:" "${OPENROSDE_TEST_OPTION_NAME}"; done)"
 openrosde-test-check "draws every tab with its number and the name of its window, the current one in the accent" \
   "$(printf '%s\n' "0 dashboard 4" "1 robot 4" "2 extra 4" "3 tools 4" "4 user 4" "5 host 4" \
@@ -237,7 +237,7 @@ openrosde-test-check "numbers the windows outside the standard ones after them" 
   "$(printf '%s\n' "0 dashboard" "1 robot" "2 tools" "3 user" "4 host" "5 lab-tools" "6 demo")" \
   "$(tmux list-windows -t "=openrosde-foo-test" -F '#{window_index} #{window_name}')"
 openrosde-test-check "keeps the status bar plain with 'NO_COLOR', with the current tab in reverse video" \
-  "$(printf '%s\n' "default" "#[bold] OpenRoSDE #[nobold] my-lab-foo-bench / lab-demo " "#[bold] REAL ROBOT #[nobold]#{@openrosde-summary} help: openrosde-help " "default" "reverse")" \
+  "$(printf '%s\n' "default" "#[bold] OpenRoSDE #[nobold]#{?#{e|<:#{client_width},120},, my-lab-foo-bench / lab-demo }" "#[bold] REAL ROBOT #[nobold]#{@openrosde-summary}#{?#{e|<:#{client_width},120},, help: openrosde-help }" "default" "reverse")" \
   "$(tmux show-options -v -t "=openrosde-foo-test:" status-style; tmux show-options -v -t "=openrosde-foo-test:" status-left; tmux show-options -v -t "=openrosde-foo-test:" status-right
     tmux show-options -w -v -t "=openrosde-foo-test:6" window-status-style; tmux show-options -w -v -t "=openrosde-foo-test:6" window-status-current-style)"
 

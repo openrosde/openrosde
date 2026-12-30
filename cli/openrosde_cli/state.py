@@ -396,20 +396,29 @@ def read_container(settings):
     return container
 
 
-def is_port_open(port):
-    """Tell whether a program of this machine listens on a port, without connecting to it, or None where the kernel does not say."""
-    is_known = False
+def find_port_addresses(port):
+    """Return the addresses on which a program of this machine listens on a port, as the kernel writes them, without connecting to it, or None where the kernel does not say."""
+    addresses = None
     for path in ("/proc/net/tcp", "/proc/net/tcp6"):
         try:
             lines = Path(path).read_text().splitlines()[1:]
         except OSError:
             continue
-        is_known = True
-        for line in lines:
-            fields = line.split()
-            if fields[3] == "0A" and int(fields[1].rpartition(":")[2], 16) == port:
-                return True
-    return False if is_known else None
+        fields = [line.split() for line in lines]
+        addresses = (addresses or set()) | {field[1].rpartition(":")[0] for field in fields if field[3] == "0A" and int(field[1].rpartition(":")[2], 16) == port}
+    return addresses
+
+
+def is_port_open(port):
+    """Tell whether a program of this machine listens on a port, or None where the kernel does not say."""
+    addresses = find_port_addresses(port)
+    return None if addresses is None else bool(addresses)
+
+
+def is_port_public(port):
+    """Tell whether a program of this machine listens on a port for other computers too, or None where the kernel does not say."""
+    addresses = find_port_addresses(port)
+    return None if addresses is None else any(address != "0" * 24 + "01000000" and not (len(address) == 8 and address.endswith("7F")) for address in addresses)
 
 
 class MachineReader:
@@ -445,7 +454,7 @@ def build_state(settings, session, panes, container, rosbridge_open, machine, re
         "setup": {"name": settings.setup, "platform": settings.platform, "extensions": list(settings.extensions)},
         "ros": {
             "version": settings.ros_version, "distribution": settings.ros_distro, "domain_id": int(settings.domain_id or 0) if settings.ros_version == 2 and (settings.domain_id or "0").isdigit() else None,
-            "remote_hostname": settings.remote_hostname, "rosbridge": {"port": ROSBRIDGE_PORT, "open": rosbridge_open, "other_launches": reader.other_bridges}},
+            "remote_hostname": settings.remote_hostname, "rosbridge": {"port": ROSBRIDGE_PORT, "open": rosbridge_open, "public": is_port_public(ROSBRIDGE_PORT), "other_launches": reader.other_bridges}},
         "container": container,
         "session": session or {"name": settings.session, "state": "closed", "layout": None, "started_at": None, "attached_clients": 0},
         "panes": panes,

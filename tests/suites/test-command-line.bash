@@ -474,6 +474,20 @@ openrosde-test-wait-for-text "user.1 waiting" openrosde-test-print-states > /dev
 openrosde-test-run bash ./openrosde start robot.1 --project test
 openrosde-test-check "starts a launch file of a stand-in without a person" "0 robot.1 is running as local." "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT}"
 
+# Check the session in a terminal of 80 columns, which another 'tmux' server gives, where every tab, the state of a pane, and the end of a warning stay visible.
+tmux -L outer -f /dev/null new-session -d -x 80 -y 24 "env -u TMUX tmux -u attach-session -t '=openrosde-rover-test:0'"
+openrosde-test-check "shows every tab and the sum of the launch files in 80 columns" "dashboard robot tools user host 1 running" \
+  "$(openrosde-test-wait-for-text "1 running" tmux -L outer capture-pane -p | tail -n 1 | grep -oE 'dashboard|robot|tools|user|host|1 running|help' | paste -s -d ' ' -)"
+openrosde-test-check-contains "shows the whole line of the keys in 80 columns" "? help" "$(tmux -L outer capture-pane -p | tail -n 2)"
+tmux select-window -t "=openrosde-rover-test:tools"
+openrosde-test-check-contains "shows the state of a pane before its launch file" "tools.2  ◌ waiting" "$(openrosde-test-wait-for-text "tools.2  ◌ waiting" tmux -L outer capture-pane -p)"
+tmux -L outer kill-server
+bash "${OPENROSDE_TEST_STUB_DIR}/roslaunch" openrosde_launch rosbridge_server_default.launch > /dev/null 2>&1 &
+OPENROSDE_TEST_LAUNCH_ID=$!
+command -p sleep 0.5
+openrosde-test-check-contains "names the process at the end of a long warning in 80 columns" "process ${OPENROSDE_TEST_LAUNCH_ID}." "$(cd "${OPENROSDE_TEST_ROOT_DIR}" && bash ./openrosde dashboard --once --project test)"
+kill -9 "${OPENROSDE_TEST_LAUNCH_ID}"
+wait "${OPENROSDE_TEST_LAUNCH_ID}" 2> /dev/null
 openrosde-test-run bash ./openrosde close --project test
 
 # Check that neither the launch file of a real robot in the layout of a simulation starts without a person, nor any launch file of a platform whose panes name no layout.

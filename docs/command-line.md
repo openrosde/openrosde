@@ -48,7 +48,7 @@ It fits in 80 columns by 24 lines, works over SSH, and draws no color when [`NO_
 ```
  OpenRoSDE  turtlebot3-ros2 / default-gazebo           up 0:12:40  16:04:12
  ROS 2 Lyrical  domain 30  this machine only  container running
- rosbridge on  CPU 23 %  RAM 6.2/15.4 GB
+ rosbridge on for the network  CPU 23 %  RAM 6.2/15.4 GB
 ────────────────────────────────────────────────────────────────────────────────
   PANE      STATE             SINCE    LAUNCH FILE
 > robot.1   ▸ running         0:12:31  turtlebot3_bringup_default_gazebo.launch.py
@@ -69,6 +69,7 @@ It fits in 80 columns by 24 lines, works over SSH, and draws no color when [`NO_
 | `q` | Leaves the dashboard, which `RUN-TMUX-SESSION.bash` opens again |
 
 While the tab `dashboard` runs, the border of every pane shows its state, every tab carries the mark of the worst state in it, and the status bar counts what runs and what failed.
+A terminal of less than 120 columns leaves the setup and the help out of the status bar, so that the tabs fit.
 It removes them all when it ends, so no old state stays on the screen.
 
 > [!WARNING]
@@ -140,7 +141,7 @@ Every command except `enter`, `dashboard`, and `help` takes `--json`, and then p
 | --- | --- |
 | `observed_at` | When the state was read, in ISO 8601 |
 | `setup` | `name`, `platform`, and `extensions` |
-| `ros` | `version`, `distribution`, `domain_id`, `remote_hostname`, and `rosbridge` with its `port`, whether it is `open`, and `other_launches`, the process IDs of the launch files outside this session that run one |
+| `ros` | `version`, `distribution`, `domain_id`, `remote_hostname`, and `rosbridge` with its `port`, whether it is `open`, whether it is `public` to other computers, and `other_launches`, the process IDs of the launch files outside this session that run one |
 | `container` | `name`, `state`, `started_at`, `outdated` once an image newer than the container is built, and `simulators`, the process IDs of the servers of Gazebo in it |
 | `session` | `name`, `state`, `layout`, `started_at`, and `attached_clients` |
 | `panes` | One object per pane: `pane`, `window`, `kind`, `package`, `file`, `arguments`, `state`, `mode`, `run_count`, `started_at`, `ended_at`, `exit_code`, `dead_nodes`, the modes that `needs_person` lists, and `log` |
