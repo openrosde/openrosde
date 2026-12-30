@@ -129,11 +129,14 @@ class SessionControl:
         return stopped
 
     def _refuse_lost_launches(self, *names):
-        """Raise an error while a launch file runs on without its pane, where no key reaches it any more, among the panes given by their names or all of them."""
-        lost = {name: process_ids for name, process_ids in self.reader.lost_launches.items() if not names or name in names}
+        """Raise an error while a launch file runs on without its pane, where no key reaches it any more, among the panes given by their names or all of them.
+
+        The signal of its advice goes to the whole process group, as 'Ctrl+C' does, since 'ros2 launch' leaves its nodes for five seconds when it gets the signal alone.
+        """
+        lost = {name: groups for name, groups in self.reader.lost_launches.items() if not names or name in names}
         if lost:
-            process_ids = " ".join(str(process_id) for ids in lost.values() for process_id in ids)
-            raise ControlError(f"The launch file of {', '.join(lost)} runs on without its pane, so stop it with 'docker exec {self.settings.container} kill -INT {process_ids}' first.")
+            groups = " ".join(f"-{group}" for group in sorted({group for groups in lost.values() for group in groups}))
+            raise ControlError(f"The launch file of {', '.join(lost)} runs on without its pane, so stop it with 'docker exec {self.settings.container} kill -INT -- {groups}' first.")
 
     def is_interrupted(self, pane):
         """Tell whether the run of a pane got 'Ctrl+C' from here and runs on, such as a driver that hangs without a line in its log."""

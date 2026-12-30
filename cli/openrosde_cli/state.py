@@ -203,6 +203,14 @@ def is_launch_command(arguments):
     return names[:1] == ["roslaunch"] or names[:2] == ["ros2", "launch"]
 
 
+def find_process_group(process_id):
+    """Return the ID of the process group of a process, which 'Ctrl+C' reaches as a whole, or None once the process has ended."""
+    try:
+        return os.getpgid(process_id)
+    except OSError:
+        return None
+
+
 def find_launches():
     """Return the process IDs of the launch files that run on this machine, each with the set of its own process ID and those of its parents.
 
@@ -255,7 +263,7 @@ class SessionReader:
         """Return the session, or None when it does not run, and remember whether another one may drive a real robot, and which launch files run outside the panes.
 
         Such a launch file may drive a real robot unseen, as one that 'tmux kill-session' left in the container, one from a shell, the shell of a pane included, or one of another user.
-        One whose pane is gone, such as after 'tmux kill-pane' or the end of its 'docker exec', counts too, and is remembered by the name of its pane when it belongs to this session.
+        One whose pane is gone, such as after 'tmux kill-pane' or the end of its 'docker exec', counts too, and its process group is remembered by the name of its pane when it belongs to this session.
         """
         output = run_command("tmux", "list-sessions", "-F", "#{session_name}|#{session_created}|#{session_attached}|#{@openrosde-layout}|#{session_path}")
         rows = {row[0]: row[1:] for row in (line.split("|", 4) for line in (output or "").splitlines()) if len(row) == 5}
@@ -271,9 +279,9 @@ class SessionReader:
         launches = find_launches()
         pane_processes = {written["process_id"] for key, written in running.items() if key in open_panes}
         self.outside_launches = [process_id for process_id, parents in launches.items() if parents.isdisjoint(pane_processes)]
-        lost_launches = {pane: [process_id for process_id, parents in launches.items() if written["process_id"] in parents]
+        lost_launches = {pane: list(filter(None, (find_process_group(process_id) for process_id, parents in launches.items() if written["process_id"] in parents)))
                          for (name, pane), written in running.items() if name == self.settings.session and (name, pane) not in open_panes}
-        self.lost_launches = {pane: process_ids for pane, process_ids in lost_launches.items() if process_ids}
+        self.lost_launches = {pane: groups for pane, groups in lost_launches.items() if groups}
         # A session of OpenRoSDE without a layout, such as one that still opens, may drive a real robot too, and so may a launch file that needed a person in the layout of a simulation.
         self.is_robot_session_open = any(
             not is_simulation(row[2]) for name, row in rows.items() if name != self.settings.session and (row[2] or name.startswith("openrosde-"))

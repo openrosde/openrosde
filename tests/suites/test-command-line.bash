@@ -275,7 +275,7 @@ openrosde-test-run bash ./openrosde start robot.1 --project test
 openrosde-test-check "refuses a start beside it" "5 robot.1 finished local" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-states | grep '^robot.1')"
 openrosde-test-run bash ./openrosde close --project test
 openrosde-test-check "keeps the session open while it runs, and says how to stop it" \
-  "1 Error: The launch file of robot.2 runs on without its pane, so stop it with 'docker exec openrosde-rover-test-1 kill -INT ${OPENROSDE_TEST_LAUNCH_ID}' first. openrosde-rover-test" \
+  "1 Error: The launch file of robot.2 runs on without its pane, so stop it with 'docker exec openrosde-rover-test-1 kill -INT -- -$(cut -d ' ' -f 5 "/proc/${OPENROSDE_TEST_LAUNCH_ID}/stat")' first. openrosde-rover-test" \
   "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT} $(tmux list-sessions -F '#{session_name}')"
 tmux set-option -p -t "${OPENROSDE_TEST_LOST_ID}" @openrosde-pane robot.2
 

@@ -238,7 +238,7 @@ export OPENROSDE_TEST_PROCESS_LIST
 sed -i 's/^case /[ "$1" = "top" ] \&\& cat "${OPENROSDE_TEST_PROCESS_LIST}"\n&/' "${OPENROSDE_TEST_STUB_DIR}/docker"
 OPENROSDE_TEST_LAUNCH_REPORT=""
 while read -r OPENROSDE_TEST_PROCESS; do
-  printf '%s\n' "    PID COMMAND" "    101 tail -f /dev/null" "   4102 ${OPENROSDE_TEST_PROCESS}" > "${OPENROSDE_TEST_PROCESS_LIST}"
+  printf '%s\n' "    PID    PGID COMMAND" "    101     101 tail -f /dev/null" "   4102    4000 ${OPENROSDE_TEST_PROCESS}" > "${OPENROSDE_TEST_PROCESS_LIST}"
   openrosde-test-run bash ./RUN-DOCKER-CONTAINER.bash test
   OPENROSDE_TEST_LAUNCH_REPORT="${OPENROSDE_TEST_LAUNCH_REPORT}$(openrosde-test-print-calls | grep -c ' up -d ') started: ${OPENROSDE_TEST_PROCESS}"$'\n'
 done <<'EOF'
@@ -255,12 +255,12 @@ openrosde-test-check "enters the container as it is while a launch file runs in 
     "1 started: bash -i -c source /root/OpenRoSDE/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash rover.launch" \
     "1 started: vim roslaunch notes.txt")" \
   "${OPENROSDE_TEST_LAUNCH_REPORT%$'\n'}"
-printf '%s\n' "    PID COMMAND" "   4102 /usr/bin/python3 /opt/ros/noetic/bin/roslaunch rover_launch rover.launch" > "${OPENROSDE_TEST_PROCESS_LIST}"
+printf '%s\n' "    PID    PGID COMMAND" "   4102    4000 /usr/bin/python3 /opt/ros/noetic/bin/roslaunch rover_launch rover.launch" > "${OPENROSDE_TEST_PROCESS_LIST}"
 openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash test
 openrosde-test-check "refuses to build while a launch file runs in the container" \
   "$(printf '%s\n' "1 0 calls" "Error: A launch file still runs in the container 'openrosde-rover-test-1', and a build would stop it.")" \
   "$(echo "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-calls | grep -cE '^docker (stop|rm|compose)') calls"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error')"
-openrosde-test-check-contains "says how to stop it once its terminal is gone" "'docker exec openrosde-rover-test-1 kill -INT 4102'" "${OPENROSDE_TEST_OUTPUT}"
+openrosde-test-check-contains "says how to stop it with its nodes once its terminal is gone" "'docker exec openrosde-rover-test-1 kill -INT -- -4000'" "${OPENROSDE_TEST_OUTPUT}"
 openrosde-test-select-template env/crawler.env
 openrosde-test-run bash ./RUN-DOCKER-CONTAINER.bash test --no-exec
 openrosde-test-check "refuses to start another platform while a launch file runs under the same project" \
