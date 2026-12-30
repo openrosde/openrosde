@@ -95,4 +95,4 @@ ROS 2 has no master, so the shell of the container sets the domain and the disco
 
 - No FlexBE App is released for ROS 2 Lyrical, so ROS 2 takes the [FlexBE WebUI](https://github.com/FlexBE/flexbe_webui), its successor, built from the submodule `ros2/openrosde_colcon_ws/src/flexbe_webui` with the dependencies that the image installs, and started by the first pane of the window `tools` with `openrosde_launch:flexbe_webui_default.launch.xml`.
 - The WebUI opens in a desktop window, or, with `headless:=true`, in any browser at `http://127.0.0.1:8000`, whose address and port the arguments `host` and `port` change.
-- The first platform on ROS 2 is `turtlebot3-ros2` of `openrosde-platform-turtlebot3`, while the other canonical platforms run on ROS 1.
+- The platforms on ROS 2 are `turtlebot3-ros2` of `openrosde-platform-turtlebot3` and `ur5e-ros2` of `openrosde-platform-ur5e`, while the other canonical platforms run on ROS 1.
