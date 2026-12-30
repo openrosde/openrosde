@@ -105,12 +105,13 @@ A launch file starts without that question only when all of this holds:
 - Its name does not say `realworld`.
 - Its pane opened outside the tab `user`, whose launch file can hold anything.
 - No launch file that needed the question runs in the same session.
-- No other `tmux` session of the same user on this machine has a layout that can reach a real robot.
-- No launch file runs on this machine outside the sessions, such as one from a shell, one of another user, or one that `tmux kill-session` left in the container.
+- No other `tmux` session of the same user on this machine has a layout that can reach a real robot, or runs a launch file that needed the question.
+- No launch file runs on this machine outside the sessions, such as one from a shell, one of another user, or one whose pane is gone, as `tmux kill-pane` and `tmux kill-session` leave it in the container.
 
 A setup whose pane files name no layout has the one layout `default`, which counts as no simulation.
 The refusal of a simulation names what runs beside it, such as the process of a launch file outside the sessions.
 `run --json` refuses to open a session while a launch file runs outside the sessions, since the session can replace its container.
+`stop` and `close` fail while a launch file of the session runs on without its pane, and give the command that stops it.
 A driver that runs without `roslaunch` or `ros2 launch` stays unseen, so look at the robot before you start a simulation on its computer.
 
 > [!IMPORTANT]

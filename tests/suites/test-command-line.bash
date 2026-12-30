@@ -28,10 +28,16 @@ cat > "${OPENROSDE_TEST_STUB_DIR}/docker" <<'EOF_STUB'
 echo "docker $*" >> "${OPENROSDE_TEST_COMMAND_LOG}"
 case "$1 $2" in
   "info "*) echo "29.0.0" ;;
-  "ps "*) echo "openrosde-rover-test-1" ;;
+  "ps "*) if [[ "$*" = *"project=second"* ]]; then echo "openrosde-rover-second-1"; else echo "openrosde-rover-test-1"; fi ;;
   "inspect --format") if [ "$3" = "{{.State.Running}}" ]; then echo true; else echo "running|2026-10-12T00:00:00Z|sha256:one|$(cat "${OPENROSDE_TEST_COMMAND_LOG%/*}/container-id" 2> /dev/null)"; fi ;;
   "image inspect") if [ "${5##*/}" = "lamp-devel:latest" ] && [ -f "${OPENROSDE_TEST_COMMAND_LOG%/*}/old-image" ]; then echo "sha256:two"; else echo "sha256:one"; fi ;;
-  "compose "*) [ ! -f "${OPENROSDE_TEST_COMMAND_LOG%/*}/slow-container" ] || command -p sleep 1 ;;
+  "compose "*)
+    [ ! -f "${OPENROSDE_TEST_COMMAND_LOG%/*}/slow-container" ] || command -p sleep 1
+    if [ -f "${OPENROSDE_TEST_COMMAND_LOG%/*}/failing-container" ]; then
+      echo "Error response from daemon: could not select device driver" >&2
+      exit 1
+    fi
+    ;;
   "exec "*)
     shift
     while [ "${1:0:1}" = "-" ]; do
@@ -78,9 +84,9 @@ function openrosde-test-print-json () {
   echo "${OPENROSDE_TEST_OUTPUT}" | python3 -c "import json, sys; answer = json.load(sys.stdin); print($1)" 2>&1
 }
 
-# Print the state of every pane with a launch file, one line '<pane> <state> <mode>' per pane.
+# Print the state of every pane with a launch file, one line '<pane> <state> <mode>' per pane, in the project 'test' or the one given as argument.
 function openrosde-test-print-states () {
-  (cd "${OPENROSDE_TEST_ROOT_DIR}" && bash ./openrosde status --project test --json) \
+  (cd "${OPENROSDE_TEST_ROOT_DIR}" && bash ./openrosde status --project "${1:-test}" --json) \
     | python3 -c "import json, sys; [print(pane['pane'], pane['state'], pane['mode']) for pane in json.load(sys.stdin)['data']['panes'] if pane['kind'] == 'launch']"
 }
 
@@ -259,6 +265,20 @@ openrosde-test-check "leaves a session beside it to a person in JSON" "5 True" "
 kill -9 "${OPENROSDE_TEST_LAUNCH_ID}"
 wait "${OPENROSDE_TEST_LAUNCH_ID}" 2> /dev/null
 
+# See a launch file whose pane is gone while it runs on, such as after 'tmux kill-pane', here by a pane that loses its name, and neither start beside it nor close the session over it.
+OPENROSDE_TEST_LOST_ID="$(tmux list-panes -s -t "=openrosde-rover-test" -F '#{pane_id} #{@openrosde-pane}' | sed -n 's/ robot.2$//p')"
+tmux set-option -p -u -t "${OPENROSDE_TEST_LOST_ID}" @openrosde-pane
+openrosde-test-run bash ./openrosde status --project test --json
+OPENROSDE_TEST_LAUNCH_ID="$(openrosde-test-print-json "*answer['data']['outside_launches']")"
+openrosde-test-check "names the process of a launch file whose pane is gone" "roslaunch rover_launch rover_moveit_default.launch" "$(tr '\0' ' ' 2> /dev/null < "/proc/${OPENROSDE_TEST_LAUNCH_ID}/cmdline" | grep -o 'roslaunch.*launch')"
+openrosde-test-run bash ./openrosde start robot.1 --project test
+openrosde-test-check "refuses a start beside it" "5 robot.1 finished local" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-states | grep '^robot.1')"
+openrosde-test-run bash ./openrosde close --project test
+openrosde-test-check "keeps the session open while it runs, and says how to stop it" \
+  "1 Error: The launch file of robot.2 runs on without its pane, so stop it with 'docker exec openrosde-rover-test-1 kill -INT ${OPENROSDE_TEST_LAUNCH_ID}' first. openrosde-rover-test" \
+  "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT} $(tmux list-sessions -F '#{session_name}')"
+tmux set-option -p -t "${OPENROSDE_TEST_LOST_ID}" @openrosde-pane robot.2
+
 # Take a state file without all of its facts for none, rather than fail or start.
 OPENROSDE_TEST_STATE_FILE="${OPENROSDE_TEST_ROOT_DIR}/.openrosde/sessions/openrosde-rover-test/panes/tools.1.json"
 cp "${OPENROSDE_TEST_STATE_FILE}" "${OPENROSDE_TEST_WORK_DIR}/tools.1.json"
@@ -335,8 +355,25 @@ openrosde-test-check "refuses a start in the layout of the real robot without a 
 openrosde-test-run bash ./openrosde start robot.1 --project test
 openrosde-test-check "refuses a start in a simulation while a session of the real robot is open on this machine, and starts nothing" "5 0" "${OPENROSDE_TEST_EXIT_CODE} $(grep -c '^roslaunch ' "${OPENROSDE_TEST_COMMAND_LOG}")"
 openrosde-test-check-contains "says 'REAL ROBOT' in the dashboard" "REAL ROBOT" "$(cd "${OPENROSDE_TEST_ROOT_DIR}" && bash ./openrosde dashboard --once --project robot | head -n 1)"
-openrosde-test-run bash ./openrosde close --project test
 openrosde-test-run bash ./openrosde close --project robot
+
+# Refuse a start beside a launch file that a person started as remote in the simulation of another session.
+openrosde-test-run bash ./openrosde run --detach --project second --layout default-gazebo
+openrosde-test-wait-for-text "user.1 waiting" openrosde-test-print-states second > /dev/null
+tmux send-keys -t "=openrosde-rover-second:robot.1" r
+openrosde-test-check "starts as remote with the key 'r' in the simulation of another session" "robot.1 running remote" "$(openrosde-test-wait-for-text "robot.1 running" openrosde-test-print-states second | grep '^robot.1')"
+openrosde-test-run bash ./openrosde start robot.1 --project test
+openrosde-test-check "refuses a start in a simulation beside it" "5 Error: robot.1 is a simulation, but another session on this machine may drive a real robot, so only a person beside the robot may start it." "${OPENROSDE_TEST_EXIT_CODE} $(echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error')"
+openrosde-test-run bash ./openrosde close --project second
+openrosde-test-run bash ./openrosde start robot.1 --project test
+openrosde-test-check "starts there once the other session is closed" "0 robot.1 is running as local." "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT}"
+openrosde-test-run bash ./openrosde close --project test
+
+# Name what Docker Compose says when the container does not start, since the answer in JSON is all that a program reads.
+touch "${OPENROSDE_TEST_WORK_DIR}/failing-container"
+openrosde-test-run bash -c "bash ./openrosde run --project test --json 2> /dev/null"
+rm "${OPENROSDE_TEST_WORK_DIR}/failing-container"
+openrosde-test-check "says in JSON why the container did not start" "1 Error: The 'tmux' session does not open, since its container did not start. The output before it says: Error response from daemon: could not select device driver Error: The container 'openrosde-rover-test-1' did not start, and Docker Compose ended with the exit code 1." "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-json "answer['error']['message']")"
 
 # Open the simulation and the real robot at the same time, while the container starts slowly, and check that one session opens, with the panes of its own layout alone.
 touch "${OPENROSDE_TEST_WORK_DIR}/slow-container"
@@ -405,22 +442,43 @@ openrosde-test-check "names an extension whose layer the image lacks" "warning b
 
 ################################################################################
 
-# Check that the end of a session ends its idle shells in the container alone, and leaves a shell that runs a program, or that belongs to another session.
+# Check that the end of a session ends its idle shells in the container alone, and leaves a shell that runs a program or a script that waits, or that belongs to another session.
 mkfifo "${OPENROSDE_TEST_WORK_DIR}/keys"
 exec 7<> "${OPENROSDE_TEST_WORK_DIR}/keys"
-OPENROSDE_PANE_SESSION=openrosde-rover-test bash -c "read; true" <&7 2> /dev/null &
+OPENROSDE_PANE_SESSION=openrosde-rover-test bash -i <&7 > /dev/null 2>&1 &
 OPENROSDE_TEST_IDLE_ID=$!
+OPENROSDE_PANE_SESSION=openrosde-rover-test bash -c "read; true" <&7 2> /dev/null &
+OPENROSDE_TEST_SCRIPT_ID=$!
 OPENROSDE_PANE_SESSION=openrosde-rover-test bash -c "command -p sleep 30; true" 2> /dev/null &
 OPENROSDE_TEST_BUSY_ID=$!
-OPENROSDE_PANE_SESSION=openrosde-rover-other bash -c "read; true" <&7 2> /dev/null &
+OPENROSDE_PANE_SESSION=openrosde-rover-other bash -i <&7 > /dev/null 2>&1 &
 OPENROSDE_TEST_OTHER_ID=$!
 command -p sleep 0.5
 openrosde-test-run bash ./docker/openrosde-base/scripts/end-session-shells.bash openrosde-rover-test
 command -p sleep 0.5
-openrosde-test-check "ends the idle shells of a closed session alone" "0 busy other" \
-  "${OPENROSDE_TEST_EXIT_CODE}$(kill -0 "${OPENROSDE_TEST_IDLE_ID}" 2> /dev/null && echo " idle")$(kill -0 "${OPENROSDE_TEST_BUSY_ID}" 2> /dev/null && echo " busy")$(kill -0 "${OPENROSDE_TEST_OTHER_ID}" 2> /dev/null && echo " other")"
-kill "${OPENROSDE_TEST_BUSY_ID}" "${OPENROSDE_TEST_OTHER_ID}" 2> /dev/null
+openrosde-test-check "ends the idle shells of a closed session alone" "0 script busy other" \
+  "${OPENROSDE_TEST_EXIT_CODE}$(kill -0 "${OPENROSDE_TEST_IDLE_ID}" 2> /dev/null && echo " idle")$(kill -0 "${OPENROSDE_TEST_SCRIPT_ID}" 2> /dev/null && echo " script")$(kill -0 "${OPENROSDE_TEST_BUSY_ID}" 2> /dev/null && echo " busy")$(kill -0 "${OPENROSDE_TEST_OTHER_ID}" 2> /dev/null && echo " other")"
+kill -9 "${OPENROSDE_TEST_SCRIPT_ID}" "${OPENROSDE_TEST_BUSY_ID}" "${OPENROSDE_TEST_OTHER_ID}" 2> /dev/null
+
+# Check that a script that 'tmux kill-session' left behind does not overwrite the state that the script of a new session wrote in the same file.
+OPENROSDE_TEST_STATE_FILE="${OPENROSDE_TEST_WORK_DIR}/left/panes/robot.1.json"
+mkdir -p "${OPENROSDE_TEST_STATE_FILE%/*}"
+OPENROSDE_PANE_STATE_FILE="${OPENROSDE_TEST_STATE_FILE}" bash -c "source '${HOME}/.bashrc'; source '${OPENROSDE_TEST_ROOT_DIR}/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash' rover_launch:rover_bringup_default_gazebo.launch" <&7 > "${OPENROSDE_TEST_WORK_DIR}/left/output" 2>&1 &
+OPENROSDE_TEST_SCRIPT_ID=$!
+printf l >&7
+openrosde-test-check "writes the state of its launch file" '"state": "running"' "$(openrosde-test-wait-for-text '"state": "running"' cat "${OPENROSDE_TEST_STATE_FILE}" | grep -o '"state": "[a-z]*"')"
+OPENROSDE_TEST_LAUNCH_ID="$(cat "/proc/${OPENROSDE_TEST_SCRIPT_ID}/task/${OPENROSDE_TEST_SCRIPT_ID}/children")"
+echo '{"state": "running", "process_id": 1, "process_start": 1}' > "${OPENROSDE_TEST_STATE_FILE}"
+kill -9 ${OPENROSDE_TEST_LAUNCH_ID}
+openrosde-test-wait-for-text "Ended with the exit code 137" cat "${OPENROSDE_TEST_WORK_DIR}/left/output" > /dev/null
+command -p sleep 0.5
+openrosde-test-check "leaves that file to the script of a new session once its launch file has ended" '1 {"state": "running", "process_id": 1, "process_start": 1}' "$(grep -c '^Ended with' "${OPENROSDE_TEST_WORK_DIR}/left/output") $(cat "${OPENROSDE_TEST_STATE_FILE}")"
+kill -9 "${OPENROSDE_TEST_SCRIPT_ID}" 2> /dev/null
 exec 7>&-
+
+# Check that the server of Gazebo on ROS 2, which outlives its launch file, counts as a simulator that is left.
+openrosde-test-check "knows the servers of Gazebo by their command lines" "True True True False" \
+  "$(PYTHONPATH="${OPENROSDE_TEST_ROOT_DIR}/cli" python3 -c "from openrosde_cli.state import SIMULATOR_PATTERN; print(*(bool(SIMULATOR_PATTERN.search(line)) for line in ('/opt/ros/lyrical/opt/gz_sim_vendor/libexec/gz/sim/gz-sim-main -s -r empty.sdf', 'gzserver world', 'ruby /usr/bin/gz sim -s', 'vim gz-sim-main.md')))")"
 
 ################################################################################
 

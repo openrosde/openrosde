@@ -136,16 +136,26 @@ function openrosde-ask-for-person () {
   fi
 }
 
-# Copy the output of a script to the standard error line by line, then print its last error alone.
+# Copy the output of a script to the standard error line by line, then print its last error alone, followed by what led to it: the first error, and the line before that one when a program such as Docker Compose failed there.
 function openrosde-print-last-error () {
-  local OPENROSDE_OUTPUT_LINE OPENROSDE_LAST_ERROR=""
+  local OPENROSDE_OUTPUT_LINE OPENROSDE_LAST_LINE="" OPENROSDE_FIRST_ERROR="" OPENROSDE_LAST_ERROR="" OPENROSDE_ERROR_CAUSE=""
   while IFS= read -r OPENROSDE_OUTPUT_LINE || [ -n "${OPENROSDE_OUTPUT_LINE}" ]; do
     printf '%s\n' "${OPENROSDE_OUTPUT_LINE}" >&2
     if [[ "${OPENROSDE_OUTPUT_LINE}" = "Error: "* ]]; then
+      if [ -z "${OPENROSDE_FIRST_ERROR}" ]; then
+        OPENROSDE_FIRST_ERROR="${OPENROSDE_OUTPUT_LINE}"
+        if [[ "${OPENROSDE_LAST_LINE,,}" =~ error|fail|denied|cannot|could\ not ]]; then
+          OPENROSDE_ERROR_CAUSE=" ${OPENROSDE_LAST_LINE}"
+        fi
+      fi
       OPENROSDE_LAST_ERROR="${OPENROSDE_OUTPUT_LINE}"
     fi
+    OPENROSDE_LAST_LINE="${OPENROSDE_OUTPUT_LINE}"
   done
-  printf '%s' "${OPENROSDE_LAST_ERROR}"
+  if [ "${OPENROSDE_FIRST_ERROR}" != "${OPENROSDE_LAST_ERROR}" ]; then
+    OPENROSDE_ERROR_CAUSE="${OPENROSDE_ERROR_CAUSE} ${OPENROSDE_FIRST_ERROR}"
+  fi
+  printf '%s' "${OPENROSDE_LAST_ERROR}${OPENROSDE_ERROR_CAUSE:+ The output before it says:${OPENROSDE_ERROR_CAUSE}}"
 }
 
 # Run an entry script with its arguments.

@@ -110,6 +110,7 @@ class SessionControl:
         """
         pane = self.find(name)
         if pane["state"] not in RUNNING_STATES:
+            self._refuse_lost_launches(pane["pane"])
             return pane
         if is_key_repeated:
             self.send_key(pane, "C-c")
@@ -126,6 +127,13 @@ class SessionControl:
         if not stopped:
             raise ControlError(f"{pane['pane']} did not stop within {STOP_TIMEOUT} seconds.")
         return stopped
+
+    def _refuse_lost_launches(self, *names):
+        """Raise an error while a launch file runs on without its pane, where no key reaches it any more, among the panes given by their names or all of them."""
+        lost = {name: process_ids for name, process_ids in self.reader.lost_launches.items() if not names or name in names}
+        if lost:
+            process_ids = " ".join(str(process_id) for ids in lost.values() for process_id in ids)
+            raise ControlError(f"The launch file of {', '.join(lost)} runs on without its pane, so stop it with 'docker exec {self.settings.container} kill -INT {process_ids}' first.")
 
     def is_interrupted(self, pane):
         """Tell whether the run of a pane got 'Ctrl+C' from here and runs on, such as a driver that hangs without a line in its log."""
@@ -146,6 +154,7 @@ class SessionControl:
         pane = self.find(name)
         if pane["state"] != "closed":
             raise ControlError(f"{pane['pane']} is {pane['state']}, not closed.")
+        self._refuse_lost_launches(pane["pane"])
         if run_command("tmux", "respawn-pane", "-k", "-t", pane["tmux_pane"]) is None:
             raise ControlError(f"'tmux' could not open the pane {pane['pane']} again.")
 
@@ -157,6 +166,8 @@ class SessionControl:
             self.stop(name, wait=False)
         for name in running[1:] + running[:1]:
             self.stop(name)
+        self.read()
+        self._refuse_lost_launches()
         # The shells of the panes would stay in the container, since the end of 'docker exec' does not end them, so end them while the dashboard, whose tab closes with the session, can still do it.
         script = "docker/openrosde-base/scripts/end-session-shells.bash"
         run_command("docker", "exec", self.settings.container, "bash", "-c", f'exec bash "${{OPENROSDE_CONTAINER_ROOT_DIR}}/{script}" "$1"', "bash", self.settings.session, timeout=10)

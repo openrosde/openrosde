@@ -46,11 +46,16 @@ function openrosde-print-json-string () {
 # Write the state given as argument to 'OPENROSDE_PANE_STATE_FILE', with the last run of the launch file: 'waiting' before the first one, 'running', 'finished', 'failed', or 'shell'.
 # The process ID, which the container shares with the host, and the start time of the process let a reader tell that this script is gone, even once another process takes its ID.
 # The file is written beside itself first, so that a reader never sees half of it.
+# A script that 'tmux kill-session' left behind leaves the file to the script of the new session, which has the same name, rather than hide what that one runs.
 function openrosde-write-pane-state () {
   local OPENROSDE_LAUNCH_ARG OPENROSDE_ARGS_JSON="" OPENROSDE_MODE_JSON=null OPENROSDE_PROCESS_STAT=""
   if [ -z "${OPENROSDE_PANE_STATE_FILE}" ]; then
     return 0
   fi
+  if [ "${OPENROSDE_PANE_STATE_WRITTEN}" = "true" ] && [ -f "${OPENROSDE_PANE_STATE_FILE}" ] && ! grep -qF "\"process_id\": $$," "${OPENROSDE_PANE_STATE_FILE}"; then
+    return 0
+  fi
+  OPENROSDE_PANE_STATE_WRITTEN=true
   for OPENROSDE_LAUNCH_ARG in "${OPENROSDE_LAUNCH_ARGS[@]}"; do
     OPENROSDE_ARGS_JSON="${OPENROSDE_ARGS_JSON}${OPENROSDE_ARGS_JSON:+, }$(openrosde-print-json-string "${OPENROSDE_LAUNCH_ARG}")"
   done
@@ -98,6 +103,7 @@ function openrosde-start-pane-log () {
 # The launch file runs in the process group of this script, without job control, so that both receive the key.
 # The state file stays with this script, so that no program that it starts writes there.
 export -n OPENROSDE_PANE_STATE_FILE
+OPENROSDE_PANE_STATE_WRITTEN=false
 OPENROSDE_LAUNCH_MODE=""
 OPENROSDE_RUN_COUNT=0
 OPENROSDE_RUN_START_TIME=""

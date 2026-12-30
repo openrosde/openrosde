@@ -18,11 +18,22 @@ if [ ! -r "/proc/$$/task/$$/children" ]; then
   exit 0
 fi
 
+# Tell whether the process given as argument is a shell at its prompt, by its command line, rather than Bash with a script of a person, which has no child either while it waits.
+function openrosde-is-prompt-shell () {
+  local OPENROSDE_SHELL_ARGS=()
+  mapfile -d '' -t OPENROSDE_SHELL_ARGS 2>/dev/null < "/proc/$1/cmdline"
+  case "${OPENROSDE_SHELL_ARGS[*]:1}" in
+    "" | "-i" | "-l" | "--login") return 0 ;;
+    "-i -c source "*"/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash"*) return 0 ;;
+  esac
+  return 1
+}
+
 # Print the process ID of every shell of the session given as argument that has no child, where the container may share the processes of the host.
 function openrosde-print-idle-shells () {
   local OPENROSDE_PROCESS_DIR OPENROSDE_PROCESS_CHILDREN
   for OPENROSDE_PROCESS_DIR in /proc/[0-9]*; do
-    if [ "$(cat "${OPENROSDE_PROCESS_DIR}/comm" 2>/dev/null)" != "bash" ] || ! grep -qzxF -- "OPENROSDE_PANE_SESSION=$1" "${OPENROSDE_PROCESS_DIR}/environ" 2>/dev/null; then
+    if [ "$(cat "${OPENROSDE_PROCESS_DIR}/comm" 2>/dev/null)" != "bash" ] || ! grep -qzxF -- "OPENROSDE_PANE_SESSION=$1" "${OPENROSDE_PROCESS_DIR}/environ" 2>/dev/null || ! openrosde-is-prompt-shell "${OPENROSDE_PROCESS_DIR#/proc/}"; then
       continue
     fi
     OPENROSDE_PROCESS_CHILDREN="$(cat "${OPENROSDE_PROCESS_DIR}"/task/*/children 2>/dev/null)"

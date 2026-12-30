@@ -41,7 +41,7 @@ ESCAPE_PATTERN = re.compile(rb"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|
 DEATH_PATTERN = re.compile(rb"\[(?:ERROR\] \[)?([\w./-]+-\d+)\](?::)? process has died \[pid \d+, exit code (-?\d+)")
 START_PATTERN = re.compile(rb"process\[([\w./-]+-\d+)\]: started with pid|\[INFO\] \[([\w./-]+-\d+)\]: process started with pid")
 REQUIRED_PATTERN = re.compile(rb"REQUIRED process \[([\w./-]+)\] has died!|process\[([\w./-]+)\] was required: shutting down")
-SIMULATOR_PATTERN = re.compile(r"(?:^|[/ ])(?:gzserver|gz sim)(?: |$)")
+SIMULATOR_PATTERN = re.compile(r"(?:^|[/ ])(?:gzserver|gz sim|gz-sim-main)(?: |$)")
 # The terminal shows 'Ctrl+C' as '^C', at the start of a line or right before the next line of the launch file, while a node may print the same in a sentence, such as 'To quit, press ^C'.
 INTERRUPTION_PATTERN = re.compile(rb"\] killing on exit|user interrupted with ctrl-c|(?:^|\r)\^C(?![ .,;:'\")])|\^C\[")
 
@@ -203,27 +203,24 @@ def is_launch_command(arguments):
     return names[:1] == ["roslaunch"] or names[:2] == ["ros2", "launch"]
 
 
-def find_outside_launches(pane_processes):
-    """Return the process IDs of the launch files that run on this machine outside the panes given by the process IDs of their scripts.
+def find_launches():
+    """Return the process IDs of the launch files that run on this machine, each with the set of its own process ID and those of its parents.
 
-    Such a launch file may drive a real robot unseen, as one that 'tmux kill-session' left in the container, one from a shell, the shell of a pane included, or one of another user.
     The containers share their processes with the host, and a machine without '/proc', such as a Mac, shows none.
     """
-    def is_in_pane(process_id):
+    def find_parents(process_id):
         while process_id > 1:
-            if process_id in pane_processes:
-                return True
+            yield process_id
             process_id = int(Path(f"/proc/{process_id}/stat").read_text(errors="replace").rpartition(") ")[2].split()[1])
-        return False
 
-    launches = []
+    launches = {}
     for path in Path("/proc").glob("[0-9]*"):
         try:
-            if is_launch_command((path / "cmdline").read_bytes().decode(errors="replace").split("\0")) and not is_in_pane(int(path.name)):
-                launches.append(int(path.name))
+            if is_launch_command((path / "cmdline").read_bytes().decode(errors="replace").split("\0")):
+                launches[int(path.name)] = set(find_parents(int(path.name)))
         except (OSError, ValueError, IndexError):  # The process has ended meanwhile.
             continue
-    return sorted(launches)
+    return dict(sorted(launches.items()))
 
 
 def find_left_simulators(container_id):
@@ -252,17 +249,35 @@ class SessionReader:
         self.logs = {}
         self.is_robot_session_open = False
         self.outside_launches = []
+        self.lost_launches = {}
 
     def read_session(self):
-        """Return the session, or None when it does not run, and remember whether another one drives a real robot, and which launch files run outside the sessions."""
+        """Return the session, or None when it does not run, and remember whether another one may drive a real robot, and which launch files run outside the panes.
+
+        Such a launch file may drive a real robot unseen, as one that 'tmux kill-session' left in the container, one from a shell, the shell of a pane included, or one of another user.
+        One whose pane is gone, such as after 'tmux kill-pane' or the end of its 'docker exec', counts too, and is remembered by the name of its pane when it belongs to this session.
+        """
         output = run_command("tmux", "list-sessions", "-F", "#{session_name}|#{session_created}|#{session_attached}|#{@openrosde-layout}|#{session_path}")
         rows = {row[0]: row[1:] for row in (line.split("|", 4) for line in (output or "").splitlines()) if len(row) == 5}
-        pane_files = [read_pane_file(path) for name, row in rows.items() for path in Path(row[3], ".openrosde", "sessions", name, "panes").glob("*.json")]
+        output = run_command("tmux", "list-panes", "-a", "-F", "#{session_name}|#{@openrosde-pane}|#{pane_dead}")
+        open_panes = {tuple(line.split("|")[:2]) for line in (output or "").splitlines() if not line.endswith("|1")}
         # A pane that runs no launch file of its own may hold a shell with one, which counts as outside.
-        self.outside_launches = find_outside_launches({
-            written["process_id"] for written in pane_files if written and written["state"] == "running" and is_process_alive(written["process_id"], written["process_start"])})
-        # A session of OpenRoSDE without a layout, such as one that still opens, may drive a real robot too.
-        self.is_robot_session_open = any(not is_simulation(row[2]) for name, row in rows.items() if name != self.settings.session and (row[2] or name.startswith("openrosde-")))
+        running = {}
+        for name, row in rows.items():
+            for path in Path(row[3], ".openrosde", "sessions", name, "panes").glob("*.json"):
+                written = read_pane_file(path)
+                if written and written["state"] == "running" and is_process_alive(written["process_id"], written["process_start"]):
+                    running[name, path.stem] = written
+        launches = find_launches()
+        pane_processes = {written["process_id"] for key, written in running.items() if key in open_panes}
+        self.outside_launches = [process_id for process_id, parents in launches.items() if parents.isdisjoint(pane_processes)]
+        lost_launches = {pane: [process_id for process_id, parents in launches.items() if written["process_id"] in parents]
+                         for (name, pane), written in running.items() if name == self.settings.session and (name, pane) not in open_panes}
+        self.lost_launches = {pane: process_ids for pane, process_ids in lost_launches.items() if process_ids}
+        # A session of OpenRoSDE without a layout, such as one that still opens, may drive a real robot too, and so may a launch file that needed a person in the layout of a simulation.
+        self.is_robot_session_open = any(
+            not is_simulation(row[2]) for name, row in rows.items() if name != self.settings.session and (row[2] or name.startswith("openrosde-"))
+        ) or any(needs_person(rows[name][2], pane, str(written.get("file")), written["mode"], False) for (name, pane), written in running.items() if name != self.settings.session)
         if not rows.get(self.settings.session, ("", "", ""))[2]:
             return None
         created, attached, layout, _ = rows[self.settings.session]
