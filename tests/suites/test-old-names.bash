@@ -1,0 +1,100 @@
+#!/bin/bash
+
+# This suite checks the names that OpenRoSDE used before 'ros1' and 'ros2' named what belongs to one version of ROS, which 'scripts/translate-old-names.bash' accepts until the next major release: the platforms, the setups, the settings, the shell commands, and the folder of the Catkin workspaces.
+# It uses the platforms 'foo-ros1' and 'foo-ros2' of one extension, the platform 'bar-ros2' that has no version on ROS 1, and a setup written before the new names.
+#
+# Usage: bash ./tests/run.bash test-old-names
+
+################################################################################
+
+# Load the helpers and create the scratch copy.
+source "${OPENROSDE_TEST_SOURCE_DIR}/tests/load-test-helpers.bash"
+openrosde-test-create-copy
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/.git"
+OPENROSDE_TEST_FOO_DIR="extensions/openrosde-platform-foo"
+OPENROSDE_TEST_LAB_DIR="extensions/my-lab"
+
+# Create the platform 'foo' on both versions of ROS, and the platform 'bar' on ROS 2 alone.
+openrosde-test-create-extension openrosde-platform-foo
+for OPENROSDE_TEST_PLATFORM_NAME in foo-ros1 foo-ros2 bar-ros2; do
+  openrosde-test-write-platform-template "${OPENROSDE_TEST_FOO_DIR}" "${OPENROSDE_TEST_PLATFORM_NAME}"
+  if [[ "${OPENROSDE_TEST_PLATFORM_NAME}" == *-ros2 ]]; then
+    printf '%s\n' "OPENROSDE_ROS_VERSION=2" "OPENROSDE_ROS_DISTRO=lyrical" >> "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/env/${OPENROSDE_TEST_PLATFORM_NAME}.env"
+  fi
+done
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros1/foo_catkin_ws/src" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros2/foo_colcon_ws/src"
+
+# Create a setup written before the new names, which runs the platform 'foo' and keeps its workspace in 'ros/'.
+openrosde-test-create-extension my-lab
+openrosde-test-write-setup-template "${OPENROSDE_TEST_LAB_DIR}" my-lab-foo-bench foo ""
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_LAB_DIR}/ros/my_lab_catkin_ws/src"
+
+################################################################################
+
+# Check the switch to a platform and to a setup by the old name, which selects ROS 1, with a warning.
+for OPENROSDE_TEST_SWITCH_SCRIPT in SWITCH-ROBOT-PLATFORM.bash SWITCH-ROBOT-SETUP.bash; do
+  openrosde-test-run bash "./${OPENROSDE_TEST_SWITCH_SCRIPT}" foo
+  openrosde-test-check "switches from the old name to the platform on ROS 1 with '${OPENROSDE_TEST_SWITCH_SCRIPT}'" \
+    "0 same" \
+    "${OPENROSDE_TEST_EXIT_CODE} $(cmp -s "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/env/foo-ros1.env" "${OPENROSDE_TEST_ROOT_DIR}/.env.custom" && echo same)"
+  openrosde-test-check "warns once about the old name with '${OPENROSDE_TEST_SWITCH_SCRIPT}'" \
+    "1" \
+    "$(echo "${OPENROSDE_TEST_OUTPUT}" | grep -cxF "Warning: 'foo' is now named 'foo-ros1', so use that name before the next major release of OpenRoSDE.")"
+done
+openrosde-test-run bash ./SWITCH-ROBOT-PLATFORM.bash foo-ros2
+openrosde-test-check "switches to a name of today without a warning" \
+  "0 same 0" \
+  "${OPENROSDE_TEST_EXIT_CODE} $(cmp -s "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/env/foo-ros2.env" "${OPENROSDE_TEST_ROOT_DIR}/.env.custom" && echo same) $(echo "${OPENROSDE_TEST_OUTPUT}" | grep -c "is now named")"
+
+# Check that a name without a version never selects ROS 2, even when the robot has no platform on ROS 1.
+openrosde-test-run bash ./SWITCH-ROBOT-PLATFORM.bash bar
+openrosde-test-check "refuses the name of a robot that runs on ROS 2 alone, and keeps the selected platform" \
+  "$(printf '%s\n' "status 1 same" "Error: Platform 'bar' not found.")" \
+  "$(echo "status ${OPENROSDE_TEST_EXIT_CODE} $(cmp -s "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/env/foo-ros2.env" "${OPENROSDE_TEST_ROOT_DIR}/.env.custom" && echo same)"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error')"
+
+################################################################################
+
+# Check a setup written before the new names, which still runs on ROS 1 with its workspace in 'ros/'.
+openrosde-test-run bash ./SWITCH-ROBOT-SETUP.bash my-lab-foo-bench
+openrosde-test-check "switches to a setup that calls its platform by the old name" \
+  "0" \
+  "${OPENROSDE_TEST_EXIT_CODE}"
+openrosde-test-check "resolves the platform, the setup, and the workspaces of that setup, with 'ros/' after 'ros1/'" \
+  "$(printf '%s\n' "platform: foo-ros1" "setup: my-lab-foo-bench" "workspaces: ./ros1/openrosde_catkin_ws ./${OPENROSDE_TEST_FOO_DIR}/ros1/foo_catkin_ws ./${OPENROSDE_TEST_LAB_DIR}/ros/my_lab_catkin_ws ./ros1/user_catkin_ws")" \
+  "$(openrosde-test-print-paths | grep -E '^(platform|setup|workspaces):')"
+
+################################################################################
+
+# Check the settings of a '.env.custom' written before the new names, which keep their values under the names of today.
+openrosde-test-write-file .env.custom \
+  "OPENROSDE_ROBOT_PLATFORM=foo" \
+  "OPENROSDE_ROBOT_SETUP=foo" \
+  "OPENROSDE_ROS_MASTER_HOSTNAME=foo-robot.local" \
+  "OPENROSDE_ROS_CLIENT_IP=192.0.2.10" \
+  "OPENROSDE_ROS_DOMAIN_ID=30"
+openrosde-test-run bash -c 'source ./scripts/load-openrosde-env.bash test 2> warnings.txt > /dev/null; echo "${OPENROSDE_ROBOT_PLATFORM} ${OPENROSDE_ROS_REMOTE_HOSTNAME} ${OPENROSDE_ROS1_CLIENT_IP} ${OPENROSDE_ROS2_DOMAIN_ID}"; grep -c "is now named" warnings.txt'
+openrosde-test-check "reads the old settings under their names of today, with one warning for each and one for the platform" \
+  "$(printf '%s\n' "foo-ros1 foo-robot.local 192.0.2.10 30" "4")" \
+  "${OPENROSDE_TEST_OUTPUT}"
+echo "OPENROSDE_ROS_REMOTE_HOSTNAME=localhost" >> "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"
+openrosde-test-run bash -c 'source ./scripts/load-openrosde-env.bash test > /dev/null 2>&1; echo "${OPENROSDE_ROS_REMOTE_HOSTNAME}"'
+openrosde-test-check "prefers the setting of today when a file sets both" \
+  "localhost" \
+  "${OPENROSDE_TEST_OUTPUT}"
+
+################################################################################
+
+# Check the shell commands of the container by their old names, which call the commands of today with a warning.
+openrosde-test-select-template "${OPENROSDE_TEST_FOO_DIR}/env/foo-ros1.env"
+for OPENROSDE_TEST_COMMAND_VERB in source build reset; do
+  openrosde-test-run bash -c 'export OPENROSDE_CONTAINER_ROOT_DIR="${PWD}" OPENROSDE_DOCKER_IMAGE_VERSION=def5678; source ./docker/openrosde-base/scripts/initialize-bash-shell.bash > /dev/null 2>&1; eval "openrosde-$1-ros-workspaces () { echo \"ran $1\"; }"; "openrosde-$1-catkin-workspaces"' test "${OPENROSDE_TEST_COMMAND_VERB}"
+  openrosde-test-check "runs 'openrosde-${OPENROSDE_TEST_COMMAND_VERB}-ros-workspaces' by its old name" \
+    "$(printf '%s\n' "Warning: 'openrosde-${OPENROSDE_TEST_COMMAND_VERB}-catkin-workspaces' is now named 'openrosde-${OPENROSDE_TEST_COMMAND_VERB}-ros-workspaces', so use that name before the next major release of OpenRoSDE." "ran ${OPENROSDE_TEST_COMMAND_VERB}")" \
+    "${OPENROSDE_TEST_OUTPUT}"
+done
+
+################################################################################
+
+# Remove the scratch copy and print the result.
+openrosde-test-remove-copy
+openrosde-test-finish-suite

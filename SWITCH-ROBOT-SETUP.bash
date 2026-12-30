@@ -48,6 +48,9 @@ fi
 
 ################################################################################
 
+# Take a setup by its name of before 'ros1' and 'ros2' too, such as 'ur5e' for 'ur5e-ros1', until the next major release.
+set -- "$(openrosde-translate-requested-name "$1")"
+
 # Verify the setup is one of the available setups.
 if ! echo "${OPENROSDE_AVAILABLE_SETUP_NAMES}" | grep -qxF "$1"; then
   echo "Error: Setup '$1' not found."
@@ -97,7 +100,10 @@ fi
 ################################################################################
 
 # Check that the platform of the setup and every name of its 'OPENROSDE_ROBOT_EXTENSIONS' resolve, now that its repositories are cloned, so that a missing one fails here rather than later in Docker Compose or Catkin.
+# The platform may still have its name of before 'ros1' and 'ros2', which the loader translates from the templates of the repositories, so it reads them again now that they are all cloned.
+source "${OPENROSDE_ROOT_DIR}/scripts/load-extension-paths.bash" "${OPENROSDE_ROOT_DIR}"
 OPENROSDE_SETUP_PLATFORM_NAME="$(source "${OPENROSDE_SETUP_ENV_FILE}" > /dev/null 2>&1; echo "${OPENROSDE_ROBOT_PLATFORM}")"
+OPENROSDE_SETUP_PLATFORM_NAME="$(openrosde-translate-platform-name "${OPENROSDE_SETUP_PLATFORM_NAME}")"
 OPENROSDE_SETUP_EXTENSION_NAMES="$(source "${OPENROSDE_SETUP_ENV_FILE}" > /dev/null 2>&1; echo "${OPENROSDE_ROBOT_EXTENSIONS}")"
 if ! bash "${OPENROSDE_ROOT_DIR}/scripts/list-robot-platforms.bash" 2>/dev/null | grep -qxF "${OPENROSDE_SETUP_PLATFORM_NAME}"; then
   echo "Error: Platform '${OPENROSDE_SETUP_PLATFORM_NAME}' of setup '$1' is not found, so the setup stays unchanged."

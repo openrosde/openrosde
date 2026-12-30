@@ -29,6 +29,10 @@ fi
 
 ################################################################################
 
+# Take a platform by its name of before 'ros1' and 'ros2' too, such as 'ur5e' for 'ur5e-ros1', until the next major release.
+source "${OPENROSDE_ROOT_DIR}/scripts/load-extension-paths.bash" "${OPENROSDE_ROOT_DIR}"
+set -- "$(openrosde-translate-requested-name "$1")"
+
 # Verify the platform is one of the available platforms.
 if ! echo "${OPENROSDE_AVAILABLE_PLATFORM_NAMES}" | grep -qxF "$1"; then
   echo "Error: Platform '$1' not found."
