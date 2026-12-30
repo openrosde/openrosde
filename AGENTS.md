@@ -627,7 +627,7 @@ Then list a public platform in the files of this repository that name the public
   Every test job needs it, so no check of an extension runs before it passes.
 - Every artifact expires, the logs of a failed test and the reports of the converter after a week.
 - Docker images are pushed to `OPENROSDE_DOCKER_REGISTRY`, `ghcr.io/openrosde/` by default, which serves them to anyone without a token, so never write a registry token in a script.
-- Image traceability: each image embeds `OPENROSDE_DOCKER_IMAGE_VERSION` from the Dockerfile's Git commit hash, and the labels `org.opencontainers.image.revision` and `org.opencontainers.image.source`.
+- Image traceability: each base image and each image of a platform embeds `OPENROSDE_DOCKER_IMAGE_VERSION` from the Dockerfile's Git commit hash, which the layers above keep, and the labels `org.opencontainers.image.revision` and `org.opencontainers.image.source`.
 
 <!-- shared-conventions:start -->
 

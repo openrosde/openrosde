@@ -91,6 +91,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The shell of the container reads the repository of the platform, whose owner is the user of the machine, where Git refused it with an error at every start of a shell (#31).
 - The CI fails when a platform that it pins is missing, where some test suites skipped it and passed (#31).
 - A launch argument whose value holds spaces or quotes, such as `names:="['left', 'right']"`, reaches its launch file in one piece from a pane file and from `RUN-DOCKER-CONTAINER.bash`, where the shell of the container split it again, and `ci/check-launch-files.bash` reads it the same way (#31).
+- `RUN-DOCKER-CONTAINER.bash` refuses to enter the container of a session that runs another setup, whose new shell took the address of the robot selected now (#31).
+- The shell of the container finds the address for `ROS_IP` on a network whose route has no metric, such as a VPN, where it announced the address of `docker0` (#31).
+- The shell of the container names the version of the platform image and tells when a newer one is available, where it compared the commit of the user overlay (#31).
+- `openrosde-build-ros-workspaces` leaves the workspaces that the shell already sourced out of a build on ROS 2, where the shared workspace also sourced the platform built on top of it (#31).
+- `ci/check-no-motion.bash` refuses the bringup of a real robot with `openrosde bringup` or its scripts, and a command that a Python script gives as a list (#31).
 
 ## [3.0.0] - 2026-10-16
 
