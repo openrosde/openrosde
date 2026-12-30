@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 
-"""Check that a FlexBE state follows its goal, cancels it, and gives it up when the action server died.
+"""Check that a FlexBE state follows its goal, cancels it, and gives it up when its action server is gone.
 
-It serves the action '/openrosde_ci/count' in a process of its own, whose goals only wait, and sends goals through 'ActionGoal' of 'openrosde_flexbe_states', as the states of the platforms do.
+It serves two actions of its own, whose goals only wait, each in a process that it can stop, and sends goals through 'ActionGoal' of 'openrosde_flexbe_states', as the states of the platforms do.
 Nothing moves.
 
 Usage: python3 ./ci/check-flexbe-goals.py
 """
 
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -16,13 +17,19 @@ import time
 
 import rclpy
 from example_interfaces.action import Fibonacci
-from flexbe_core.proxy import initialize_proxies
+from flexbe_core.core.ros_state import RosState
 from openrosde_flexbe_states.action_goal import ActionGoal
 from rclpy.action import ActionServer, CancelResponse
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 
+# Action whose server dies, and action whose server falls silent, as one on a robot whose network is gone.
 ACTION = "/openrosde_ci/count"
+SILENT_ACTION = "/openrosde_ci/count_silently"
+
+# Seconds of a goal that only a cancel ends, and of one whose first cancel the server refuses.
+ENDLESS = 90
+STUBBORN = 91
 
 # Seconds that a step may take beyond the time that it needs.
 MARGIN = 5.0
@@ -31,10 +38,11 @@ MARGIN = 5.0
 LEASE_TIME = 20.0
 
 
-def serve():
-    """Serve the action, whose goals last as many seconds as they ask for."""
+def serve(action):
+    """Serve an action, whose goals last as many seconds as they ask for."""
     rclpy.init()
     node = rclpy.create_node("openrosde_ci_flexbe_goals_server")
+    refused_goals = set()
 
     def wait_for_end(goal):
         end = time.monotonic() + goal.request.order
@@ -46,33 +54,42 @@ def serve():
         goal.succeed()
         return Fibonacci.Result()
 
-    ActionServer(node, Fibonacci, ACTION, wait_for_end, cancel_callback=lambda _: CancelResponse.ACCEPT, callback_group=ReentrantCallbackGroup())
-    executor = MultiThreadedExecutor(num_threads=4)
+    def answer_cancel(goal):
+        if goal.request.order == STUBBORN and bytes(goal.goal_id.uuid) not in refused_goals:
+            refused_goals.add(bytes(goal.goal_id.uuid))
+            return CancelResponse.REJECT
+        return CancelResponse.ACCEPT
+
+    ActionServer(node, Fibonacci, action, wait_for_end, cancel_callback=answer_cancel, callback_group=ReentrantCallbackGroup())
+    executor = MultiThreadedExecutor(num_threads=6)
     executor.add_node(node)
     executor.spin()
 
 
-def start_server(client_node):
-    """Start the server, and wait until its action is there."""
-    server = subprocess.Popen([sys.executable, __file__, "--serve"])
-    end = time.monotonic() + 30
-    while time.monotonic() < end and not client_node.count_publishers(ACTION + "/_action/status"):
-        time.sleep(0.05)
-    return server
-
-
-def follow(goal, seconds, limit):
-    """Send a goal of some seconds as a state does, and return how long it ran, or nothing when it did not end in time."""
-    goal.start()
+def wait_until(condition, limit):
+    """Wait until a condition holds, and return the seconds that it took, or nothing when it did not hold in time."""
     start = time.monotonic()
-    while not goal.is_ready():
-        time.sleep(0.05)
-    goal.send(Fibonacci.Goal(order=seconds))
-    while goal.is_running():
+    while not condition():
         if time.monotonic() - start > limit:
             return None
         time.sleep(0.05)
     return time.monotonic() - start
+
+
+def start_server(client_node, action):
+    """Start the server of an action, and wait until it is there."""
+    servers = client_node.count_publishers(action + "/_action/status")
+    server = subprocess.Popen([sys.executable, __file__, "--serve", action])
+    wait_until(lambda: client_node.count_publishers(action + "/_action/status") > servers, 30)
+    return server
+
+
+def send(goal, seconds):
+    """Send a goal of some seconds, as a state does, and return how long it had to wait for the one before."""
+    goal.start()
+    waited = wait_until(goal.is_ready, 60)
+    goal.send(Fibonacci.Goal(order=seconds))
+    return waited
 
 
 def main():
@@ -81,42 +98,80 @@ def main():
     executor = MultiThreadedExecutor(num_threads=4)
     executor.add_node(node)
     threading.Thread(target=executor.spin, daemon=True).start()
-    initialize_proxies(node)
+    RosState.initialize_ros(node)
     failures = 0
 
-    def report(is_right, text):
+    def report(is_right, text, seconds=None):
         nonlocal failures
-        print("  %s  %s" % ("ok  " if is_right else "FAIL", text), flush=True)
+        print("  %s  %s%s" % ("ok  " if is_right else "FAIL", text, "" if seconds is None else " (%.1f s)" % seconds), flush=True)
         failures += not is_right
 
-    server = start_server(node)
+    def ends(goal, limit):
+        return wait_until(lambda: not goal.is_running(), limit)
+
+    servers = [start_server(node, ACTION), start_server(node, SILENT_ACTION)]
     try:
-        # Two states of a behavior share the client of their action, so check with two goals.
-        first, second = ActionGoal(ACTION, Fibonacci), ActionGoal(ACTION, Fibonacci)
-        seconds = follow(first, 1, 1 + MARGIN)
-        report(seconds is not None and first.has_succeeded(), "follows a goal until the server reaches it")
+        first, second, silent = ActionGoal(ACTION, Fibonacci), ActionGoal(ACTION, Fibonacci), ActionGoal(SILENT_ACTION, Fibonacci)
 
-        follow(first, 60, 1)
+        # Two states that run in parallel each follow their own goal.
+        send(first, 3)
+        send(second, 1)
+        seconds = ends(second, 1 + MARGIN)
+        report(seconds is not None and second.has_succeeded() and first.is_running(), "follows the goals of two states in parallel, and ends the shorter one first", seconds)
+        ends(first, 3 + MARGIN)
+        report(first.has_succeeded(), "follows a goal until the server reaches it")
+
+        send(first, ENDLESS)
+        wait_until(lambda: first.get_status_string() == "ACCEPTED", MARGIN)
         first.cancel()
-        seconds = follow(second, 1, 1 + 2 * MARGIN)
-        report(seconds is not None and seconds < 1 + MARGIN and second.has_succeeded(), "cancels a goal, and sends the next one once it has ended")
+        seconds = send(second, 1)
+        report(first.get_status_string() == "CANCELED" and seconds < ActionGoal.PREVIOUS_GOAL_TIMEOUT, "sends the next goal once the canceled one has ended", seconds)
+        ends(second, 1 + MARGIN)
 
-        # A server that ends in order ends its goals too, so only one that dies leaves a goal behind.
-        threading.Timer(1, server.kill).start()
-        seconds = follow(first, 60, 1 + LEASE_TIME + ActionGoal.LOST_SERVER_TIMEOUT + MARGIN)
-        report(seconds is not None and not first.has_succeeded(), "gives up a goal whose server died (%s)" % ("never" if seconds is None else "%.1f s after" % (seconds - 1)))
+        send(first, ENDLESS)
         first.cancel()
+        seconds = send(second, 1)
+        report(first.get_status_string() == "CANCELED" and seconds < ActionGoal.PREVIOUS_GOAL_TIMEOUT, "cancels a goal that the server had not accepted yet", seconds)
+        ends(second, 1 + MARGIN)
 
-        server.wait()
-        server = start_server(node)
-        seconds = follow(second, 1, 1 + 2 * MARGIN)
-        report(seconds is not None and second.has_succeeded(), "reaches the next goal once the server is back")
+        send(first, STUBBORN)
+        wait_until(lambda: first.get_status_string() == "ACCEPTED", MARGIN)
+        first.cancel()
+        seconds = send(second, 1)
+        report(first.get_status_string() == "CANCELED" and seconds > ActionGoal.CANCEL_PERIOD / 2, "cancels a goal again when the server refused it", seconds)
+        ends(second, 1 + MARGIN)
+
+        # A server that ends in order ends its goals too, so only one that dies or falls silent leaves a goal behind.
+        # The new server is there long before ROS notices that the old one died.
+        send(first, ENDLESS)
+        send(silent, ENDLESS)
+        wait_until(lambda: first.get_status_string() == silent.get_status_string() == "ACCEPTED", MARGIN)
+        servers[0].kill()
+        servers[1].send_signal(signal.SIGSTOP)
+        servers[0].wait()
+        servers.append(start_server(node, ACTION))
+        limit = LEASE_TIME + ActionGoal.LOST_SERVER_TIMEOUT + MARGIN
+        seconds = wait_until(lambda: not first.is_running() and not silent.is_running(), limit)
+        report(first.get_status_string() == "LOST", "gives up a goal whose server died, although a new one is there", seconds)
+        report(silent.get_status_string() == "LOST", "gives up a goal whose server fell silent", seconds)
+        first.cancel()
+        silent.cancel()
+        waited = send(second, 1)
+        ends(second, 1 + MARGIN)
+        report(second.has_succeeded(), "reaches the next goal of the new server", waited)
+
+        servers[1].send_signal(signal.SIGCONT)
+        # Its answer to the cancel tells that the goal ends, while the result itself can be lost before both sides have found each other again.
+        silent_goal = silent._goal  # pylint: disable=protected-access
+        seconds = wait_until(lambda: not silent_goal.needs_cancel(), 4 * MARGIN)
+        report(seconds is not None, "cancels the goal given up once its server is back", seconds)
     finally:
-        server.kill()
+        for server in servers:
+            server.kill()
     print("The check of the goals of FlexBE passed." if not failures else "The check of the goals of FlexBE failed %d times." % failures, flush=True)
     # The threads of the executor still run, and nothing is left to save.
     os._exit(1 if failures else 0)
 
 
 if __name__ == "__main__":
-    serve() if sys.argv[1:] == ["--serve"] else main()
+    serve(sys.argv[2]) if sys.argv[1:2] == ["--serve"] else main()

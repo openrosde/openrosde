@@ -57,14 +57,23 @@ class SrdfStateToMoveit(EventState):
             raise ValueError("The 'speed_scaling' of '%s' is %s, which is not above 0 and up to 1." % (config_name, speed_scaling))
         self._speed_scaling = float(speed_scaling)
         self._enter_time = 0.0
+        self._outcome = None
         self._goal = ActionGoal(self._action_topic, MoveGroup)
         self._subscriber = ProxySubscriberCached({self._srdf_topic: String}, qos=QOS_LATCH, inst_id=id(self))
 
     def on_enter(self, userdata):
         self._enter_time = time.monotonic()
+        self._outcome = None
         self._goal.start()
 
     def execute(self, userdata):
+        """Return the outcome of the state, which stays the same until the state starts again, so that nothing moves the robot while an operator decides about it."""
+        if self._outcome is None:
+            self._outcome = self._follow_goal(userdata)
+        return self._outcome
+
+    def _follow_goal(self, userdata):
+        """Send the pose, wait until MoveIt is done with it, and return the outcome then."""
         if not self._goal.is_sent:
             return self._send_goal(userdata)
         if self._goal.is_running():
@@ -73,7 +82,7 @@ class SrdfStateToMoveit(EventState):
         error_code = result.error_code.val if result is not None else None
         if self._goal.has_succeeded() and error_code == MoveItErrorCodes.SUCCESS:
             return 'reached'
-        Logger.logwarn("MoveIt did not bring '%s' to '%s': %s, with the error code %s" % (self._move_group, self._config_name, self._goal.get_status_string(), error_code))
+        Logger.logwarn("MoveIt did not bring '%s' to '%s': %s, with the error code %s", self._move_group, self._config_name, self._goal.get_status_string(), error_code)
         return 'control_failed' if error_code == MoveItErrorCodes.CONTROL_FAILED else 'planning_failed'
 
     def _send_goal(self, userdata):
@@ -84,12 +93,12 @@ class SrdfStateToMoveit(EventState):
         if srdf is None:
             if time.monotonic() - self._enter_time < self.SRDF_TIMEOUT:
                 return None
-            Logger.logwarn("No SRDF arrived on '%s' in %d seconds." % (self._srdf_topic, self.SRDF_TIMEOUT))
+            Logger.logwarn("No SRDF arrived on '%s' in %d seconds.", self._srdf_topic, self.SRDF_TIMEOUT)
             return 'param_error'
         try:
             robot_name, move_group, joints = self._find_pose(srdf.data)
         except (ElementTree.ParseError, KeyError, LookupError, ValueError) as error:
-            Logger.logwarn("The SRDF of '%s' does not give the pose '%s': %s" % (self._srdf_topic, self._config_name, error))
+            Logger.logwarn("The SRDF of '%s' does not give the pose '%s': %s", self._srdf_topic, self._config_name, error)
             return 'param_error'
 
         self._move_group = move_group
@@ -117,7 +126,7 @@ class SrdfStateToMoveit(EventState):
         try:
             self._goal.send(goal)
         except Exception as error:  # pylint: disable=broad-except
-            Logger.logwarn("Could not send the pose '%s' to '%s': %s" % (self._config_name, self._action_topic, error))
+            Logger.logwarn("Could not send the pose '%s' to '%s': %s", self._config_name, self._action_topic, error)
             return 'planning_failed'
         return None
 
@@ -138,7 +147,8 @@ class SrdfStateToMoveit(EventState):
         self._goal.cancel()
 
     def on_resume(self, userdata):
-        self.on_enter(userdata)
+        if self._outcome is None:
+            self.on_enter(userdata)
 
     def on_stop(self):
         self._goal.cancel()

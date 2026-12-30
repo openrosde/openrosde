@@ -22,6 +22,7 @@
   <exec_depend>flexbe_core</exec_depend>
   <exec_depend>moveit_msgs</exec_depend>
   <exec_depend>nav2_msgs</exec_depend>
+  <exec_depend>rclpy</exec_depend>
   <exec_depend>std_msgs</exec_depend>
 
   <export>
