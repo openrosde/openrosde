@@ -230,7 +230,7 @@ class Dashboard:
     def refresh(self):
         session = self.reader.read_session()
         panes = self.reader.read_panes(session["layout"]) if session else []
-        self.state = build_state(self.settings, session, panes, self.probes["container"], self.probes["rosbridge"], self.probes["machine"])
+        self.state = build_state(self.settings, session, panes, self.probes["container"], self.probes["rosbridge"], self.probes["machine"], self.reader.outside_launches)
         self.warnings = list_warnings(self.state)
         self.selected = min(self.selected, max(0, len(panes) - 1))
         if self.publisher and session:
@@ -373,7 +373,10 @@ class Dashboard:
         elif key in ("l", "r"):
             self._start(pane, {"l": "local", "r": "remote"}[key])
         elif key == "s":
-            if pane["state"] in RUNNING_STATES:
+            if pane["state"] == "stopping":
+                if self._ask(f"{pane['pane']} seems to stop already. Type 'yes' to press Ctrl+C once more:", "yes"):
+                    self._run(lambda: self.control.stop(pane["pane"], wait=False, is_key_repeated=True), f"{pane['pane']} got Ctrl+C once more.")
+            elif pane["state"] in RUNNING_STATES:
                 self._run(lambda: self.control.stop(pane["pane"], wait=False), f"{pane['pane']} stops.")
             else:
                 self.message = f"{pane['pane']} does not run."

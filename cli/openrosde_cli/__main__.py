@@ -2,15 +2,17 @@
 
 import argparse
 import json
+import os
 import re
 import sys
 
 from .control import ControlError, SessionControl
 from .dashboard import Dashboard
 from .doctor import run_checks
-from .state import STATE_MARKS, Settings, is_simulation, list_warnings, read_state
+from .state import STATE_MARKS, SessionReader, Settings, is_simulation, list_warnings, read_state
 
 SCHEMA_VERSION = 1
+LOG_TAIL_BYTES = 8 << 20
 CONTROL_PATTERN = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-_])|[\x00-\x08\x0b-\x1f\x7f]")
 
 
@@ -116,9 +118,11 @@ def close_session(options, settings):
 
 def show_logs(options, settings):
     pane = SessionControl(settings).find(options.launch)
-    log_path = settings.root_dir / pane["log"]
     try:
-        text = log_path.read_text(errors="replace")
+        with open(settings.root_dir / pane["log"], "rb") as log_file:
+            # Read the end alone, since the log of a run of days can fill the memory.
+            log_file.seek(max(0, log_file.seek(0, os.SEEK_END) - LOG_TAIL_BYTES))
+            text = log_file.read().decode(errors="replace")
     except OSError:
         text = ""
     lines = [CONTROL_PATTERN.sub("", line) for line in text.replace("\r\n", "\n").split("\n")]
@@ -158,12 +162,38 @@ def report_script(options, settings):
     return options.exit_code
 
 
+def print_outside_launches(options, settings):
+    """Print the process IDs of the launch files that run outside the sessions, for 'openrosde' itself."""
+    reader = SessionReader(settings)
+    reader.read_session()
+    print(*reader.outside_launches)
+    return 0
+
+
+def parse_count(text):
+    """Return a number of lines, from one."""
+    if not text.isdigit() or int(text) == 0:
+        raise argparse.ArgumentTypeError(f"'{text}' is no number of lines")
+    return int(text)
+
+
+class Parser(argparse.ArgumentParser):
+    """A parser that answers a wrong usage in JSON too."""
+
+    def error(self, message):
+        if "--json" in sys.argv[1:]:
+            print_answer(self.prog.partition(" ")[2] or None, error={"code": 2, "message": f"{message[:1].upper()}{message[1:]}, and 'openrosde help' lists what it takes."})
+        else:
+            print(f"Error: {message}, and 'openrosde help' lists what it takes.", file=sys.stderr)
+        sys.exit(2)
+
+
 def main():
-    parser = argparse.ArgumentParser(prog="openrosde", allow_abbrev=False)
+    parser = Parser(prog="openrosde", allow_abbrev=False)
     parser.add_argument("--json", action="store_true")
     commands = parser.add_subparsers(dest="command", required=True)
     for name, function in (("status", show_status), ("doctor", show_doctor), ("dashboard", show_dashboard), ("start", start_launch), ("restart", start_launch), ("stop", stop_launch), ("close", close_session),
-                           ("logs", show_logs), ("list", print_list), ("report", report_script)):
+                           ("logs", show_logs), ("list", print_list), ("report", report_script), ("outside-launches", print_outside_launches)):
         command = commands.add_parser(name, allow_abbrev=False)
         command.set_defaults(function=function)
         if name == "dashboard":
@@ -175,7 +205,7 @@ def main():
         if name in ("start", "restart"):
             command.add_argument("--remote", action="store_true")
         elif name == "logs":
-            command.add_argument("--lines", type=int, default=100)
+            command.add_argument("--lines", type=parse_count, default=100)
         elif name == "list":
             command.add_argument("kind", choices=("platforms", "setups", "layouts", "launches"))
         elif name == "report":

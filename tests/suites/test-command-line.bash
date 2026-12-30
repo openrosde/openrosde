@@ -30,6 +30,7 @@ case "$1 $2" in
   "ps "*) echo "openrosde-rover-test-1" ;;
   "inspect --format") if [ "$3" = "{{.State.Running}}" ]; then echo true; else echo "running|2026-10-12T00:00:00Z|sha256:one"; fi ;;
   "image inspect") echo "sha256:one" ;;
+  "compose "*) [ ! -f "${OPENROSDE_TEST_COMMAND_LOG%/*}/slow-container" ] || command -p sleep 1 ;;
   "exec "*)
     shift
     while [ "${1:0:1}" = "-" ]; do
@@ -52,6 +53,7 @@ echo "roslaunch $*" >> "${OPENROSDE_TEST_COMMAND_LOG}"
 trap 'echo "[driver-1] killing on exit"; exit 0' INT
 echo $'\e[1mprocess[driver-1]: started with pid [101]\e[0m'
 echo "Press ^C to quit."
+echo "To quit, press ^C"
 case "$2" in
   *broken*) echo "The robot 'rover' is missing." ; exit 3 ;;
   *moveit*) echo $'\e[31m[planner-2] process has died [pid 102, exit code -6, cmd /opt/planner].\e[0m' ;;
@@ -111,8 +113,12 @@ openrosde-test-check "answers with the exit code 3 when the selected platform is
 # Check the commands that call the entry scripts.
 openrosde-test-run bash ./openrosde switch rover
 openrosde-test-check "switches the setup" "0 OPENROSDE_ROBOT_SETUP=rover" "${OPENROSDE_TEST_EXIT_CODE} $(grep '^OPENROSDE_ROBOT_SETUP=' "${OPENROSDE_TEST_ROOT_DIR}/.env.custom")"
-openrosde-test-run bash ./openrosde switch absent --json
-openrosde-test-check "answers a failed script in JSON" "1" "${OPENROSDE_TEST_EXIT_CODE}"
+openrosde-test-run bash -c "bash ./openrosde switch absent --json 2> /dev/null"
+openrosde-test-check "answers a failed script in JSON" "1 False 1" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-json "answer['ok'], answer['error']['code']" | tr -d '(,)')"
+for OPENROSDE_TEST_WRONG_USAGE in "start --json" "status extra --json" "logs robot.1 --lines 0 --json" "logs robot.1 --lines -5 --json" "status --json --project"; do
+  openrosde-test-run bash ./openrosde ${OPENROSDE_TEST_WRONG_USAGE}
+  openrosde-test-check "answers 'openrosde ${OPENROSDE_TEST_WRONG_USAGE}' in JSON, as a wrong usage" "2 False 2" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-json "answer['ok'], answer['error']['code']" | tr -d '(,)')"
+done
 openrosde-test-run bash ./openrosde list layouts
 openrosde-test-check "lists the layouts" "$(printf '%s\n' default-gazebo default-realworld)" "${OPENROSDE_TEST_OUTPUT}"
 openrosde-test-run bash ./openrosde list layouts --json
@@ -203,7 +209,34 @@ openrosde-test-run bash ./openrosde start robot.1 --remote --project test --json
 openrosde-test-check "refuses a start in the remote mode without a person" "5 5" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-json "answer['error']['code']")"
 openrosde-test-run bash ./openrosde start user.1 --project test
 openrosde-test-check "refuses a start in the window of the user without a person" "5" "${OPENROSDE_TEST_EXIT_CODE}"
+tmux rename-window -t "=openrosde-rover-test:user" mine
+openrosde-test-run bash ./openrosde start user.1 --project test
+openrosde-test-check "refuses it too once a person has renamed the window" "5" "${OPENROSDE_TEST_EXIT_CODE}"
+tmux rename-window -t "=openrosde-rover-test:mine" user
 openrosde-test-check "leaves both at their prompt" "$(printf '%s\n' "robot.1 finished local" "user.1 waiting None")" "$(openrosde-test-print-states | grep -e '^robot.1' -e '^user.1')"
+
+# Refuse a start beside a launch file that no session shows, such as the driver of a robot that runs on after 'tmux kill-session'.
+bash "${OPENROSDE_TEST_STUB_DIR}/roslaunch" rover_launch rover_bringup_default_realworld.launch > /dev/null 2>&1 &
+OPENROSDE_TEST_LAUNCH_ID=$!
+command -p sleep 0.5
+openrosde-test-run bash ./openrosde start robot.1 --project test
+openrosde-test-check "refuses a start in a simulation beside a launch file outside the sessions" "5 robot.1 finished local" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-states | grep '^robot.1')"
+openrosde-test-run bash ./openrosde status --project test --json
+openrosde-test-check "names its process, and leaves out the launch files of the panes" "[${OPENROSDE_TEST_LAUNCH_ID}] launch_outside" "$(openrosde-test-print-json "answer['data']['outside_launches'], *[warning['code'] for warning in answer['warnings'] if 'launch' in warning['code']]" | tr -d "(,)'")"
+openrosde-test-run bash -c "bash ./openrosde run --project test --json 2> /dev/null"
+openrosde-test-check "leaves a session beside it to a person in JSON" "5 True" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-json "'the process ${OPENROSDE_TEST_LAUNCH_ID},' in answer['error']['message']")"
+kill -9 "${OPENROSDE_TEST_LAUNCH_ID}"
+wait "${OPENROSDE_TEST_LAUNCH_ID}" 2> /dev/null
+
+# Take a state file without all of its facts for none, rather than fail or start.
+OPENROSDE_TEST_STATE_FILE="${OPENROSDE_TEST_ROOT_DIR}/.openrosde/sessions/openrosde-rover-test/panes/tools.1.json"
+cp "${OPENROSDE_TEST_STATE_FILE}" "${OPENROSDE_TEST_WORK_DIR}/tools.1.json"
+for OPENROSDE_TEST_STATE_TEXT in '{"state": "waiting"}' '[1]' '{'; do
+  echo "${OPENROSDE_TEST_STATE_TEXT}" > "${OPENROSDE_TEST_STATE_FILE}"
+  openrosde-test-run bash ./openrosde start tools.1 --project test
+  openrosde-test-check "starts nothing in a pane whose state file reads '${OPENROSDE_TEST_STATE_TEXT}'" "1 Error: tools.1 is starting, so it cannot start." "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT}"
+done
+cp "${OPENROSDE_TEST_WORK_DIR}/tools.1.json" "${OPENROSDE_TEST_STATE_FILE}"
 
 ################################################################################
 
@@ -226,6 +259,12 @@ tmux send-keys -t "=openrosde-rover-test:0" l
 openrosde-test-check "starts the selected launch file with the key 'l'" "robot.1 running local" "$(openrosde-test-wait-for-text "robot.1 running" openrosde-test-print-states | grep '^robot.1')"
 tmux send-keys -t "=openrosde-rover-test:0" s
 openrosde-test-check "stops it with the key 's'" "robot.1 finished local" "$(openrosde-test-wait-for-text "robot.1 finished" openrosde-test-print-states | grep '^robot.1')"
+tmux respawn-pane -k -t "=openrosde-rover-test:robot.1"
+openrosde-test-wait-for-text "robot.1 waiting" openrosde-test-print-states > /dev/null
+tmux send-keys -t "=openrosde-rover-test:0" l
+openrosde-test-wait-for-text "robot.1 running" openrosde-test-print-states > /dev/null
+tmux send-keys -t "=openrosde-rover-test:0" s
+openrosde-test-check "stops the first run of a pane that opened again, like the first run before" "robot.1 finished local" "$(openrosde-test-wait-for-text "robot.1 finished" openrosde-test-print-states | grep '^robot.1')"
 tmux send-keys -t "=openrosde-rover-test:0" r
 openrosde-test-check-contains "asks for a person before a start as remote" "Type 'yes' if a person is beside it" "$(openrosde-test-wait-for-text "Type 'yes'" tmux capture-pane -p -t "=openrosde-rover-test:0")"
 tmux send-keys -t "=openrosde-rover-test:0" y Enter
@@ -244,13 +283,21 @@ openrosde-test-run bash ./openrosde run --detach --project robot --layout defaul
 openrosde-test-run bash ./openrosde run --detach --project test
 openrosde-test-wait-for-text "user.1 waiting" openrosde-test-print-states > /dev/null
 openrosde-test-run bash ./openrosde start robot.1 --project robot
-openrosde-test-check "refuses a start in the layout of the real robot without a person" "5" "${OPENROSDE_TEST_EXIT_CODE}"
+openrosde-test-check "refuses a start in the layout of the real robot without a person, and starts nothing" "5 0" "${OPENROSDE_TEST_EXIT_CODE} $(grep -c '^roslaunch ' "${OPENROSDE_TEST_COMMAND_LOG}")"
 openrosde-test-run bash ./openrosde start robot.1 --project test
-openrosde-test-check "refuses a start in a simulation while a session of the real robot is open on this machine" "5" "${OPENROSDE_TEST_EXIT_CODE}"
+openrosde-test-check "refuses a start in a simulation while a session of the real robot is open on this machine, and starts nothing" "5 0" "${OPENROSDE_TEST_EXIT_CODE} $(grep -c '^roslaunch ' "${OPENROSDE_TEST_COMMAND_LOG}")"
 openrosde-test-check-contains "says 'REAL ROBOT' in the dashboard" "REAL ROBOT" "$(cd "${OPENROSDE_TEST_ROOT_DIR}" && bash ./openrosde dashboard --once --project robot | head -n 1)"
-openrosde-test-check "starts no launch file" "" "$(grep '^roslaunch ' "${OPENROSDE_TEST_COMMAND_LOG}")"
 openrosde-test-run bash ./openrosde close --project test
 openrosde-test-run bash ./openrosde close --project robot
+
+# Open the simulation and the real robot at the same time, while the container starts slowly, and check that one session opens, with the panes of its own layout alone.
+touch "${OPENROSDE_TEST_WORK_DIR}/slow-container"
+openrosde-test-run bash -c "bash ./openrosde run --detach --project test --layout default-gazebo > /dev/null 2>&1 & bash ./openrosde run --detach --project test --layout default-realworld > /dev/null 2>&1; echo \$?; wait \$!; echo \$?"
+rm "${OPENROSDE_TEST_WORK_DIR}/slow-container"
+openrosde-test-check "opens one session out of two runs at the same time" "0 1" "$(echo "${OPENROSDE_TEST_OUTPUT}" | sort | paste -s -d ' ' -)"
+OPENROSDE_TEST_SESSION_LAYOUT="$(tmux show-options -v -t "=openrosde-rover-test:" @openrosde-layout)"
+openrosde-test-check "gives it the panes of its own layout alone" "rover_launch:rover_bringup_${OPENROSDE_TEST_SESSION_LAYOUT/-/_}.launch" "$(tmux list-panes -s -t "=openrosde-rover-test" -F '#{@openrosde-launch}' | grep bringup | cut -d' ' -f1)"
+openrosde-test-run bash ./openrosde close --project test
 
 ################################################################################
 
@@ -265,6 +312,25 @@ openrosde-test-check "opens it by default" "default-simulation" "$(tmux show-opt
 openrosde-test-wait-for-text "user.1 waiting" openrosde-test-print-states > /dev/null
 openrosde-test-run bash ./openrosde start robot.1 --project test
 openrosde-test-check "starts a launch file of a stand-in without a person" "0 robot.1 is running as local." "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT}"
+
+openrosde-test-run bash ./openrosde close --project test
+
+# Check that neither the launch file of a real robot in the layout of a simulation starts without a person, nor any launch file of a platform whose panes name no layout.
+openrosde-test-write-file extensions/openrosde-platform-rover/tmux/rover.panes "default-gazebo  robot  rover_launch:rover_bringup_default_realworld.launch"
+openrosde-test-run bash ./openrosde run --detach --project test
+openrosde-test-wait-for-text "user.1 waiting" openrosde-test-print-states > /dev/null
+openrosde-test-run bash ./openrosde start robot.1 --project test
+openrosde-test-check "refuses the launch file of a real robot in the layout of a simulation" "5 0" "${OPENROSDE_TEST_EXIT_CODE} $(grep -c '^roslaunch ' "${OPENROSDE_TEST_COMMAND_LOG}")"
+openrosde-test-run bash ./openrosde close --project test
+openrosde-test-write-file extensions/openrosde-platform-rover/tmux/rover.panes "*  robot  rover_launch:rover_bringup.launch"
+openrosde-test-run bash ./openrosde list layouts --json
+openrosde-test-check "names the one layout of a platform that names none, as no simulation" "['default'] []" "$(openrosde-test-print-json "answer['data']['layouts'], answer['data']['simulation_layouts']" | sed -e 's/^(//' -e 's/)$//' -e 's/\], /] /')"
+openrosde-test-run bash ./openrosde run --detach --project test --layout default-gazebo
+openrosde-test-check "refuses a simulation that the platform does not name" "1" "${OPENROSDE_TEST_EXIT_CODE}"
+openrosde-test-run bash ./openrosde run --detach --project test
+openrosde-test-wait-for-text "user.1 waiting" openrosde-test-print-states > /dev/null
+openrosde-test-run bash ./openrosde start robot.1 --project test
+openrosde-test-check "opens its one layout, and starts nothing there without a person" "default 5 0" "$(tmux show-options -v -t "=openrosde-rover-test:" @openrosde-layout) ${OPENROSDE_TEST_EXIT_CODE} $(grep -c '^roslaunch ' "${OPENROSDE_TEST_COMMAND_LOG}")"
 
 # Check that the scripts and the command take the same layouts for a simulation, and that no other name passes for one.
 OPENROSDE_TEST_LAYOUT_NAMES="default-gazebo lab-gazebo default-mujoco default-simulation default-realworld gazebo simulation default-gazebo-realworld default-simulations default_simulation lab-demo"

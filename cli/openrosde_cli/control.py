@@ -89,17 +89,22 @@ class SessionControl:
             time.sleep(0.2)
         raise ControlError(f"{pane['pane']} did not start within {START_TIMEOUT} seconds.")
 
-    def stop(self, name, wait=True):
-        """Stop the launch file of a pane with 'Ctrl+C', and return the pane once it is back at its prompt."""
+    def stop(self, name, wait=True, is_key_repeated=False):
+        """Stop the launch file of a pane with 'Ctrl+C', and return the pane once it is back at its prompt.
+
+        A launch file that stops already keeps its time to do so, unless the key is to be repeated.
+        """
         pane = self.find(name)
         if pane["state"] not in RUNNING_STATES:
             return pane
-        if pane["state"] != "stopping":
+        if is_key_repeated:
+            self.send_key(pane, "C-c")
+        elif pane["state"] != "stopping":
             self._interrupt(pane)
         if not wait:
             return pane
         stopped = None
-        if (pane["pane"], pane["run_count"]) not in self.interrupted_runs:  # A person pressed the key, or the log only looks so.
+        if self._get_run(pane) not in self.interrupted_runs:  # A person pressed the key, or the log only looks so.
             stopped = self.wait_for(pane["pane"], READY_STATES + ("closed",), STOP_PATIENCE)
             if not stopped:
                 self._interrupt(pane)
@@ -110,10 +115,13 @@ class SessionControl:
 
     def _interrupt(self, pane):
         """Press 'Ctrl+C' in a pane, once for each run of its launch file."""
-        run = (pane["pane"], pane["run_count"])
-        if run not in self.interrupted_runs:
+        if self._get_run(pane) not in self.interrupted_runs:
             self.send_key(pane, "C-c")
-            self.interrupted_runs.add(run)
+            self.interrupted_runs.add(self._get_run(pane))
+
+    def _get_run(self, pane):
+        """Return what tells a run from every other one, with its start, since a pane that opens again counts its runs from one again."""
+        return pane["pane"], pane["run_count"], pane["started_at"]
 
     def reopen(self, name):
         """Run the command of a closed pane again, which brings its prompt back."""

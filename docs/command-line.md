@@ -61,7 +61,7 @@ It fits in 80 columns by 24 lines, works over SSH, and draws no color when [`NO_
 | `j`, `k`, or the arrows | Selects a launch file |
 | `Enter` | Goes to its pane |
 | `l`, `r` | Starts it as local or as remote |
-| `s` | Stops it |
+| `s` | Stops it, and asks before it presses `Ctrl+C` once more in a launch file that stops already |
 | `a` | Stops it, then starts it again in the same mode |
 | `g` | Opens its log in `less` |
 | `p` | Opens its pane again once it is closed, such as after the container has stopped |
@@ -102,8 +102,14 @@ A launch file starts without that question only when all of this holds:
 
 - The name of the layout ends with a simulator: `-gazebo`, `-mujoco`, or `-simulation`, a stand-in that answers in place of the robot.
 - The launch file starts as local, which keeps its nodes on this machine.
-- Its pane is outside the tab `user`, whose launch file can hold anything.
+- Its name does not say `realworld`.
+- Its pane opened outside the tab `user`, whose launch file can hold anything.
 - No other `tmux` session of the same user on this machine has a layout that can reach a real robot.
+- No launch file runs on this machine outside the sessions, such as one from a shell, one of another user, or one that `tmux kill-session` left in the container.
+
+A setup whose pane files name no layout has the one layout `default`, which counts as no simulation.
+`run --json` refuses to open a session while a launch file runs outside the sessions, since the session can replace its container.
+A driver that runs without `roslaunch` or `ros2 launch` stays unseen, so look at the robot before you start a simulation on its computer.
 
 > [!IMPORTANT]
 > The question protects from a mistake, not from a program that types the answer in a terminal of its own.
@@ -134,6 +140,7 @@ Every command except `enter`, `dashboard`, and `help` takes `--json`, and then p
 | `container` | `name`, `state`, `started_at`, and `outdated` once an image newer than the container is built |
 | `session` | `name`, `state`, `layout`, `started_at`, and `attached_clients` |
 | `panes` | One object per pane: `pane`, `window`, `kind`, `package`, `file`, `arguments`, `state`, `mode`, `run_count`, `started_at`, `ended_at`, `exit_code`, `dead_nodes`, the modes that `needs_person` lists, and `log` |
+| `outside_launches` | The process IDs of the launch files that run on this machine outside the sessions |
 | `machine` | The load of the processor, of the memory, and of an Nvidia GPU |
 
 `warnings` lists what a person should look at, each with its `code`, its `severity`, its `message`, and its `pane`.

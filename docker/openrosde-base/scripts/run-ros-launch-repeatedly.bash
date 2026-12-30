@@ -166,8 +166,8 @@ EOF
   fi
   trap - TSTP
   OPENROSDE_RUN_EXIT_CODE="${OPENROSDE_LAUNCH_EXIT_CODE}"
-  # Bash runs its trap only when 'Ctrl+C' itself ends the command, while 'roslaunch' and 'ros2 launch' catch the key and end on their own, so look in the log for the '^C' that the terminal shows too, right before the next line, unlike a '^C' in a sentence of a node.
-  if [ -f "${OPENROSDE_PANE_LOG_FILE}" ] && grep -aqE "\\^C([^ .,;:'\")]|$)" "${OPENROSDE_PANE_LOG_FILE}"; then
+  # Bash runs its trap only when 'Ctrl+C' itself ends the command, while 'roslaunch' and 'ros2 launch' catch the key and end on their own, so look in the log for the '^C' that the terminal shows too, at the start of a line or right before the next line of the launch file, unlike a '^C' in a sentence of a node.
+  if [ -f "${OPENROSDE_PANE_LOG_FILE}" ] && LC_ALL=C sed $'s/\e\\[[0-9;?]*[A-Za-z]//g' "${OPENROSDE_PANE_LOG_FILE}" | LC_ALL=C grep -aqE $'(^|\r)\\^C([^ .,;:\'")]|$)|\\^C\\['; then
     OPENROSDE_LAUNCH_INTERRUPTED=true
   fi
   OPENROSDE_RUN_INTERRUPTED="${OPENROSDE_LAUNCH_INTERRUPTED}"

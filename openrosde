@@ -71,6 +71,7 @@ OPENROSDE_COMMAND_ARGS=()
 OPENROSDE_COMMAND_PROJECT=""
 OPENROSDE_COMMAND_LAYOUT=""
 OPENROSDE_JSON_WANTED=false
+OPENROSDE_NAMELESS_OPTION=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --json)
@@ -78,8 +79,7 @@ while [ "$#" -gt 0 ]; do
       ;;
     --project | --layout)
       if [ -z "$2" ]; then
-        echo "Error: '$1' needs a name." >&2
-        exit 2
+        OPENROSDE_NAMELESS_OPTION="$1"
       elif [ "$1" = "--project" ]; then
         OPENROSDE_COMMAND_PROJECT="$2"
       else
@@ -163,6 +163,10 @@ function openrosde-check-args () {
     fi
   done
 }
+
+if [ -n "${OPENROSDE_NAMELESS_OPTION}" ]; then
+  openrosde-stop-with-error 2 "Error: '${OPENROSDE_NAMELESS_OPTION}' needs a name."
+fi
 
 ################################################################################
 
@@ -248,6 +252,11 @@ case "${OPENROSDE_COMMAND_NAME}" in
       OPENROSDE_OTHER_CONTAINERS="$(docker ps --filter "label=com.docker.compose.project=${OPENROSDE_DOCKER_PROJECT}" --filter "label=com.docker.compose.service=openrosde" --format "{{.Names}}" 2>/dev/null | grep -vxF "${OPENROSDE_DOCKER_CONTAINER}")"
       if [ -n "${OPENROSDE_OTHER_CONTAINERS}" ]; then
         openrosde-stop-with-error 5 "Error: The container '${OPENROSDE_OTHER_CONTAINERS%%$'\n'*}' of another platform runs, so only a person may start '${OPENROSDE_ROBOT_PLATFORM}' in its place."
+      fi
+      # Leave a launch file outside the sessions to a person too, such as the driver of a robot after 'tmux kill-session', since a session that opens can replace its container.
+      OPENROSDE_OUTSIDE_LAUNCHES="$(OPENROSDE_JSON_WANTED=false openrosde-run-python outside-launches)"
+      if [ -n "${OPENROSDE_OUTSIDE_LAUNCHES}" ]; then
+        openrosde-stop-with-error 5 "Error: A launch file runs outside the sessions, as the process ${OPENROSDE_OUTSIDE_LAUNCHES%% *}, and may drive a robot, so only a person may open a session beside it."
       fi
     fi
     # An answer as JSON never attaches to the session, which would take the terminal.
