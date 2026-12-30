@@ -15,10 +15,10 @@ target = ipaddress.ip_address(args.address[0])
 lines = subprocess.run(["ip", "route", "list", "scope", "link"], stdout = subprocess.PIPE, stderr = subprocess.PIPE)
 lines = lines.stdout.decode("utf8").split('\n')
 
-# Extract the 1st, 3rd, and 7th components from lines consisting of 9 or more elements.
-pairs = [(x[0],x[2],x[6]) for x in [v.split(' ') for v in lines] if 9 <= len(x)]
+# Extract the network and the address that follows 'src' from each route that has one, with a metric or without, and leave out a default route, which names no network.
+pairs = [(x[0],x[x.index('src') + 1]) for x in [v.split() for v in lines] if 'src' in x and x[0] != 'default']
 found = False
-for net, interface, address in pairs:
+for net, address in pairs:
     if target in ipaddress.ip_network(str(net)):
         print(address)
         found = True

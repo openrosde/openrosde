@@ -12,6 +12,11 @@
 source ${OPENROSDE_CONTAINER_ROOT_DIR}/scripts/load-extension-paths.bash ${OPENROSDE_CONTAINER_ROOT_DIR}
 
 # Source the ROS distribution environment.
+# On ROS 2, 'setup.bash' keeps the workspaces that the shell already sourced, unlike on ROS 1, and 'colcon build' writes them into the install space of each workspace.
+# Forget them first, so that the shared workspace never sources the platform built on top of it.
+if [ "${OPENROSDE_ROS_VERSION}" = "2" ]; then
+  unset AMENT_PREFIX_PATH COLCON_PREFIX_PATH CMAKE_PREFIX_PATH
+fi
 source /opt/ros/${OPENROSDE_ROS_DISTRO}/setup.bash
 
 # Limit the parallel jobs of 'catkin build' to 'OPENROSDE_BUILD_JOBS' when it is set, such as in a CI job that may use only a share of the CPUs, which 'nproc' does not see inside a container.

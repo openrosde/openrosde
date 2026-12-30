@@ -22,6 +22,17 @@ FROM ${OPENROSDE_PLATFORM_IMAGE}
 #
 # RUN pip3 install \
 #   my-python-package==1.0.0
+#
+# The 'pip3' example above is for a platform on ROS 1.
+# The image of a platform on ROS 2 holds no 'pip3', and Ubuntu 26.04 lets it install into the system with '--break-system-packages' only, so prefer an Ubuntu package there, such as 'python3-my-package'.
+# Example on ROS 2:
+#
+# RUN apt-get update && apt-get install -y --no-install-recommends \
+#   python3-pip \
+#   && apt-get clean && rm -rf /var/lib/apt/lists/*
+#
+# RUN pip3 install --break-system-packages \
+#   my-python-package==1.0.0
 
 ################################################################################
 
@@ -35,6 +46,6 @@ RUN /opt/mesh2glb/.venv/bin/python -I /opt/mesh2glb/generate-mesh-glbs.py --jobs
 
 ################################################################################
 
-# Pass variables for version traceability.
+# Embed the commit hash of this Dockerfile for traceability.
+# 'OPENROSDE_DOCKER_IMAGE_VERSION' keeps the commit of the platform image, which the shell of the container prints and compares with the Dockerfile of the platform.
 ARG OPENROSDE_DOCKERFILE_COMMIT_SHORT_SHA
-ENV OPENROSDE_DOCKER_IMAGE_VERSION=${OPENROSDE_DOCKERFILE_COMMIT_SHORT_SHA}
