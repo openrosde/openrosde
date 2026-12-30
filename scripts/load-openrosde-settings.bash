@@ -1,9 +1,9 @@
 #!/bin/bash
 
 # This script loads the settings of OpenRoSDE inside the Docker container: the defaults of '.env', the user's '.env.custom', and where the files of the platform, the setup, and the extensions live.
-# Every variable it sets is exported, so that a script that the shell runs, such as 'reset-catkin-workspaces.bash', reads the same platform, setup, and extensions.
+# Every variable it sets is exported, so that a script that the shell runs, such as 'reset-ros-workspaces.bash', reads the same platform, setup, and extensions.
 # The functions of 'scripts/load-extension-paths.bash' stay in the shell that sources this script, since the arrays they read cannot be exported.
-# It is sourced by 'docker/openrosde-base/scripts/initialize-bash-shell.bash' in every shell of the container, and by the CI scripts of 'gitlab-ci/' that run in a container.
+# It is sourced by 'docker/openrosde-base/scripts/initialize-bash-shell.bash' in every shell of the container, and by the CI scripts of 'ci/' that run in a container.
 #
 # Usage: source ./scripts/load-openrosde-settings.bash <openrosde-root-dir>
 #

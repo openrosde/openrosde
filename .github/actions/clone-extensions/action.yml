@@ -1,12 +1,12 @@
 # Documentation for composite actions of GitHub Actions:
 # https://docs.github.com/en/actions/sharing-automations/creating-actions/creating-a-composite-action
 
-# This composite action clones the public extensions of 'gitlab-ci/extensions.repos' into 'extensions/' of the core checked out in the workspace, as every job of the GitLab pipeline does.
-# Given the name of an extension under test, it then checks out the repository that runs the workflow in place of the pinned clone of that extension, with its full history, and applies the patches of that extension and of its parts to their Git submodules, as 'gitlab-ci/clone-extensions.bash' does for every clone.
+# This composite action clones the public extensions of 'ci/extensions.repos' into 'extensions/' of the core checked out in the workspace, as every job that needs them does.
+# Given the name of an extension under test, it then checks out the repository that runs the workflow in place of the pinned clone of that extension, with its full history, and applies the patches of that extension and of its parts to their Git submodules, as 'ci/clone-extensions.bash' does for every clone.
 # Its logic lives in 'clone-extensions.bash' beside this file.
 
 name: Clone the extensions
-description: Clone the public extensions that gitlab-ci/extensions.repos pins, and optionally check out the extension under test in place of its pinned clone.
+description: Clone the public extensions that ci/extensions.repos pins, and optionally check out the extension under test in place of its pinned clone.
 
 inputs:
   extension-name:

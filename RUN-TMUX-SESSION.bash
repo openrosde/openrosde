@@ -2,7 +2,7 @@
 
 # This script runs multiple terminals in a 'tmux' session, with one window per group of panes that the platform, the active extensions, the setup, and the core declare.
 # Each part declares its panes in 'tmux/<name>.panes', one per line: '<layouts> <window> <launch-file> [<arg:=value> ...]'.
-# The panes of a setup, 'tmux/<setup>.panes', replace those of its platform, 'tmux/<platform>.panes', as its Terminator layout does.
+# The panes of a setup, 'tmux/<setup>.panes', replace those of its platform, 'tmux/<platform>.panes'.
 # '<layouts>' is '*' or a comma-separated list of layouts, the word 'shell' opens a shell inside the Docker container, and the word 'host' opens a shell on the Ubuntu development machine.
 # Every other pane runs 'RUN-DOCKER-CONTAINER.bash' with its launch file, which waits for a key before it launches anything.
 # The windows open as tabs numbered from 1 in the standard order that 'scripts/load-extension-paths.bash' names in 'OPENROSDE_TMUX_STANDARD_WINDOWS', whatever order the pane files declare them in, and a window outside them opens after them with a warning.

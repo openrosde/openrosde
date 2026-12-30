@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# This script sets up the development environment by installing tools including Docker (with Docker Compose), Nvidia Container Toolkit, and Terminator.
+# This script sets up the development environment by installing tools including Docker (with Docker Compose), Nvidia Container Toolkit, 'vcstool', and 'tmux'.
 # The script is divided into two parts:
 # 1. System-wide installations with 'sudo' that require a system reboot or re-login to take effect.
 # 2. Local user environment setup without requiring 'sudo' or a system reboot or re-login to take effect.
@@ -87,20 +87,6 @@ if [ -e /proc/driver/nvidia/version ]; then
   sudo systemctl restart docker
   docker run --gpus all --rm nvidia/cuda:11.2.2-base-ubuntu20.04 nvidia-smi
   docker rmi nvidia/cuda:11.2.2-base-ubuntu20.04
-fi
-
-################################################################################
-
-# Install Terminator terminal.
-# https://gnometerminator.blogspot.com/
-
-# Install the latest version of Terminator from the Ubuntu repositories.
-sudo apt-get update && sudo apt-get install -y \
-  terminator
-
-# Prevent the Terminator installation to replace the default Ubuntu terminal.
-if [ -e /usr/bin/gnome-terminal.wrapper ]; then
-  sudo update-alternatives --set x-terminal-emulator /usr/bin/gnome-terminal.wrapper
 fi
 
 ################################################################################

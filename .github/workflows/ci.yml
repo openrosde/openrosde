@@ -2,10 +2,10 @@
 # https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions
 # https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry
 
-# This workflow is the pipeline of OpenRoSDE on GitHub Actions, the port of the GitLab pipeline of 'gitlab-ci/', which runs the same scripts.
+# This workflow is the pipeline of OpenRoSDE on GitHub Actions, which runs the scripts of 'ci/'.
 # It runs on every push to 'dev' or 'main' and on every release tag 'vX.Y.Z' of 'openrosde/openrosde' that changes something that goes into an image or a workspace, and never for a pull request, which 'checks.yml' checks without any secret.
-# It calls the light checks of 'checks.yml' first, then builds or reuses the base images, the converter of meshes, and the image of every platform, pushed as 'pipeline-<run-id>' to the registry, tests every setup and the core alone in them, and publishes them as 'dev', 'main', or 'vX.Y.Z' once every test has passed.
-# An image is reused rather than built when an image of the branch, of 'dev', or of 'main' was built from identical sources, as 'gitlab-ci/build-ci-image.bash' checks with the label 'com.coarobo.openrosde.source-hash'.
+# It calls the light checks of 'checks.yml' first, then builds or reuses the base images and the image of every platform, pushed as 'pipeline-<run-id>' to the registry, tests every setup and the core alone in them, and publishes them as 'dev', 'main', or 'vX.Y.Z' once every test has passed.
+# An image is reused rather than built when an image of the branch, of 'dev', or of 'main' was built from identical sources, as 'ci/build-ci-image.bash' checks with the label 'com.coarobo.openrosde.source-hash'.
 # Only the jobs that push images get the right to write packages, and they run only in 'openrosde/openrosde' once it is public, so a fork never pushes, and the private phase before the launch spends neither the minutes nor the storage of the free plan.
 
 name: CI
@@ -17,7 +17,7 @@ on:
       - main
     tags:
       - "v*.*.*"
-    # Run only when something that goes into an image or a workspace changes, as the GitLab pipeline does, so that a change of the documentation alone runs nothing.
+    # Run only when something that goes into an image or a workspace changes, so that a change of the documentation alone runs nothing.
     # GitHub Actions ignores these paths for a tag, which always runs.
     paths:
       - .env
@@ -25,9 +25,9 @@ on:
       - .github/**
       - docker/**
       - env/**
-      - gitlab-ci/**
+      - ci/**
       - patches/**
-      - ros/**
+      - ros1/**
       - ros2/**
       - scripts/**
       - tests/**
@@ -37,7 +37,7 @@ on:
 permissions:
   contents: read
 
-# Cancel the run of a branch that a newer push supersedes, as 'interruptible' does on GitLab.
+# Cancel the run of a branch that a newer push supersedes.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -48,7 +48,7 @@ defaults:
     shell: bash
 
 env:
-  # Registry of the images, the one place to change it, which 'run-gitlab-ci-script.bash' hands to the scripts of 'gitlab-ci/' as 'CI_REGISTRY_IMAGE'.
+  # Registry of the images, the one place to change it, which the scripts of 'ci/' read.
   OPENROSDE_CI_REGISTRY_IMAGE: ghcr.io/openrosde
 
 jobs:
@@ -61,10 +61,10 @@ jobs:
 
   ##############################################################################
 
-  # Build or reuse the base image of ROS 1, which takes hours to build from scratch on a hosted runner.
+  # Build or reuse the base image of ROS 1, Ubuntu 20.04 with ROS Noetic, which takes hours to build from scratch on a hosted runner, and which copies the helper scripts and the converter of robot meshes of 'docker/openrosde-base' that both base images share.
 
-  build-base-image:
-    name: build-base-image-job
+  build-base-ros1-image:
+    name: build-base-ros1-image-job
     needs: checks
     if: github.repository == 'openrosde/openrosde' && github.event_name == 'push' && !github.event.repository.private
     runs-on: ubuntu-24.04
@@ -87,13 +87,13 @@ jobs:
 
       - name: Build or reuse the image
         run: >-
-          bash ./.github/scripts/run-gitlab-ci-script.bash ./gitlab-ci/build-ci-image.bash
-          openrosde-base . docker/openrosde-base/Dockerfile docker/openrosde-base
+          bash ./.github/scripts/run-ci-script.bash ./ci/build-ci-image.bash
+          openrosde-base-ros1 . docker/openrosde-base-ros1/Dockerfile docker/openrosde-base-ros1,docker/openrosde-base
           OPENROSDE_CONTAINER_ROOT_DIR=/root/OpenRoSDE
 
   ##############################################################################
 
-  # Build or reuse the base image of ROS 2, Ubuntu 26.04 with ROS 2 Lyrical, which copies the helper scripts of 'docker/openrosde-base/scripts' that both base images share.
+  # Build or reuse the base image of ROS 2, Ubuntu 26.04 with ROS 2 Lyrical, which copies the helper scripts and the converter of robot meshes of 'docker/openrosde-base' that both base images share.
 
   build-base-ros2-image:
     name: build-base-ros2-image-job
@@ -119,37 +119,9 @@ jobs:
 
       - name: Build or reuse the image
         run: >-
-          bash ./.github/scripts/run-gitlab-ci-script.bash ./gitlab-ci/build-ci-image.bash
-          openrosde-base-ros2 . docker/openrosde-base-ros2/Dockerfile docker/openrosde-base-ros2,docker/openrosde-base/scripts
+          bash ./.github/scripts/run-ci-script.bash ./ci/build-ci-image.bash
+          openrosde-base-ros2 . docker/openrosde-base-ros2/Dockerfile docker/openrosde-base-ros2,docker/openrosde-base
           OPENROSDE_CONTAINER_ROOT_DIR=/root/OpenRoSDE
-
-  ##############################################################################
-
-  # Build or reuse the converter of robot meshes into GLB files, a small image that needs no extra disk space.
-
-  build-mesh2glb-image:
-    name: build-mesh2glb-image-job
-    needs: checks
-    if: github.repository == 'openrosde/openrosde' && github.event_name == 'push' && !github.event.repository.private
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Log in to the registry
-        uses: ./.github/actions/log-in-to-registry
-
-      - name: Build or reuse the image
-        run: >-
-          bash ./.github/scripts/run-gitlab-ci-script.bash ./gitlab-ci/build-ci-image.bash
-          openrosde-mesh2glb . docker/openrosde-mesh2glb/Dockerfile docker/openrosde-mesh2glb
 
   ##############################################################################
 
@@ -159,7 +131,7 @@ jobs:
     name: ${{ matrix.job }}
     needs:
       - checks
-      - build-base-image
+      - build-base-ros1-image
       - build-base-ros2-image
     if: needs.checks.outputs.platforms != '[]'
     runs-on: ubuntu-24.04
@@ -194,7 +166,7 @@ jobs:
           OPENROSDE_CI_BASE_IMAGE_NAME: ${{ matrix.base }}
           OPENROSDE_CI_BASE_SOURCE_DIRS: ${{ matrix.sources }}
         run: >-
-          bash ./.github/scripts/run-gitlab-ci-script.bash ./gitlab-ci/build-ci-image.bash
+          bash ./.github/scripts/run-ci-script.bash ./ci/build-ci-image.bash
           "${OPENROSDE_ROBOT_PLATFORM}-devel"
           "${OPENROSDE_CI_PLATFORM_ROOT_DIR}"
           "docker/${OPENROSDE_ROBOT_PLATFORM}-devel/Dockerfile"
@@ -211,8 +183,7 @@ jobs:
     name: check-mesh-glbs-job
     needs:
       - checks
-      - build-base-image
-      - build-mesh2glb-image
+      - build-base-ros1-image
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -235,7 +206,7 @@ jobs:
         uses: ./.github/actions/clone-extensions
 
       - name: Check the GLB files of the converter
-        run: bash ./.github/scripts/run-gitlab-ci-script.bash ./gitlab-ci/check-mesh-glbs.bash
+        run: bash ./.github/scripts/run-ci-script.bash ./ci/check-mesh-glbs.bash
 
       - name: Keep the reports of the conversion
         if: ${{ !cancelled() }}
@@ -249,22 +220,20 @@ jobs:
   ##############################################################################
 
   # Test every setup, and the core alone on ROS 1 and ROS 2, with one job per test job of the generator: build its Docker layers and its Catkin or colcon workspaces in the image of its platform from this run, check its robot model and its launch entry points with the container cut from every network, and run the checks of its extensions.
-  # A test runs even when the image of another platform failed, since it needs only its own, as on GitLab, and the run never publishes then.
+  # A test runs even when the image of another platform failed, since it needs only its own, and the run never publishes then.
   # Keep the logs of the workspaces for a week when a test fails.
 
   test-workspaces:
     name: ${{ matrix.job }}
     needs:
       - checks
-      - build-base-image
+      - build-base-ros1-image
       - build-base-ros2-image
-      - build-mesh2glb-image
       - build-platform-images
     if: >-
       ${{ !cancelled()
-      && needs.build-base-image.result == 'success'
+      && needs.build-base-ros1-image.result == 'success'
       && needs.build-base-ros2-image.result == 'success'
-      && needs.build-mesh2glb-image.result == 'success'
       && needs.build-platform-images.result != 'cancelled' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -295,7 +264,7 @@ jobs:
         env:
           OPENROSDE_CI_ROBOT_SETUP: ${{ matrix.setup }}
           OPENROSDE_CI_ROBOT_MODEL_ARGS: ${{ matrix.model-args }}
-        run: bash ./.github/scripts/run-gitlab-ci-script.bash ./gitlab-ci/test-catkin-workspaces.bash "${OPENROSDE_CI_ROBOT_SETUP}"
+        run: bash ./.github/scripts/run-ci-script.bash ./ci/test-ros-workspaces.bash "${OPENROSDE_CI_ROBOT_SETUP}"
 
       - name: Keep the logs of the workspaces
         if: ${{ failure() }}
@@ -315,9 +284,8 @@ jobs:
     name: publish-images-job
     needs:
       - checks
-      - build-base-image
+      - build-base-ros1-image
       - build-base-ros2-image
-      - build-mesh2glb-image
       - build-platform-images
       - check-mesh-glbs
       - test-workspaces
@@ -326,9 +294,8 @@ jobs:
       && github.repository == 'openrosde/openrosde'
       && github.event_name == 'push'
       && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-      && needs.build-base-image.result == 'success'
+      && needs.build-base-ros1-image.result == 'success'
       && needs.build-base-ros2-image.result == 'success'
-      && needs.build-mesh2glb-image.result == 'success'
       && (needs.build-platform-images.result == 'success' || needs.build-platform-images.result == 'skipped')
       && needs.check-mesh-glbs.result == 'success'
       && needs.test-workspaces.result == 'success' }}
@@ -351,5 +318,5 @@ jobs:
           OPENROSDE_CI_PLATFORM_IMAGES: ${{ needs.checks.outputs.platform-images }}
         run: |
           read -r -a OPENROSDE_CI_PLATFORM_IMAGE_NAMES <<< "${OPENROSDE_CI_PLATFORM_IMAGES}"
-          bash ./.github/scripts/run-gitlab-ci-script.bash ./gitlab-ci/publish-ci-images.bash "${GITHUB_REF_NAME}" \
-            openrosde-base openrosde-base-ros2 openrosde-mesh2glb "${OPENROSDE_CI_PLATFORM_IMAGE_NAMES[@]}"
+          bash ./.github/scripts/run-ci-script.bash ./ci/publish-ci-images.bash "${GITHUB_REF_NAME}" \
+            openrosde-base-ros1 openrosde-base-ros2 "${OPENROSDE_CI_PLATFORM_IMAGE_NAMES[@]}"

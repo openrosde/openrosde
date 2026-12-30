@@ -1,6 +1,6 @@
 # openrosde_launch
 
-The `openrosde_launch` package provides shared launch files common to all platforms on ROS 2, beside the package of the same name in `ros/openrosde_catkin_ws/` for the platforms on ROS 1.
+The `openrosde_launch` package provides shared launch files common to all platforms on ROS 2, beside the package of the same name in `ros1/openrosde_catkin_ws/` for the platforms on ROS 1.
 
 - Maintainer: Lotfi El Hafi ([lotfi@coarobo.com](mailto:lotfi@coarobo.com)).
 - Author: Lotfi El Hafi ([lotfi@coarobo.com](mailto:lotfi@coarobo.com)).

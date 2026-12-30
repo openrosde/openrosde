@@ -51,11 +51,11 @@ for OPENROSDE_TEST_PLATFORM_NAME in ${OPENROSDE_TEST_PLATFORM_NAMES}; do
     OPENROSDE_TEST_ACTIVE_ROOTS=". ${OPENROSDE_TEST_PLATFORM_ROOT}"
   fi
 
-  # A platform on ROS 2 builds the colcon workspaces of 'ros2/', those of the core and every one of its folder, and a platform on ROS 1 the Catkin workspaces of 'ros/', with its own.
+  # A platform on ROS 2 builds the colcon workspaces of 'ros2/', those of the core and every one of its folder, and a platform on ROS 1 the Catkin workspaces of 'ros1/', with its own.
   if grep -qxF "OPENROSDE_ROS_VERSION=2" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_PLATFORM_ROOT}/env/${OPENROSDE_TEST_PLATFORM_NAME}.env"; then
     OPENROSDE_TEST_EXPECTED_WORKSPACES="./ros2/openrosde_colcon_ws $(cd "${OPENROSDE_TEST_ROOT_DIR}" && ls -d "${OPENROSDE_TEST_PLATFORM_ROOT}"/ros2/*_colcon_ws | tr '\n' ' ')./ros2/user_colcon_ws"
   else
-    OPENROSDE_TEST_EXPECTED_WORKSPACES="./ros/openrosde_catkin_ws ${OPENROSDE_TEST_PLATFORM_ROOT}/ros/${OPENROSDE_TEST_PLATFORM_NAME}_catkin_ws ./ros/user_catkin_ws"
+    OPENROSDE_TEST_EXPECTED_WORKSPACES="./ros1/openrosde_catkin_ws ${OPENROSDE_TEST_PLATFORM_ROOT}/ros1/${OPENROSDE_TEST_PLATFORM_NAME}_catkin_ws ./ros1/user_catkin_ws"
   fi
 
   # The switch copies the template of the platform to '.env.custom' and updates the Git submodules of the core first.
@@ -80,7 +80,6 @@ for OPENROSDE_TEST_PLATFORM_NAME in ${OPENROSDE_TEST_PLATFORM_NAMES}; do
   openrosde-test-check "builds the images of '${OPENROSDE_TEST_PLATFORM_NAME}' without layers" \
     "$(printf '%s\n' \
       "docker compose -p test -f ./docker/docker-compose.yaml pull openrosde-base" \
-      "docker compose -p test -f ./docker/docker-compose.yaml pull openrosde-mesh2glb" \
       "docker compose -p test -f ./docker/docker-compose.yaml pull openrosde-platform" \
       "docker compose -p test -f ./docker/docker-compose.yaml build openrosde" \
       "layers: " \
@@ -90,7 +89,7 @@ for OPENROSDE_TEST_PLATFORM_NAME in ${OPENROSDE_TEST_PLATFORM_NAMES}; do
 
   # The scripts and layouts of the platform come from the folder that holds it, where they exist.
   OPENROSDE_TEST_EXPECTED_FILES=""
-  for OPENROSDE_TEST_SETUP_FILE in "scripts/%s/bringup-ros-robot.bash" "scripts/%s/restart-chrony-service.bash" "scripts/%s/initialize-bash-shell.bash" "terminator/%s.config" "tmux/%s.panes"; do
+  for OPENROSDE_TEST_SETUP_FILE in "scripts/%s/bringup-ros-robot.bash" "scripts/%s/restart-chrony-service.bash" "scripts/%s/initialize-bash-shell.bash" "tmux/%s.panes"; do
     OPENROSDE_TEST_RELATIVE_PATH="$(printf "${OPENROSDE_TEST_SETUP_FILE}" "${OPENROSDE_TEST_PLATFORM_NAME}")"
     if [ -e "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_PLATFORM_ROOT}/${OPENROSDE_TEST_RELATIVE_PATH}" ]; then
       OPENROSDE_TEST_EXPECTED_FILES="${OPENROSDE_TEST_EXPECTED_FILES}setup-file ${OPENROSDE_TEST_SETUP_FILE}: ${OPENROSDE_TEST_PLATFORM_ROOT}/${OPENROSDE_TEST_RELATIVE_PATH}"$'\n'

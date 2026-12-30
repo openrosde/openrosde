@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # This script builds the image of a platform in a job of the reusable workflow 'extension.yml', on top of a published base image, with the published image of the platform as its cache, and never pushes it.
-# A workflow of an extension cannot push to the registry of the core, so each test job builds the image of its platform for itself, from the folder that holds the platform, as 'gitlab-ci/build-ci-image.bash' does in the pipeline of the core.
+# A workflow of an extension cannot push to the registry of the core, so each test job builds the image of its platform for itself, from the folder that holds the platform, as 'ci/build-ci-image.bash' does in the pipeline of the core.
 # A platform whose sources the extension under test leaves unchanged builds from the layers of the published image, much like a pull, while a changed one builds its changed layers again, so the test runs on the image of the commit under test.
 # The image is tagged 'openrosde-ci-local/<platform>-devel:latest', which no 'docker push' can publish.
 #
@@ -9,7 +9,7 @@
 #
 # <platform>:          Name of the platform, such as 'ur5e'.
 # <platform-root-dir>: Folder that holds the platform, relative to the repository root, such as 'extensions/openrosde-platform-ur5e'.
-# <base-image>:        Base image to build on, such as 'ghcr.io/openrosde/openrosde-base:dev'.
+# <base-image>:        Base image to build on, such as 'ghcr.io/openrosde/openrosde-base-ros1:dev'.
 #
 # The published image of the platform that serves as the cache is read from 'OPENROSDE_CI_IMAGE_REGISTRY' and 'OPENROSDE_CI_IMAGE_TAG', such as 'ghcr.io/openrosde/ur5e-devel:dev'.
 
@@ -36,7 +36,7 @@ fi
 
 ################################################################################
 
-# Build the image from the folder that holds the platform, with the commit of its Dockerfile embedded for the version check of 'initialize-bash-shell.bash', as 'gitlab-ci/build-ci-image.bash' builds it.
+# Build the image from the folder that holds the platform, with the commit of its Dockerfile embedded for the version check of 'initialize-bash-shell.bash', as 'ci/build-ci-image.bash' builds it.
 echo "Building '${OPENROSDE_CI_LOCAL_IMAGE}' from '$2' on '$3', with '${OPENROSDE_CI_CACHE_IMAGE}' as its cache..."
 docker buildx build \
   --build-arg "OPENROSDE_DOCKERFILE_COMMIT_SHORT_SHA=$(git -C "$2" log -n 1 --pretty=format:%h -- "${OPENROSDE_CI_DOCKERFILE}")" \

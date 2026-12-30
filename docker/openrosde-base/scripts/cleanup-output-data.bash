@@ -12,5 +12,5 @@ echo "No output data requires clean-up at the moment."
 ################################################################################
 
 # Delete all output data inside the 'package' package.
-# OPENROSDE_ROBOT_PLATFORM_CATKIN_WS="${OPENROSDE_CONTAINER_ROOT_DIR}/ros/${OPENROSDE_ROBOT_PLATFORM}_catkin_ws"
-# rm -r ${OPENROSDE_ROBOT_PLATFORM_CATKIN_WS}/src/package/data/output/*
+# OPENROSDE_ROBOT_PLATFORM_ROS_WS="${OPENROSDE_CONTAINER_ROOT_DIR}/ros1/${OPENROSDE_ROBOT_PLATFORM}_catkin_ws"
+# rm -r ${OPENROSDE_ROBOT_PLATFORM_ROS_WS}/src/package/data/output/*

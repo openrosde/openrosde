@@ -7,10 +7,7 @@
 # The 'OPENROSDE_ROBOT_PLATFORM' and 'OPENROSDE_PLATFORM_IMAGE' build arguments are injected from the OpenRoSDE environment.
 ARG OPENROSDE_ROBOT_PLATFORM
 ARG OPENROSDE_PLATFORM_IMAGE=ghcr.io/openrosde/${OPENROSDE_ROBOT_PLATFORM}-devel:main
-ARG OPENROSDE_MESH2GLB_IMAGE=ghcr.io/openrosde/openrosde-mesh2glb:main
-# The distribution of ROS of the platform image, whose installed packages live in '/opt/ros/<distribution>/share'.
-ARG OPENROSDE_ROS_DISTRO=noetic
-FROM ${OPENROSDE_PLATFORM_IMAGE} AS overlay
+FROM ${OPENROSDE_PLATFORM_IMAGE}
 
 ################################################################################
 
@@ -29,17 +26,12 @@ FROM ${OPENROSDE_PLATFORM_IMAGE} AS overlay
 ################################################################################
 
 # Convert every COLLADA, STL, and OBJ mesh installed in the images into a GLB beside it, for the file service of 'rosbridge_server_default.launch', as 'docs/robot-models.md' describes.
-# The converter runs in its own image, since it needs a newer Python than the one of the ROS images, and only the GLBs come back into this one.
+# The converter comes with the base image, in '/opt/mesh2glb'.
 # This layer is built locally only, so the GLBs of meshes that may not be redistributed are never published.
-# The meshes of the Catkin workspaces get theirs from 'scripts/generate-mesh-glbs.bash', since the workspaces are mounted at run time.
-FROM ${OPENROSDE_MESH2GLB_IMAGE} AS glb
-ARG OPENROSDE_ROS_DISTRO
-COPY --from=overlay /opt/ros/${OPENROSDE_ROS_DISTRO}/share /in
-RUN python3 -I /opt/mesh2glb/generate-mesh-glbs.py --jobs "$(nproc)" --out /out /in > /out.tsv && mkdir -p /out
-
-FROM overlay
-ARG OPENROSDE_ROS_DISTRO
-COPY --from=glb /out/ /opt/ros/${OPENROSDE_ROS_DISTRO}/share/
+# The meshes of the workspaces get theirs from 'scripts/generate-mesh-glbs.bash', since the workspaces are mounted at run time.
+# The distribution of ROS of the platform image names the folder of its installed packages, '/opt/ros/<distribution>/share'.
+ARG OPENROSDE_ROS_DISTRO=noetic
+RUN /opt/mesh2glb/.venv/bin/python -I /opt/mesh2glb/generate-mesh-glbs.py --jobs "$(nproc)" "/opt/ros/${OPENROSDE_ROS_DISTRO}/share" > /dev/null
 
 ################################################################################
 

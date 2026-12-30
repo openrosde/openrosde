@@ -104,12 +104,12 @@ function openrosde-test-print-expected-session () {
   | awk -F'|' -v splash="${OPENROSDE_TEST_SPLASH_ENV} " '!done && $2 != "" { print $1 "|" splash $2; done = 1; next } { print }'
 }
 
-# Print the core pane file of the ROS of a template, 'tmux/openrosde-ros2.panes' on ROS 2 or else 'tmux/openrosde.panes'.
+# Print the core pane file of the ROS of a template, 'tmux/openrosde-ros2.panes' on ROS 2 or else 'tmux/openrosde-ros1.panes'.
 function openrosde-test-print-core-panes-file () {
   if grep -qx "OPENROSDE_ROS_VERSION=2" "${OPENROSDE_TEST_ROOT_DIR}/$1"; then
     echo "tmux/openrosde-ros2.panes"
   else
-    echo "tmux/openrosde.panes"
+    echo "tmux/openrosde-ros1.panes"
   fi
 }
 
@@ -215,7 +215,7 @@ openrosde-test-select-template extensions/my-lab/env/my-lab-foo-bench.env
 openrosde-test-wait-for-panes
 openrosde-test-run env NO_COLOR=1 bash ./RUN-TMUX-SESSION.bash test lab-demo
 openrosde-test-check "opens the standard windows of the platform and the core in their order, then the windows of the extension and the setup, in the layout of the setup" \
-  "$(NO_COLOR=1 openrosde-test-print-expected-session openrosde-foo-test lab-demo extensions/openrosde-platform-foo/tmux/foo.panes extensions/my-lab-tools/tmux/my-lab-tools.panes extensions/my-lab/tmux/my-lab-demo.panes tmux/openrosde.panes)" \
+  "$(NO_COLOR=1 openrosde-test-print-expected-session openrosde-foo-test lab-demo extensions/openrosde-platform-foo/tmux/foo.panes extensions/my-lab-tools/tmux/my-lab-tools.panes extensions/my-lab/tmux/my-lab-demo.panes tmux/openrosde-ros1.panes)" \
   "$(openrosde-test-print-session openrosde-foo-test)"
 openrosde-test-check "warns once about each window outside the standard ones, with the pane file that declares it" \
   "$(printf '%s\n' \
@@ -233,7 +233,7 @@ openrosde-test-check "keeps the status bar plain with 'NO_COLOR', with the curre
 # Check that the first pane alone passes the session into the shell of the container, with 'NO_COLOR', once its command and the commands of the other panes have run.
 openrosde-test-wait-for-panes
 openrosde-test-check "passes the session and 'NO_COLOR' into the shell of the container from the first pane alone" \
-  "$(printf '%s\n' "docker exec -i -t --env OPENROSDE_TMUX_SESSION_NAME=openrosde-foo-test --env OPENROSDE_TMUX_SESSION_LAYOUT=lab-demo --env OPENROSDE_DOCKER_PROJECT=test --env OPENROSDE_DOCKER_CONTAINER=openrosde-foo-test-1 --env NO_COLOR=1 openrosde-foo-test-1 bash -i -c source /root/OpenRoSDE/docker/openrosde-base/scripts/run-roslaunch-repeatedly.bash foo_bringup_default_gazebo.launch" \
+  "$(printf '%s\n' "docker exec -i -t --env OPENROSDE_TMUX_SESSION_NAME=openrosde-foo-test --env OPENROSDE_TMUX_SESSION_LAYOUT=lab-demo --env OPENROSDE_DOCKER_PROJECT=test --env OPENROSDE_DOCKER_CONTAINER=openrosde-foo-test-1 --env NO_COLOR=1 openrosde-foo-test-1 bash -i -c source /root/OpenRoSDE/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash foo_bringup_default_gazebo.launch" \
     "7 other panes enter the container without it")" \
   "$(openrosde-test-print-calls | grep '^docker exec ' | grep -e '--env'; echo "$(openrosde-test-print-calls | grep '^docker exec ' | grep -c -v -e '--env') other panes enter the container without it")"
 

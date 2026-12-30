@@ -23,4 +23,8 @@ if [ -f "$1/.env.custom" ]; then
     echo "Rename them for good with: sed -i 's/^SDE_/OPENROSDE_/' '$1/.env.custom'" >&2
   fi
   unset OPENROSDE_OLD_VARIABLES OPENROSDE_OLD_VARIABLE
+
+  # Read the settings that still have their name of before 'ros1' and 'ros2'.
+  source "$1/scripts/translate-old-names.bash"
+  openrosde-translate-old-settings "$1/.env.custom"
 fi

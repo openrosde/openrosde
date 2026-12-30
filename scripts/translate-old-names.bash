@@ -1,0 +1,77 @@
+#!/bin/bash
+
+# This script translates the names that OpenRoSDE used before 'ros1' and 'ros2' named what belongs to one version of ROS, so that a '.env.custom', a setup, or an extension written before keeps working on ROS 1.
+# An old name never comes to mean ROS 2, since the same command would then start another driver on a real robot.
+# Everything that knows an old name is in this file, which leaves OpenRoSDE with the next major release.
+# It is sourced by 'scripts/load-env-custom.bash' and 'scripts/load-extension-paths.bash', which the entry scripts and every shell of the container source in turn.
+#
+# Usage: source ./scripts/translate-old-names.bash
+
+################################################################################
+
+# Print the name of today of a platform or a setup: '<name>-ros1' when no template declares '<name>' and one declares '<name>-ros1', or else '<name>'.
+# It reads the names that 'scripts/load-extension-paths.bash' collects from the templates.
+function openrosde-translate-platform-name () {
+  local OPENROSDE_DECLARED_NAMES="${OPENROSDE_DECLARED_PLATFORM_NAMES}${OPENROSDE_DECLARED_SETUP_NAMES}"
+  if [ -n "$1" ] && [[ "${OPENROSDE_DECLARED_NAMES}" != *" $1 "* ]] && [[ "${OPENROSDE_DECLARED_NAMES}" == *" $1-ros1 "* ]]; then
+    echo "$1-ros1"
+  else
+    echo "$1"
+  fi
+}
+
+# Print the name of today of a platform or a setup given on the command line, with a warning when it changed.
+function openrosde-translate-requested-name () {
+  local OPENROSDE_NEW_REQUESTED_NAME
+  OPENROSDE_NEW_REQUESTED_NAME="$(openrosde-translate-platform-name "$1")"
+  if [ "${OPENROSDE_NEW_REQUESTED_NAME}" != "$1" ]; then
+    echo "Warning: '$1' is now named '${OPENROSDE_NEW_REQUESTED_NAME}', so use that name before the next major release of OpenRoSDE." >&2
+  fi
+  echo "${OPENROSDE_NEW_REQUESTED_NAME}"
+}
+
+# Translate the selected platform and setup.
+function openrosde-translate-selected-names () {
+  local OPENROSDE_NEW_PLATFORM_NAME
+  OPENROSDE_NEW_PLATFORM_NAME="$(openrosde-translate-platform-name "${OPENROSDE_ROBOT_PLATFORM}")"
+  if [ "${OPENROSDE_NEW_PLATFORM_NAME}" != "${OPENROSDE_ROBOT_PLATFORM}" ]; then
+    echo "Warning: The platform '${OPENROSDE_ROBOT_PLATFORM}' is now named '${OPENROSDE_NEW_PLATFORM_NAME}', so select it by that name before the next major release of OpenRoSDE." >&2
+    OPENROSDE_ROBOT_PLATFORM="${OPENROSDE_NEW_PLATFORM_NAME}"
+  fi
+  OPENROSDE_ROBOT_SETUP="$(openrosde-translate-platform-name "${OPENROSDE_ROBOT_SETUP}")"
+}
+
+# Print the folder where an extension kept its Catkin workspaces, 'ros' on ROS 1, or the folder of today on ROS 2, whose workspaces are then listed once.
+function openrosde-print-old-workspace-folder () {
+  if [ "${OPENROSDE_ROS_VERSION}" = "1" ]; then
+    echo "ros"
+  else
+    echo ".no-old-workspace-folder"
+  fi
+}
+
+# Copy the value of every old setting that a file sets to the setting of today, unless the file sets that one too.
+function openrosde-translate-old-settings () {
+  local OPENROSDE_NAME_PAIR OPENROSDE_OLD_NAME OPENROSDE_NEW_NAME
+  for OPENROSDE_NAME_PAIR in \
+    OPENROSDE_ROS_MASTER_HOSTNAME:OPENROSDE_ROS_REMOTE_HOSTNAME \
+    OPENROSDE_ROS_CLIENT_IP:OPENROSDE_ROS1_CLIENT_IP \
+    OPENROSDE_ROS_DOMAIN_ID:OPENROSDE_ROS2_DOMAIN_ID; do
+    OPENROSDE_OLD_NAME="${OPENROSDE_NAME_PAIR%%:*}"
+    OPENROSDE_NEW_NAME="${OPENROSDE_NAME_PAIR#*:}"
+    if grep -q "^${OPENROSDE_OLD_NAME}=" "$1" && ! grep -q "^${OPENROSDE_NEW_NAME}=" "$1"; then
+      printf -v "${OPENROSDE_NEW_NAME}" '%s' "${!OPENROSDE_OLD_NAME}"
+      echo "Warning: '$1' still sets '${OPENROSDE_OLD_NAME}', which is now named '${OPENROSDE_NEW_NAME}', so rename it before the next major release of OpenRoSDE." >&2
+    fi
+  done
+}
+
+################################################################################
+
+# Keep the shell commands of the container that were named after Catkin, although they build the workspaces of ROS 2 too, each with a warning that gives its name of today.
+function openrosde-warn-old-command () {
+  echo "Warning: '$1' is now named '$2', so use that name before the next major release of OpenRoSDE." >&2
+}
+function openrosde-source-catkin-workspaces () { openrosde-warn-old-command openrosde-source-catkin-workspaces openrosde-source-ros-workspaces; openrosde-source-ros-workspaces "$@"; }
+function openrosde-build-catkin-workspaces () { openrosde-warn-old-command openrosde-build-catkin-workspaces openrosde-build-ros-workspaces; openrosde-build-ros-workspaces "$@"; }
+function openrosde-reset-catkin-workspaces () { openrosde-warn-old-command openrosde-reset-catkin-workspaces openrosde-reset-ros-workspaces; openrosde-reset-ros-workspaces "$@"; }

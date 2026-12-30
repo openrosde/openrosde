@@ -1,6 +1,6 @@
 # openrosde_user_launch
 
-The `openrosde_user_launch` package is the user-overlay entry point for custom ROS 2 launch files, beside the package of the same name in `ros/user_catkin_ws/` for the platforms on ROS 1.
+The `openrosde_user_launch` package is the user-overlay entry point for custom ROS 2 launch files, beside the package of the same name in `ros1/user_catkin_ws/` for the platforms on ROS 1.
 It is platform-agnostic: it builds and runs on top of any `OPENROSDE_ROBOT_PLATFORM` on ROS 2.
 
 ## Usage
@@ -18,7 +18,7 @@ ros2 launch openrosde_user_launch user_example_default.launch.xml
 3. Rebuild the workspace from inside the container, since a colcon workspace runs its launch files from its install space:
 
     ```shell
-    openrosde-build-catkin-workspaces
+    openrosde-build-ros-workspaces
     ```
 
 ## Adding Configuration Files

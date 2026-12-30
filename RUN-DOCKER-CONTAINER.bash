@@ -104,5 +104,5 @@ if [ "$2" = "--no-exec" ]; then
 elif [ -z "$2" ]; then
   docker exec -i -t "${OPENROSDE_DOCKER_EXEC_OPTIONS[@]}" ${OPENROSDE_DOCKER_CONTAINER} bash
 else
-  docker exec -i -t "${OPENROSDE_DOCKER_EXEC_OPTIONS[@]}" ${OPENROSDE_DOCKER_CONTAINER} bash -i -c "source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/run-roslaunch-repeatedly.bash ${*:2}"
+  docker exec -i -t "${OPENROSDE_DOCKER_EXEC_OPTIONS[@]}" ${OPENROSDE_DOCKER_CONTAINER} bash -i -c "source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash ${*:2}"
 fi
