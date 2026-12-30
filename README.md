@@ -47,6 +47,7 @@ Every platform runs ROS 1 Noetic, apart from `turtlebot3-ros2` and `ur5e-ros2`, 
 
 Each device holds one upstream driver of hardware anyone can buy, such as a gripper, a camera, or an input device, with every model that driver supports, and names no robot.
 A setup activates the devices it mounts in `OPENROSDE_ROBOT_EXTENSIONS`, as the [Extensions](docs/extensions.md#-setups) guide describes.
+The devices below run on ROS 1 and on ROS 2, where the first one serves the RG grippers alone.
 
 | Device | Hardware | Repository |
 | --- | --- | --- |

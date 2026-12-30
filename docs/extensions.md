@@ -36,7 +36,7 @@ extensions/<extension>/
   env/<setup>.env                        # Setup template, which declares 'OPENROSDE_ROBOT_SETUP=<setup>', its platform, and its extensions (optional).
   env/<setup>.repos                      # Repositories of the setup for 'vcstool' (optional).
   docker/<platform>-devel/Dockerfile     # Platform image, built on 'openrosde-base-ros1', or on 'openrosde-base-ros2' for a platform on ROS 2 (platforms only).
-  docker/<name>-devel/Dockerfile         # Docker layer of a device or an extension, built on the image below it (optional).
+  docker/<name>-devel/Dockerfile         # Docker layer of a device or an extension, built on the image below it, or 'docker/<name>-ros1-devel/' and 'docker/<name>-ros2-devel/' for one ROS each (optional).
   docker/docker-compose-<name>.yaml      # Docker Compose overlay: environment variables, volumes, devices.
   ros1/<name>_catkin_ws/src/             # One or more Catkin workspaces, for a platform on ROS 1.
   ros2/<name>_colcon_ws/src/             # One or more colcon workspaces, for a platform on ROS 2, as 'docs/ros2.md' describes.
@@ -166,7 +166,8 @@ A file named after the setup takes precedence over the file named after its plat
 
 ## 🐳 Docker Layers
 
-A device or an extension that needs system packages, such as the driver of a camera, holds a Docker layer in `docker/<name>-devel/Dockerfile`, built on the image below it:
+A device or an extension that needs system packages, such as the driver of a camera, holds a Docker layer in `docker/<name>-devel/Dockerfile`, built on the image below it.
+A layer that serves one version of ROS says so in its name, `docker/<name>-ros1-devel/Dockerfile` or `docker/<name>-ros2-devel/Dockerfile`, and OpenRoSDE builds it on a platform of that ROS alone, so a device that runs on both holds the two side by side, such as this one of `openrosde-device-realsense` for ROS 1:
 
 ```dockerfile
 # Inherit from the image below this layer, given by 'BUILD-DOCKER-IMAGE.bash'.
