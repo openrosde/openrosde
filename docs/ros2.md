@@ -128,6 +128,7 @@ ros2 launch openrosde_launch goal_watchdog_default.launch.xml
 - `test-core-ros2-workspaces-job` tests the core alone on ROS 2, with the settings of `env/openrosde-ros2.env`, and `robot-model-fragments-job` tests it again through a `rosbridge` that splits every message above 1,000,000 bytes into `fragment` messages, which the check reassembles byte for byte.
 - `ci/check-goal-watchdog.bash` checks that the goal watchdog of `openrosde_launch` cancels the goals of a client that goes silent and no other goal, also through `rosbridge`, with an action of its own that moves nothing.
 - `ci/check-flexbe-behaviors.bash` loads every FlexBE behavior of the setup without starting it, and checks that each transition leads somewhere and that something gives each input that a state reads.
+  It also checks that a state follows its goal, cancels it, and gives it up when the action server died, with an action of its own that moves nothing.
 - `ci/check-launch-files.bash` resolves every launch entry point of the panes with `ci/resolve-launch-file.py`, which starts nothing, while the node names of two panes are not compared, since two nodes of one name do not stop each other on ROS 2.
 - `ci/check-no-motion.bash` also fails on any `ros2 launch` that does more than show its arguments or print its description, and on every other command of `ros2` that can move a robot, which the head of the script lists, apart from the simulations that an allowlist names.
 

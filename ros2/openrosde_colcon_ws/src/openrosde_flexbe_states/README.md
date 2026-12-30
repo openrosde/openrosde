@@ -32,6 +32,40 @@ SrdfStateToMoveit(config_name='home', move_group='manipulator', speed_scaling=0.
 
 It is `1.0` by default, the top speed, as on ROS 1.
 
+## Action Goals
+
+`ActionGoal` of `action_goal` is no state, but the goal that a state sends to an action server, follows, and cancels when the state ends first.
+Both states above use it, and a state of a platform or of a user can too:
+
+```python
+from openrosde_flexbe_states.action_goal import ActionGoal
+
+class DockState(EventState):
+    def __init__(self):
+        super().__init__(outcomes=['docked', 'failed'])
+        self._goal = ActionGoal('/dock', Dock)
+
+    def on_enter(self, userdata):
+        self._goal.start()
+
+    def execute(self, userdata):
+        if not self._goal.is_sent:
+            if self._goal.is_ready():
+                self._goal.send(Dock.Goal())
+            return None
+        if self._goal.is_running():
+            return None
+        return 'docked' if self._goal.has_succeeded() else 'failed'
+
+    def on_exit(self, userdata):
+        self._goal.cancel()
+```
+
+`send` raises an error when the server is not available, which a state turns into its outcome for a failure.
+The client of FlexBE waits for ever for a goal whose server died, and then refuses every later goal of that action, even once the server is back.
+`ActionGoal` gives such a goal up instead, about 20 seconds after a crash, which is how long ROS takes to notice one, so that the state fails and the next goal goes through without a restart of FlexBE.
+Nothing tells then whether the robot still moves, so look at the robot before you start the behavior again.
+
 ## Porting Steps
 
 To bring a behavior of ROS 1 to ROS 2:

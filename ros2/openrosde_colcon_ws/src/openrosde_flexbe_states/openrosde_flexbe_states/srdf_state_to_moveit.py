@@ -3,13 +3,14 @@
 import time
 import xml.etree.ElementTree as ElementTree
 
-from action_msgs.msg import GoalStatus
 from flexbe_core import EventState, Logger
-from flexbe_core.proxy import ProxyActionClient, ProxySubscriberCached
+from flexbe_core.proxy import ProxySubscriberCached
 from flexbe_core.proxy.qos import QOS_LATCH
 from moveit_msgs.action import MoveGroup
 from moveit_msgs.msg import Constraints, JointConstraint, MoveItErrorCodes
 from std_msgs.msg import String
+
+from openrosde_flexbe_states.action_goal import ActionGoal
 
 
 class SrdfStateToMoveit(EventState):
@@ -39,9 +40,6 @@ class SrdfStateToMoveit(EventState):
     # Seconds to wait for the SRDF, which MoveIt publishes once and keeps for whoever comes later.
     SRDF_TIMEOUT = 5.0
 
-    # Seconds to wait for the end of the goal before this one, which takes a moment to cancel.
-    PREVIOUS_GOAL_TIMEOUT = 5.0
-
     # Seconds that MoveIt may plan, and distance to the pose at which a joint has arrived, in radians or meters.
     PLANNING_TIME = 5.0
     JOINT_TOLERANCE = 0.001
@@ -59,29 +57,28 @@ class SrdfStateToMoveit(EventState):
             raise ValueError("The 'speed_scaling' of '%s' is %s, which is not above 0 and up to 1." % (config_name, speed_scaling))
         self._speed_scaling = float(speed_scaling)
         self._enter_time = 0.0
-        self._is_sent = False
-        self._client = ProxyActionClient({self._action_topic: MoveGroup})
+        self._goal = ActionGoal(self._action_topic, MoveGroup)
         self._subscriber = ProxySubscriberCached({self._srdf_topic: String}, qos=QOS_LATCH, inst_id=id(self))
 
     def on_enter(self, userdata):
         self._enter_time = time.monotonic()
-        self._is_sent = False
+        self._goal.start()
 
     def execute(self, userdata):
-        if not self._is_sent:
+        if not self._goal.is_sent:
             return self._send_goal(userdata)
-        if self._client.is_active(self._action_topic):
+        if self._goal.is_running():
             return None
-        result = self._client.get_result(self._action_topic)
+        result = self._goal.get_result()
         error_code = result.error_code.val if result is not None else None
-        if self._client.get_status(self._action_topic) == GoalStatus.STATUS_SUCCEEDED and error_code == MoveItErrorCodes.SUCCESS:
+        if self._goal.has_succeeded() and error_code == MoveItErrorCodes.SUCCESS:
             return 'reached'
-        Logger.logwarn("MoveIt did not bring '%s' to '%s': %s, with the error code %s" % (self._move_group, self._config_name, self._client.get_status_string(self._action_topic), error_code))
+        Logger.logwarn("MoveIt did not bring '%s' to '%s': %s, with the error code %s" % (self._move_group, self._config_name, self._goal.get_status_string(), error_code))
         return 'control_failed' if error_code == MoveItErrorCodes.CONTROL_FAILED else 'planning_failed'
 
     def _send_goal(self, userdata):
         """Send the pose to MoveIt once the SRDF is there, and return the outcome of the state when that fails."""
-        if self._client.is_active(self._action_topic) and time.monotonic() - self._enter_time < self.PREVIOUS_GOAL_TIMEOUT:
+        if not self._goal.is_ready():
             return None
         srdf = self._subscriber.get_last_msg(self._srdf_topic)
         if srdf is None:
@@ -118,11 +115,10 @@ class SrdfStateToMoveit(EventState):
         goal.planning_options.planning_scene_diff.is_diff = True
         goal.planning_options.planning_scene_diff.robot_state.is_diff = True
         try:
-            self._client.send_goal(self._action_topic, goal)
+            self._goal.send(goal)
         except Exception as error:  # pylint: disable=broad-except
             Logger.logwarn("Could not send the pose '%s' to '%s': %s" % (self._config_name, self._action_topic, error))
             return 'planning_failed'
-        self._is_sent = True
         return None
 
     def _find_pose(self, srdf):
@@ -136,19 +132,13 @@ class SrdfStateToMoveit(EventState):
         raise LookupError("no group '%s' has it" % self._move_group if self._move_group else 'no group has it')
 
     def on_exit(self, userdata):
-        self._cancel_goal()
+        self._goal.cancel()
 
     def on_pause(self):
-        self._cancel_goal()
+        self._goal.cancel()
 
     def on_resume(self, userdata):
         self.on_enter(userdata)
 
     def on_stop(self):
-        self._cancel_goal()
-
-    def _cancel_goal(self):
-        """Stop the arm when the state ends before the arm arrives."""
-        if self._is_sent and self._client.is_active(self._action_topic):
-            self._client.cancel(self._action_topic)
-        self._is_sent = False
+        self._goal.cancel()
