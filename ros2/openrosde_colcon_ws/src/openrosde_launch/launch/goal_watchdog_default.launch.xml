@@ -12,7 +12,7 @@
   <!-- A watchdog that dies starts again, and takes up its watch with the next heartbeat. -->
   <node pkg="openrosde_launch" exec="goal_watchdog.py" name="goal_watchdog" output="screen" respawn="true" respawn_delay="0.5">
     <param name="actions" value="$(var actions)" />
-    <param name="timeout" value="$(var timeout)" />
+    <param name="timeout" value="$(var timeout)" type="float" />
   </node>
 
 </launch>
