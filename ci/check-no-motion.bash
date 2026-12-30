@@ -1,10 +1,11 @@
 #!/bin/bash
 
 # This script checks that no script that the CI runs can move a robot, as part of the CI.
-# It fails on any 'roslaunch' that does more than resolve files, list nodes, or dump parameters, with '--files', '--nodes', or '--dump-params', and on any 'rosrun', 'rostopic pub', or 'rosservice call'.
-# On ROS 2, it fails on any 'ros2 launch' that does more than show its arguments or print its description, with '--show-args', '--show-arguments', '-s', '--print', '--print-description', or '-p', and on any 'ros2 run', 'ros2 topic pub', 'ros2 service call', 'ros2 action send_goal', 'ros2 bag play', or 'ros2 lifecycle set'.
+# It fails on any 'roslaunch' that does more than resolve files, list nodes, or dump parameters, with '--files', '--nodes', or '--dump-params', and on any 'rosrun', 'rostopic pub', 'rosservice call', or 'rosbag play'.
+# On ROS 2, it fails on any 'ros2 launch' that does more than show its arguments or print its description, with '--show-args', '--show-arguments', '-s', '--print', '--print-description', or '-p', and on any 'ros2 run', 'ros2 topic pub', 'ros2 service call', 'ros2 action send_goal', 'ros2 bag play', 'ros2 lifecycle set', 'ros2 param set', or 'ros2 control' that switches a controller or sets the state of a controller or of the hardware.
 # A 'roslaunch' or a 'ros2 launch' may still start the launch files of simulations, when the allowlist of its folder, 'allowed-simulation-launches.txt', with one launch file name per line, names every launch file of the command, such as 'sim_world_gazebo.launch' or 'sim_world_gazebo.launch.xml'.
 # It reads every file of the given folders, apart from itself and the allowlists, leaves out the comment lines, and splits every other line into the commands that ';', '&', '|', and the parentheses and backquotes of a subshell separate.
+# It joins a line that ends with a backslash with the next one, under the number of the first, and reads a command without its quotes.
 # A command counts after a path, such as '/opt/ros/noetic/bin/roslaunch', and an option or a launch file in a trailing comment, such as '# see --files', does not count.
 # The short options of 'ros2 launch' count for it alone, since 'roslaunch -p' names the port of a master that it starts.
 # It reads text only, so a program that the scripts call, such as a Python node, is left to the review of the folder that holds it, and to the containers of the CI, which have no network when a check runs.
@@ -22,7 +23,7 @@ OPENROSDE_NO_MOTION_SCRIPT_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$
 # Name the patterns of the commands, as whole words that a path may precede, of the options of 'roslaunch' and of 'ros2 launch' that start no node, and of the launch files of ROS 1 and ROS 2.
 OPENROSDE_WORD_START_PATTERN='(^|[^[:alnum:]_.-])'
 OPENROSDE_WORD_END_PATTERN='([^[:alnum:]_.-]|$)'
-OPENROSDE_MOVING_COMMAND_PATTERN="${OPENROSDE_WORD_START_PATTERN}(rosrun|rostopic[[:space:]]+pub|rosservice[[:space:]]+call|ros2[[:space:]]+(run|topic[[:space:]]+pub|service[[:space:]]+call|action[[:space:]]+send_goal|bag[[:space:]]+play|lifecycle[[:space:]]+set))${OPENROSDE_WORD_END_PATTERN}"
+OPENROSDE_MOVING_COMMAND_PATTERN="${OPENROSDE_WORD_START_PATTERN}(rosrun|rostopic[[:space:]]+pub|rosservice[[:space:]]+call|rosbag[[:space:]]+play|ros2[[:space:]]+(run|topic[[:space:]]+pub|service[[:space:]]+call|action[[:space:]]+send_goal|bag[[:space:]]+play|lifecycle[[:space:]]+set|param[[:space:]]+set|control[[:space:]]+(switch_controllers|set_controller_state|set_hardware_component_state)))${OPENROSDE_WORD_END_PATTERN}"
 OPENROSDE_ROSLAUNCH_PATTERN="${OPENROSDE_WORD_START_PATTERN}roslaunch${OPENROSDE_WORD_END_PATTERN}"
 OPENROSDE_ROS2_LAUNCH_PATTERN="${OPENROSDE_WORD_START_PATTERN}ros2[[:space:]]+launch${OPENROSDE_WORD_END_PATTERN}"
 OPENROSDE_SAFE_OPTION_PATTERN='[[:space:]]--(files|nodes|dump-params)([[:space:]=]|$)'
@@ -51,9 +52,14 @@ for OPENROSDE_CHECKED_DIR in "$@"; do
       continue
     fi
     OPENROSDE_CHECKED_FILE_COUNT=$((OPENROSDE_CHECKED_FILE_COUNT + 1))
-    OPENROSDE_LINE_NUMBER=0
+    OPENROSDE_READ_LINE_NUMBER=0
     while IFS= read -r OPENROSDE_CHECKED_LINE || [ -n "${OPENROSDE_CHECKED_LINE}" ]; do
-      OPENROSDE_LINE_NUMBER=$((OPENROSDE_LINE_NUMBER + 1))
+      OPENROSDE_READ_LINE_NUMBER=$((OPENROSDE_READ_LINE_NUMBER + 1))
+      OPENROSDE_LINE_NUMBER=${OPENROSDE_READ_LINE_NUMBER}
+      while [[ "${OPENROSDE_CHECKED_LINE}" == *\\ ]] && IFS= read -r OPENROSDE_NEXT_LINE; do
+        OPENROSDE_READ_LINE_NUMBER=$((OPENROSDE_READ_LINE_NUMBER + 1))
+        OPENROSDE_CHECKED_LINE="${OPENROSDE_CHECKED_LINE%\\}${OPENROSDE_NEXT_LINE}"
+      done
       if [[ "${OPENROSDE_CHECKED_LINE}" =~ ^[[:space:]]*# ]]; then
         continue
       fi
@@ -63,11 +69,12 @@ for OPENROSDE_CHECKED_DIR in "$@"; do
         OPENROSDE_MOVING_COMMAND=""
         OPENROSDE_LAUNCH_COMMAND=""
         OPENROSDE_CHECKED_OPTIONS="${OPENROSDE_CHECKED_COMMAND%%[[:space:]]#*}"
-        if [[ "${OPENROSDE_CHECKED_COMMAND}" =~ ${OPENROSDE_MOVING_COMMAND_PATTERN} ]]; then
+        OPENROSDE_UNQUOTED_COMMAND="${OPENROSDE_CHECKED_COMMAND//[\"\']/}"
+        if [[ "${OPENROSDE_UNQUOTED_COMMAND}" =~ ${OPENROSDE_MOVING_COMMAND_PATTERN} ]]; then
           OPENROSDE_MOVING_COMMAND="${BASH_REMATCH[2]}"
-        elif [[ "${OPENROSDE_CHECKED_COMMAND}" =~ ${OPENROSDE_ROSLAUNCH_PATTERN} ]] && ! [[ "${OPENROSDE_CHECKED_OPTIONS}" =~ ${OPENROSDE_SAFE_OPTION_PATTERN} ]]; then
+        elif [[ "${OPENROSDE_UNQUOTED_COMMAND}" =~ ${OPENROSDE_ROSLAUNCH_PATTERN} ]] && ! [[ "${OPENROSDE_CHECKED_OPTIONS}" =~ ${OPENROSDE_SAFE_OPTION_PATTERN} ]]; then
           OPENROSDE_LAUNCH_COMMAND="roslaunch"
-        elif [[ "${OPENROSDE_CHECKED_COMMAND}" =~ ${OPENROSDE_ROS2_LAUNCH_PATTERN} ]] && ! [[ "${OPENROSDE_CHECKED_OPTIONS}" =~ ${OPENROSDE_ROS2_SAFE_OPTION_PATTERN} ]]; then
+        elif [[ "${OPENROSDE_UNQUOTED_COMMAND}" =~ ${OPENROSDE_ROS2_LAUNCH_PATTERN} ]] && ! [[ "${OPENROSDE_CHECKED_OPTIONS}" =~ ${OPENROSDE_ROS2_SAFE_OPTION_PATTERN} ]]; then
           OPENROSDE_LAUNCH_COMMAND="ros2 launch"
         fi
         # Allow a launch command only when it names at least one launch file and the allowlist names every one, since 'roslaunch' and 'ros2 launch' start every launch file they are given.

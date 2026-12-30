@@ -176,6 +176,10 @@ done <<< "${OPENROSDE_LAYOUT_NAMES}"
 ################################################################################
 
 # Report the result, and fail if any entry point does not resolve or if two panes of one layout start a node of the same name.
+if [ "${OPENROSDE_CHECKED_LAUNCH_COUNT}" -eq 0 ]; then
+  echo "Error: The panes of '$1' name no launch entry point."
+  exit 1
+fi
 echo "Checked ${OPENROSDE_CHECKED_LAUNCH_COUNT} launch entry points of '$1'."
 if [ "${OPENROSDE_ROS_VERSION}" = "2" ]; then
   echo "Left out the node names of the ${OPENROSDE_CHECKED_LAYOUT_COUNT} layouts of '$1', which ROS 2 cannot list without starting the nodes."

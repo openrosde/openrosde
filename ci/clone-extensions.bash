@@ -108,7 +108,7 @@ fi
 # Apply the patches of every clone and of every part of a clone to their own Git submodules.
 for OPENROSDE_CI_PATCHED_ROOT_DIR in "${OPENROSDE_ROOT_DIR}"/extensions/*/ "${OPENROSDE_ROOT_DIR}"/extensions/*/parts/*/; do
   if [ -d "${OPENROSDE_CI_PATCHED_ROOT_DIR}patches" ]; then
-    bash "${OPENROSDE_ROOT_DIR}/scripts/apply-submodule-patches.bash" "${OPENROSDE_CI_PATCHED_ROOT_DIR%/}"
+    bash "${OPENROSDE_ROOT_DIR}/scripts/apply-submodule-patches.bash" "${OPENROSDE_CI_PATCHED_ROOT_DIR%/}" --strict || exit 1
   fi
 done
 

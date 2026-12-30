@@ -78,7 +78,7 @@ jobs:
 
   ##############################################################################
 
-  # Run the test suites of the scripts, each on scratch copies of the repository with every outside command stubbed, in a Debian container with no network.
+  # Run the test suites of the scripts, each on scratch copies of the repository and of the pinned platforms with every outside command stubbed, in a Debian container with no network.
 
   test-scripts:
     name: test-scripts-job
@@ -90,7 +90,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Clone the pinned extensions
+        uses: ./.github/actions/clone-extensions
+
+      # Fail when a pinned platform is missing, rather than skip it.
       - name: Run the test suites
+        env:
+          OPENROSDE_TEST_REQUIRE_PLATFORMS: "true"
         run: bash ./tests/run.bash
 
   ##############################################################################

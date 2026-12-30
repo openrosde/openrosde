@@ -78,6 +78,9 @@ def main():
     if failures:
         print("Error: These FlexBE behaviors do not load: '%s'." % "', '".join(failures))
         return 1
+    if count == 0:
+        print("Error: No FlexBE behavior was found in '%s'." % workspaces_dir)
+        return 1
     print("Checked %d FlexBE behaviors." % count)
     return 0
 

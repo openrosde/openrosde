@@ -44,7 +44,7 @@ runs:
       run: |
         for OPENROSDE_CI_PATCHED_ROOT_DIR in "extensions/${OPENROSDE_CI_TESTED_EXTENSION}" "extensions/${OPENROSDE_CI_TESTED_EXTENSION}"/parts/*; do
           if [ -d "${OPENROSDE_CI_PATCHED_ROOT_DIR}/patches" ]; then
-            bash ./scripts/apply-submodule-patches.bash "${OPENROSDE_CI_PATCHED_ROOT_DIR}"
+            bash ./scripts/apply-submodule-patches.bash "${OPENROSDE_CI_PATCHED_ROOT_DIR}" --strict || exit 1
           fi
         done
         echo "Checked out '${OPENROSDE_CI_TESTED_EXTENSION}' at '$(git -C "extensions/${OPENROSDE_CI_TESTED_EXTENSION}" rev-parse HEAD)'."

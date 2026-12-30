@@ -20,7 +20,7 @@ OPENROSDE_TEST_STUB_NAMES="docker git ssh sudo xhost avahi-resolve roslaunch cat
 ################################################################################
 
 # Create a scratch copy of the repository under test in a new temporary folder, with stubs of the outside commands first in 'PATH'.
-# The copy leaves out the Git metadata, the cloned extensions, the local settings, and the content of the Catkin and colcon workspaces, whose folders are enough for the scripts.
+# The copy leaves out the Git metadata, the cloned extensions, the local settings, and the content of the Catkin and colcon workspaces, whose folders are enough for the scripts, with the patches of their submodules.
 function openrosde-test-create-copy () {
   local OPENROSDE_TEST_CATKIN_WS OPENROSDE_TEST_STUB_NAME
   OPENROSDE_TEST_WORK_DIR="$(mktemp -d)"
@@ -28,7 +28,7 @@ function openrosde-test-create-copy () {
   OPENROSDE_TEST_STUB_DIR="${OPENROSDE_TEST_WORK_DIR}/stubs"
   OPENROSDE_TEST_COMMAND_LOG="${OPENROSDE_TEST_WORK_DIR}/commands.log"
   mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/extensions" "${OPENROSDE_TEST_STUB_DIR}"
-  tar -C "${OPENROSDE_TEST_SOURCE_DIR}" --exclude=./.git --exclude=./extensions --exclude='./.env.custom*' --exclude=./ros1 --exclude=./ros2 -cf - . | tar -C "${OPENROSDE_TEST_ROOT_DIR}" -xf -
+  tar -C "${OPENROSDE_TEST_SOURCE_DIR}" --exclude=./.git --exclude=./extensions --exclude='./.env.custom*' --exclude=./ros1 --exclude=./ros2 --exclude=./patches -cf - . | tar -C "${OPENROSDE_TEST_ROOT_DIR}" -xf -
   for OPENROSDE_TEST_CATKIN_WS in "${OPENROSDE_TEST_SOURCE_DIR}"/ros1/*_catkin_ws "${OPENROSDE_TEST_SOURCE_DIR}"/ros2/*_colcon_ws; do
     if [ -d "${OPENROSDE_TEST_CATKIN_WS}" ]; then
       mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/$(basename "$(dirname "${OPENROSDE_TEST_CATKIN_WS}")")/$(basename "${OPENROSDE_TEST_CATKIN_WS}")/src"
@@ -42,6 +42,8 @@ function openrosde-test-create-copy () {
   export PATH="${OPENROSDE_TEST_STUB_DIR}:${PATH}"
   export HOME="${OPENROSDE_TEST_WORK_DIR}"
   export USER="tester"
+  # 'RUN-TMUX-SESSION.bash' keeps every 'OPENROSDE_*' variable out of the environment of the 'tmux' server, so give the stubs of its panes their log again.
+  echo "set-environment -g OPENROSDE_TEST_COMMAND_LOG '${OPENROSDE_TEST_COMMAND_LOG}'" > "${HOME}/.tmux.conf"
 }
 
 # Add the stub of one outside command, which logs its call to 'OPENROSDE_TEST_COMMAND_LOG' and succeeds.
@@ -159,6 +161,22 @@ function openrosde-test-copy-cloned-extension () {
       mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/extensions/$1/$(basename "$(dirname "${OPENROSDE_TEST_CATKIN_WS}")")/$(basename "${OPENROSDE_TEST_CATKIN_WS}")/src"
     fi
   done
+}
+
+# Print the name of each canonical platform, '<name>' of 'openrosde-platform-<name>', that 'ci/extensions.repos' pins or that the repository under test holds in 'extensions/'.
+function openrosde-test-list-canonical-platforms () {
+  {
+    sed -n 's/^  openrosde-platform-\(.*\):$/\1/p' "${OPENROSDE_TEST_SOURCE_DIR}/ci/extensions.repos"
+    find "${OPENROSDE_TEST_SOURCE_DIR}/extensions" -mindepth 1 -maxdepth 1 -name 'openrosde-platform-*' | sed 's|.*/openrosde-platform-||'
+  } | sort -u
+}
+
+# Report a canonical platform that is not cloned, and fail when 'OPENROSDE_TEST_REQUIRE_PLATFORMS' asks for every one that 'ci/extensions.repos' pins.
+function openrosde-test-skip-canonical-platform () {
+  echo "Skipping the platform '$1', which is not cloned into 'extensions/openrosde-platform-$1/'."
+  if [ "${OPENROSDE_TEST_REQUIRE_PLATFORMS}" = "true" ]; then
+    openrosde-test-check "holds a clone of the platform '$1', which the CI requires" "cloned" "missing"
+  fi
 }
 
 # Write the environment template of a setup, with its platform and extensions, into a folder of the scratch copy.

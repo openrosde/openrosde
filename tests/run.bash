@@ -8,6 +8,8 @@
 #
 # [suite]: Name of a suite of 'tests/suites/', such as 'test-extension-parts', to run only that suite.
 #          Default is every suite.
+#
+# Set 'OPENROSDE_TEST_REQUIRE_PLATFORMS=true' to fail when a platform that 'ci/extensions.repos' pins is not cloned into 'extensions/', as the CI does, rather than skip it.
 
 ################################################################################
 
@@ -25,7 +27,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends tmux git python
 EOF
   # Trust every repository in the container, since the mounted repository and its scratch copies belong to the user of the host, such as the runner of a CI job, while the container runs as root, which 'git' would otherwise refuse as a dubious ownership.
   docker run --rm --network none \
-    --env OPENROSDE_TEST_IN_CONTAINER=true \
+    --env OPENROSDE_TEST_IN_CONTAINER=true --env OPENROSDE_TEST_REQUIRE_PLATFORMS \
     --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env 'GIT_CONFIG_VALUE_0=*' \
     --volume "${OPENROSDE_ROOT_DIR}:/src:ro" \
     openrosde-tests:local \

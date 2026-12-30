@@ -33,7 +33,10 @@ for OPENROSDE_CI_RUN in 1 2; do
 done
 OPENROSDE_CI_EXIT_CODE=0
 awk -F '\t' '{ count[$6 ~ /^ERROR/ ? "failed" : $6]++ } $6 ~ /^ERROR/ { print "Warning: " $1 "/" $2 ": " $6 } END { printf "Converted %d meshes, and could not convert %d, which clients replace with the original or the collision mesh.\n", count["ok"], count["failed"] }' ci-logs/mesh-glbs-1.tsv
-if cmp -s ci-logs/mesh-glbs-1.sha256 ci-logs/mesh-glbs-2.sha256; then
+if [ ! -s ci-logs/mesh-glbs-1.sha256 ]; then
+  echo "Error: The converter wrote no GLB."
+  OPENROSDE_CI_EXIT_CODE=1
+elif cmp -s ci-logs/mesh-glbs-1.sha256 ci-logs/mesh-glbs-2.sha256; then
   echo "Both runs gave the same bytes for all $(grep -c '' ci-logs/mesh-glbs-1.sha256) GLBs."
 else
   echo "Error: Two runs of the converter gave different GLBs:"

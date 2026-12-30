@@ -16,7 +16,7 @@ on:
       - dev
       - main
     tags:
-      - "v*.*.*"
+      - "v[0-9]+.[0-9]+.[0-9]+"
     # Run only when something that goes into an image or a workspace changes, so that a change of the documentation alone runs nothing.
     # GitHub Actions ignores these paths for a tag, which always runs.
     paths:
@@ -37,10 +37,10 @@ on:
 permissions:
   contents: read
 
-# Cancel the run of a branch that a newer push supersedes.
+# Let a run that started end, since a run canceled while it publishes would leave the images of a branch from two commits, and keep only the newest of the runs that wait.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 # Run every script with Bash, which GitHub Actions then starts with '-eo pipefail'.
 defaults:

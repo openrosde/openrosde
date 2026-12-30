@@ -130,7 +130,7 @@ openrosde-test-check "resets the colcon workspaces of the distribution of ROS 2:
     echo "$(openrosde-test-print-calls | grep -c -E '^catkin') Catkin calls")"
 OPENROSDE_TEST_FAILING_CALL="colcon" openrosde-test-run bash -c "${OPENROSDE_TEST_CONTAINER_SHELL} bash ./docker/openrosde-base/scripts/build-ros-workspaces.bash"
 openrosde-test-check "fails and names the workspaces that 'colcon build' fails to build" \
-  "$(printf '%s\n' "status 1" "Failed to build the Catkin workspaces: ./ros2/openrosde_colcon_ws ./${OPENROSDE_TEST_FOO_DIR}/ros2/foo_colcon_ws ./ros2/user_colcon_ws")" \
+  "$(printf '%s\n' "status 1" "Failed to build the ROS workspaces: ./ros2/openrosde_colcon_ws ./${OPENROSDE_TEST_FOO_DIR}/ros2/foo_colcon_ws ./ros2/user_colcon_ws")" \
   "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Failed to build' | sed "s#${OPENROSDE_TEST_ROOT_DIR}#.#g")"
 cat > "${OPENROSDE_TEST_STUB_DIR}/colcon" <<'EOF'
 #!/bin/bash
@@ -246,7 +246,13 @@ openrosde-test-write-file ci-ros2/check-in-container.bash \
   "ros2 topic echo /joint_states" \
   "ros2 service list --no-daemon" \
   "roslaunch -p 11312 acme_bringup robot.launch" \
-  "ros2 launch acme_bringup robot.launch.py # see --show-args"
+  "ros2 launch acme_bringup robot.launch.py # see --show-args" \
+  "ros2 topic \\" \
+  "  pub /cmd_vel geometry_msgs/msg/Twist '{}'" \
+  "\"ros2\" topic pub /cmd_vel geometry_msgs/msg/Twist '{}'" \
+  "ros2 param set /driver speed 1.0" \
+  "ros2 control switch_controllers --activate arm_controller" \
+  "ros2 control list_controllers"
 openrosde-test-write-file ci-ros2/allowed-simulation-launches.txt "# Simulations of the tests." "sim_world_gazebo.launch.xml" "rosbridge_websocket_launch.xml"
 openrosde-test-run bash ./ci/check-no-motion.bash ci-ros2
 openrosde-test-check "fails on every command of ROS 2 that could move a robot, and on a short option of 'roslaunch', and allows the options that start no node and the simulations of the allowlist" \
@@ -260,7 +266,11 @@ openrosde-test-check "fails on every command of ROS 2 that could move a robot, a
     "  - ci-ros2/check-in-container.bash:14: 'ros2 bag play' in: ros2 bag play moves.mcap" \
     "  - ci-ros2/check-in-container.bash:15: 'ros2 lifecycle set' in: ros2 lifecycle set /driver activate" \
     "  - ci-ros2/check-in-container.bash:18: 'roslaunch' in: roslaunch -p 11312 acme_bringup robot.launch" \
-    "  - ci-ros2/check-in-container.bash:19: 'ros2 launch' in: ros2 launch acme_bringup robot.launch.py # see --show-args")" \
+    "  - ci-ros2/check-in-container.bash:19: 'ros2 launch' in: ros2 launch acme_bringup robot.launch.py # see --show-args" \
+    "  - ci-ros2/check-in-container.bash:20: 'ros2 topic   pub' in: ros2 topic   pub /cmd_vel geometry_msgs/msg/Twist '{}'" \
+    "  - ci-ros2/check-in-container.bash:22: 'ros2 topic pub' in: \"ros2\" topic pub /cmd_vel geometry_msgs/msg/Twist '{}'" \
+    "  - ci-ros2/check-in-container.bash:23: 'ros2 param set' in: ros2 param set /driver speed 1.0" \
+    "  - ci-ros2/check-in-container.bash:24: 'ros2 control switch_controllers' in: ros2 control switch_controllers --activate arm_controller")" \
   "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep -E "^(Checked|  - )")"
 
 ################################################################################
