@@ -91,8 +91,8 @@ The other interfaces of the products, such as the gripper action, the camera rel
   - `openrosde_catkin_ws/`: Shared workspace (FlexBE packages, `openrosde_launch/`).
   - `user_catkin_ws/`: User overlay workspace (`openrosde_user_launch/`, `openrosde_user_behaviors/`). Platform-agnostic.
 - `ros2/`: colcon workspaces of the platforms on ROS 2.
-  - `openrosde_colcon_ws/`: Shared workspace (the submodule `flexbe_webui`, and `openrosde_launch/` with `flexbe_webui_default.launch.xml`, `rosbridge_server_default.launch.xml`, and `rqt_suite_default.launch.xml`).
-  - `user_colcon_ws/`: User overlay workspace (`openrosde_user_launch/` with `user_example_default.launch.xml`). Platform-agnostic.
+  - `openrosde_colcon_ws/`: Shared workspace (the submodule `flexbe_webui`, `openrosde_flexbe_states/` with the FlexBE states that several platforms share, and `openrosde_launch/` with `flexbe_webui_default.launch.xml`, `rosbridge_server_default.launch.xml`, and `rqt_suite_default.launch.xml`).
+  - `user_colcon_ws/`: User overlay workspace (`openrosde_user_launch/` with `user_example_default.launch.xml`, and `openrosde_user_behaviors/`). Platform-agnostic.
 - `scripts/`: Shared shell scripts (`load-openrosde-env.bash`, `load-openrosde-settings.bash`, `load-env-custom.bash`, `load-extension-paths.bash`, `build-extension-layers.bash`, `list-robot-platforms.bash`, `list-robot-setups.bash`, `generate-mesh-glbs.bash`, `print-tmux-splash.bash`, `update-git-submodules.bash`, `write-env-custom.bash`, `apply-submodule-patches.bash`, `translate-old-names.bash`, `copy-shared-rules.bash`), and the optional scripts of each setup or platform in `scripts/<setup or platform>/`.
 - `patches/`: Patches of the Git submodules, mirroring the submodule paths.
 - `env/`: `user.env` (user overlay reference template), and `openrosde-ros1.env` and `openrosde-ros2.env` (the settings of each version of ROS, which the template of a platform repeats and the CI tests the core alone with), while every platform holds its own template in its repository.
@@ -180,6 +180,7 @@ Components:
 - `ros1/user_catkin_ws/src/openrosde_user_launch/`: starter launch package with `user_example_default.launch` and a `config/` directory (`rviz/`, `maps/`) for user assets.
 - `ros1/user_catkin_ws/src/openrosde_user_behaviors/`: starter FlexBE behaviors package with `User Example Behavior` (uses only `LogState` + `WaitState`, runs on every platform).
 - `ros2/user_colcon_ws/src/openrosde_user_launch/`: the same starter launch package on ROS 2, with `user_example_default.launch.xml`.
+- `ros2/user_colcon_ws/src/openrosde_user_behaviors/`: the same starter FlexBE behaviors package on ROS 2.
 - `env/user.env`: reference template documenting `OPENROSDE_USER_*` variables. Not auto-loaded, so users add overrides to `.env.custom` instead.
 
 `OPENROSDE_USER_*` defaults live in the top-level `.env` and in every per-platform `env/*.env` template (so platform switching does not erase the user-overlay defaults).
@@ -405,7 +406,14 @@ Behavior state machine files (`*_sm.py`) follow the code-generation format used 
 - `OperatableStateMachine.add()` calls inside `with _state_machine:` use **3 tabs** for the call itself and **10 tabs** for all continuation argument lines (`state_class`, `transitions=`, `autonomy=`, `remapping=`).
   When manually editing state names, ensure the 3-tab indentation of the `OperatableStateMachine.add(` line is preserved, since dropping it to column 0 causes an `expected an indented block` `SyntaxError` at runtime.
 
-`SrdfStateToMoveit` reads `/robot_description_semantic` once in `__init__` when the FlexBE app instantiates the behavior class.
+On ROS 2, the packages of `openrosde_<robot>_behaviors/` keep the same names, manifests, state names, and transitions, with these differences:
+- `CMakeLists.txt` uses `ament_cmake` and `ament_cmake_python`, the Python modules lie in `openrosde_<robot>_flexbe_behaviors/` with no `src/` and no `setup.py`, and `package.xml` uses `format="3"`.
+- `CMakeLists.txt` installs `manifest/` and `config/` into `lib/<package>/`, where FlexBE looks for them on ROS 2.
+- `__init__` of a behavior takes the argument `node` and calls `initialize_flexbe_core(node)`, without which no state reaches ROS.
+- The files indent with 4 spaces, as the FlexBE WebUI writes them.
+- The states come from `flexbe_states` and from `openrosde_flexbe_states` of the core, whose `NavigateToPoseState` stands in for `MoveBaseState`, with `Waypoint` for `geometry_msgs/Pose2D`, and whose `SrdfStateToMoveit` reads the SRDF from the topic `/robot_description_semantic` when the state starts.
+
+On ROS 1, `SrdfStateToMoveit` reads `/robot_description_semantic` once in `__init__` when the FlexBE app instantiates the behavior class.
 This means the SRDF parameter must be on the ROS parameter server before the behavior is loaded in the FlexBE app, not just before it executes.
 Pre-load the SRDF in the bringup launch file (before MoveIt starts) to avoid a `param_error` on first load.
 

@@ -24,6 +24,7 @@ The user overlay is platform-agnostic: the same overlay rebuilds on top of which
 | [`ros1/user_catkin_ws/src/openrosde_user_launch/`](../ros1/user_catkin_ws/src/openrosde_user_launch/) | Starter launch package with `user_example_default.launch` and a `config/` directory (`rviz/`, `maps/`) for your assets. |
 | [`ros1/user_catkin_ws/src/openrosde_user_behaviors/`](../ros1/user_catkin_ws/src/openrosde_user_behaviors/) | Starter FlexBE behaviors package with `User Example Behavior`. |
 | [`ros2/user_colcon_ws/src/openrosde_user_launch/`](../ros2/user_colcon_ws/src/openrosde_user_launch/) | Starter launch package of the platforms on ROS 2, with `user_example_default.launch.xml`, which a colcon workspace builds, as [ROS 2](ros2.md) describes. |
+| [`ros2/user_colcon_ws/src/openrosde_user_behaviors/`](../ros2/user_colcon_ws/src/openrosde_user_behaviors/) | Starter FlexBE behaviors package of the platforms on ROS 2, with the same `User Example Behavior`. |
 | [`env/user.env`](../env/user.env) | User overlay environment template (reference only). |
 
 ## 🚀 Quick Start
@@ -58,7 +59,7 @@ bash ./RUN-TMUX-SESSION.bash
 Its tab `user` runs `openrosde_user_launch:user_example_default.launch`, or `user_example_default.launch.xml` on ROS 2, beside a shell in the container, from the panes of the core in `tmux/openrosde-ros1.panes` or `tmux/openrosde-ros2.panes`, as [Advanced Usage](advanced-usage.md) describes.
 Each pane waits for a key before it launches, so the starter runs only when you ask for it.
 
-In the FlexBE App on ROS 1, which the tab `tools` starts, load and execute `User Example Behavior` to confirm the FlexBE setup.
+In the FlexBE App on ROS 1 or the FlexBE WebUI on ROS 2, which the tab `tools` starts, load and execute `User Example Behavior` to confirm the FlexBE setup.
 
 ## ➕ Adding Your Own ROS Package
 

@@ -9,10 +9,11 @@ The `openrosde_launch` package provides shared launch files common to all platfo
 
 | Launch File | Description |
 | --- | --- |
+| `flexbe_webui_default.launch.xml` | FlexBE behavior engine and WebUI, in a desktop window or, with `headless:=true`, in a browser at `http://127.0.0.1:8000` |
 | `rosbridge_server_default.launch.xml` | ROSBridge WebSocket server (port 9090) with the file service of the robot model, the one transport of OpenRoSDE for clients such as web and Unity applications, with the argument `max_message_size` (100,000,000 bytes by default) |
 | `rqt_suite_default.launch.xml` | RQT monitoring suite (`rqt_topic`, `rqt_image_view`, `rqt_tf_tree`, `rqt_service_caller`) |
 
-The FlexBE App has no launch file here, since no release of it exists for ROS 2 Lyrical, while the image holds the FlexBE behavior engine.
+The FlexBE App has no launch file here, since no release of it exists for ROS 2 Lyrical, and the FlexBE WebUI takes its place.
 
 ## Scripts
 

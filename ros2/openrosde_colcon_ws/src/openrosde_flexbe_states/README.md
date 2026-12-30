@@ -1,0 +1,35 @@
+# openrosde_flexbe_states
+
+The `openrosde_flexbe_states` package provides the FlexBE states that the behaviors of several platforms on ROS 2 share, beside the states of `flexbe_states`.
+Each of its two states stands in for a state that `flexbe_generic_states` has on ROS 1 and lacks on ROS 2.
+
+- Maintainer: Lotfi El Hafi ([lotfi@coarobo.com](mailto:lotfi@coarobo.com)).
+- Author: Lotfi El Hafi ([lotfi@coarobo.com](mailto:lotfi@coarobo.com)).
+
+## Navigation State
+
+`NavigateToPoseState` of `navigate_to_pose_state` sends a mobile robot to a waypoint with Nav2, as `MoveBaseState` of `flexbe_navigation_states` does with `move_base` on ROS 1, with the same input `waypoint` and the same outcomes `arrived` and `failed`.
+ROS 2 Lyrical no longer holds `geometry_msgs/Pose2D`, so `Waypoint` of the same module gives its three fields:
+
+```python
+from openrosde_flexbe_states.navigate_to_pose_state import NavigateToPoseState, Waypoint
+
+_state_machine.userdata.waypoint_1 = Waypoint(x=2.0, y=0.5, theta=-3.14)
+```
+
+It needs `nav2_msgs`, which the images of the mobile robots hold.
+
+## Manipulation State
+
+`SrdfStateToMoveit` of `srdf_state_to_moveit` moves an arm to a pose that its SRDF names, with the arguments, the output keys, and the outcomes `reached`, `planning_failed`, `control_failed`, and `param_error` of the state of the same name on ROS 1.
+It reads the SRDF from the topic `/robot_description_semantic` when the state starts, for which `move_group` needs the parameter `publish_robot_description_semantic`, so a behavior may load before MoveIt runs.
+
+## Porting Steps
+
+To bring a behavior of ROS 1 to ROS 2:
+
+1. Import `SrdfStateToMoveit` from `openrosde_flexbe_states.srdf_state_to_moveit`, or replace `MoveBaseState` with `NavigateToPoseState` and `Pose2D` with `Waypoint`.
+2. Give `__init__` of the behavior the argument `node`, and call `initialize_flexbe_core(node)` in it, which connects every state to ROS.
+3. Install the folders `manifest/` and `config/` into `lib/<package>/`, where FlexBE looks for them on ROS 2.
+
+The states, the transitions, and the parameters stay as they are, and `openrosde_user_behaviors` of `ros2/user_colcon_ws/` shows the whole package.
