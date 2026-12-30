@@ -16,8 +16,8 @@
 
 ################################################################################
 
-# Resolve the root directory of the repository and its patches.
-OPENROSDE_REPOSITORY_ROOT_DIR="$1"
+# Resolve the root directory of the repository and its patches, as an absolute path, since Git reads each patch from inside its submodule.
+OPENROSDE_REPOSITORY_ROOT_DIR="$(cd -- "${1:?Name the root directory of a repository.}" > /dev/null && pwd)" || exit 1
 OPENROSDE_PATCHES_DIR="${OPENROSDE_REPOSITORY_ROOT_DIR}/patches"
 
 # Skip the repository if it has no patches.

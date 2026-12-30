@@ -38,8 +38,8 @@ function openrosde-test-print-driver () {
 
 ################################################################################
 
-# Check the patches on the pinned version, once and again.
-openrosde-test-run bash ./scripts/apply-submodule-patches.bash "${OPENROSDE_TEST_LAB_DIR}" --strict
+# Check the patches on the pinned version, once with a relative path, as the workflow of an extension gives it, and again.
+openrosde-test-run bash ./scripts/apply-submodule-patches.bash "${OPENROSDE_TEST_LAB_DIR#"${OPENROSDE_TEST_ROOT_DIR}/"}" --strict
 openrosde-test-check "applies every patch of a submodule" "0 speed 2 gain 2" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-driver)"
 openrosde-test-run bash ./scripts/apply-submodule-patches.bash "${OPENROSDE_TEST_LAB_DIR}" --strict
 openrosde-test-check "changes nothing the second time" "0 speed 2 gain 2" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-driver)"
