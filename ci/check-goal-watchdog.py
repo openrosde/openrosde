@@ -140,6 +140,7 @@ class Check(Node):
         await send("advertise", topic=HEARTBEAT, type="std_msgs/msg/Bool")
         await asyncio.sleep(1)
         await send("send_action_goal", id="goal", action=ACTION, action_type="example_interfaces/action/Fibonacci", args={"order": 1})
+        await send("publish", topic=HEARTBEAT, msg={"data": True})  # The watchdog watches this client from now on, so a heartbeat that the service holds back shows.
         await send("call_service", id="service", service=SLOW_SERVICE, type="std_srvs/srv/Trigger")
         is_started = await wait_for_goals(1, 5) is not None
         for _ in range(round((TIMEOUT + 2 * MARGIN) * 10)):

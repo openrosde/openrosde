@@ -316,6 +316,19 @@ openrosde-test-check "finds no command that could move a robot in the scripts of
   "status 0" \
   "status ${OPENROSDE_TEST_EXIT_CODE}"
 
+# Check a command over several lines, whose last one may lack its end, and a comment that ends like one.
+openrosde-test-write-file ci-lines/check-in-container.bash \
+  "#!/bin/bash" \
+  "# This comment ends with its line. \\" \
+  "rostopic pub /cmd_vel geometry_msgs/Twist '{}'"
+printf '%s' "roslaunch acme_bringup \\"$'\n'"  robot_realworld.launch" >> "${OPENROSDE_TEST_ROOT_DIR}/ci-lines/check-in-container.bash"
+openrosde-test-run bash ./ci/check-no-motion.bash ci-lines
+openrosde-test-check "reads a command over several lines, one without an end, and the line after a comment" \
+  "$(printf '%s\n' "status 1" \
+    "  - ci-lines/check-in-container.bash:3: 'rostopic pub' in: rostopic pub /cmd_vel geometry_msgs/Twist '{}'" \
+    "  - ci-lines/check-in-container.bash:4: 'roslaunch' in: roslaunch acme_bringup   robot_realworld.launch")" \
+  "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep -E "^  - ")"
+
 # Check a 'roslaunch' of several launch files, which starts every one of them.
 openrosde-test-write-file ci-several/check-in-container.bash \
   "#!/bin/bash" \

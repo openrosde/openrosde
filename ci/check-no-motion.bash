@@ -62,7 +62,8 @@ for OPENROSDE_CHECKED_DIR in "$@"; do
     while IFS= read -r OPENROSDE_CHECKED_LINE || [ -n "${OPENROSDE_CHECKED_LINE}" ]; do
       OPENROSDE_READ_LINE_NUMBER=$((OPENROSDE_READ_LINE_NUMBER + 1))
       OPENROSDE_LINE_NUMBER=${OPENROSDE_READ_LINE_NUMBER}
-      while [[ "${OPENROSDE_CHECKED_LINE}" == *\\ ]] && IFS= read -r OPENROSDE_NEXT_LINE; do
+      # Join the lines of one command, while a comment ends with its line, whatever its last character.
+      while [[ "${OPENROSDE_CHECKED_LINE}" == *\\ ]] && ! [[ "${OPENROSDE_CHECKED_LINE}" =~ ^[[:space:]]*# ]] && { IFS= read -r OPENROSDE_NEXT_LINE || [ -n "${OPENROSDE_NEXT_LINE}" ]; }; do
         OPENROSDE_READ_LINE_NUMBER=$((OPENROSDE_READ_LINE_NUMBER + 1))
         OPENROSDE_CHECKED_LINE="${OPENROSDE_CHECKED_LINE%\\}${OPENROSDE_NEXT_LINE}"
       done
