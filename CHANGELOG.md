@@ -62,6 +62,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The migration notes of 3.0.0 clone the platforms from `https://github.com/openrosde/`, where they live since the move, rather than from the GitLab namespace where they were staged before it, which is deleted (#15).
 - The check of the robot model waits up to 60 seconds for `rosapi` to know the type of the file service, rather than failing when the service registers late (#12).
 - `AGENTS.md` names `ci/publish-ci-images.bash` and the `main` image of the platform under the user overlay, in place of a removed script and of the `latest` tag that the registry no longer keeps (#14).
+- `RUN-DOCKER-CONTAINER.bash` and `BUILD-DOCKER-IMAGE.bash` stop at a `tmux` session that still runs in the container that they would remove, also one of another platform under the same project (#31).
+- `RUN-TMUX-SESSION.bash` refuses to attach to the session of another setup of the same platform, and keeps the settings of a setup out of the sessions that the same `tmux` server opens later (#31).
+- `SWITCH-ROBOT-PLATFORM.bash` and `SWITCH-ROBOT-SETUP.bash` save `.env.custom` whenever a setting of it would be lost, and end with an error when a Git submodule does not update (#31).
+- `scripts/apply-submodule-patches.bash` fails on a patch that no longer fits its submodule, and names a patched file that differs, where it skipped both as already applied (#31).
+- `SETUP-DEVEL-MACHINE.bash`, `RESTART-CHRONY-SERVICE.bash`, `BRINGUP-ROS-ROBOT.bash`, and `openrosde-build-ros-workspaces` end with an error when a step of theirs fails, where they ended with success (#31).
+- A key pressed in a pane while its launch file runs no longer starts the launch file again once it ends (#31).
+- A user name that Docker refuses as a project, such as one with a dot or a capital, gives a valid project name (#31).
+- The CI fails when a platform that it pins is missing, where some test suites skipped it and passed (#31).
 
 ## [3.0.0] - 2026-10-16
 

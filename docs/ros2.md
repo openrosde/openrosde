@@ -52,6 +52,8 @@ A platform on ROS 2 takes the layout of any platform, as the [Extensions](extens
 3. Its packages live in colcon workspaces, `ros2/<name>_colcon_ws/src/`, with the sources that no distribution releases as Git submodules pinned by commit, and patches for Lyrical in `patches/ros2/<name>_colcon_ws/src/<submodule>/`.
 4. Its panes in `tmux/<platform>.panes` name launch files of ROS 2, such as `turtlebot3_bringup_default_gazebo.launch.py`, in its launch package.
 5. Its name ends in `-ros2`, which the launch package and the workspaces leave out, so `turtlebot3-ros2` starts the launch files of `openrosde_turtlebot3_launch`.
+6. Its FlexBE states and behaviors, where it has any, live in `openrosde_<robot>_flexbe_states` and `openrosde_<robot>_flexbe_behaviors`, which `ci/check-flexbe-behaviors.bash` loads in the CI.
+7. Its `ci/check-in-container.bash` drives the simulated robot with no network, since a build alone does not show that the packages of the maker run on Lyrical.
 
 One repository may hold the same robot on both ROS as two platforms, as `openrosde-platform-turtlebot3` holds `turtlebot3-ros1` on ROS 1 and `turtlebot3-ros2` on ROS 2.
 The loader then takes the workspaces, the Docker Compose overlay, and the panes of the active platform alone, since a file named after the other platform is left out.
@@ -75,6 +77,18 @@ ROS 2 has no master, so the shell of the container sets the domain and the disco
 - A colcon workspace serves its meshes from its install space, so build it again after `bash ./scripts/generate-mesh-glbs.bash` adds a GLB, as [Robot Models](robot-models.md) describes.
 - `OPENROSDE_BUILD_JOBS` caps the packages that `colcon build` builds at once, and the jobs of `make` while the load stays below it.
 
+## 🐕 Goal Watchdog
+
+A client that drives a robot through `rosbridge` and then goes silent, such as after a lost network, leaves the robot moving toward its last goal.
+The goal watchdog of `openrosde_launch` cancels the goals of such a client, and no session starts it by itself:
+
+```shell
+ros2 launch openrosde_launch goal_watchdog_default.launch.xml
+```
+
+> [!IMPORTANT]
+> Start it before any client of `rosbridge` drives a robot, and let the client send the heartbeat that [its README](../ros2/openrosde_colcon_ws/src/openrosde_launch/README.md) describes, since the watchdog watches no other client.
+
 ## ✅ Checks in the CI
 
 - `build-base-ros2-image-job` builds or reuses `openrosde-base-ros2`, whose sources are `docker/openrosde-base-ros2/` and the shared scripts of `docker/openrosde-base/scripts/`, and the image of a platform on ROS 2 builds on it.
@@ -82,7 +96,7 @@ ROS 2 has no master, so the shell of the container sets the domain and the disco
 - `ci/check-goal-watchdog.bash` checks that the goal watchdog of `openrosde_launch` cancels the goals of a client that goes silent and no other goal, with an action of its own that moves nothing.
 - `ci/check-flexbe-behaviors.bash` loads every FlexBE behavior of the setup without starting it, and checks that each transition leads somewhere and that something gives each input that a state reads.
 - `ci/check-launch-files.bash` loads every launch entry point of the panes with `ros2 launch --show-args`, which starts no node, while the node names of two panes are not compared, since ROS 2 cannot list them without starting the nodes.
-- `ci/check-no-motion.bash` also fails on any `ros2 launch` beyond `--show-args`, `--show-arguments`, `-s`, `--print`, `--print-description`, or `-p`, and on any `ros2 run`, `ros2 topic pub`, `ros2 service call`, `ros2 action send_goal`, `ros2 bag play`, or `ros2 lifecycle set`, apart from the simulations that an allowlist names.
+- `ci/check-no-motion.bash` also fails on any `ros2 launch` that does more than show its arguments or print its description, and on every other command of `ros2` that can move a robot, which the head of the script lists, apart from the simulations that an allowlist names.
 
 ## 📌 Pinned Versions
 
@@ -94,6 +108,10 @@ ROS 2 has no master, so the shell of the container sets the domain and the disco
 | ROS# `file_server2` | `2.3.1`, commit `9e2644e1b201605417308e8d1a67cdd6b012b31c`, with the patches of `docker/openrosde-base-ros2/patches/ros-sharp/` | `docker/openrosde-base-ros2/Dockerfile` |
 
 ## ⚠️ Known Limits
+
+> [!WARNING]
+> **Everything on ROS 2 has run in simulation or with mock hardware only, and never on a real robot or a real device.**
+> Keep a person beside a real robot, with its emergency stop at hand, for its first motions on ROS 2.
 
 - No FlexBE App is released for ROS 2 Lyrical, so ROS 2 takes the [FlexBE WebUI](https://github.com/FlexBE/flexbe_webui), its successor, built from the submodule `ros2/openrosde_colcon_ws/src/flexbe_webui` with the dependencies that the image installs, and started by the first pane of the window `tools` with `openrosde_launch:flexbe_webui_default.launch.xml`.
 - The generic states of FlexBE for ROS 2 come from the submodule `ros2/openrosde_colcon_ws/src/flexbe_generic_states`, whose `MoveBaseState` raises `NotImplementedError` and which has no `SrdfStateToMoveit`, so `openrosde_flexbe_states` of `ros2/openrosde_colcon_ws/` provides `NavigateToPoseState` for Nav2 and `SrdfStateToMoveit` for MoveIt, and [its README](../ros2/openrosde_colcon_ws/src/openrosde_flexbe_states/README.md) gives the steps that bring a behavior of ROS 1 to ROS 2.

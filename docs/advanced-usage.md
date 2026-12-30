@@ -67,7 +67,8 @@ A running session keeps its layout, so the script refuses another one, such as `
 The session opens only once its container has started, and shows the output of Docker Compose otherwise.
 While it runs, `RUN-DOCKER-CONTAINER.bash` enters its container as it is, so a setting or an image that you change takes effect once you close the session and start it again.
 
-Close the session and every terminal in it with `./openrosde close` on the Ubuntu development machine, such as in the tab `host`, which stops every launch file first, or with `tmux kill-session -t openrosde-<platform>-<docker-project>`.
+Close the session and every terminal in it with `./openrosde close` on the Ubuntu development machine, such as in the tab `host`, which stops every launch file first.
+`tmux kill-session` closes the terminals alone, and the launch files go on in the container, such as the driver of a robot.
 
 Each line of a pane file reads `<layouts> <window> <launch-file> [<arg:=value> ...]`, where `<layouts>` is `*` or a comma-separated list, `<window>` is one of the standard windows, and the words `shell` and `host` open a shell in the container or on the host.
 
@@ -177,7 +178,7 @@ Key configuration variables:
 | `OPENROSDE_CONTAINER_ROOT_DIR` | OpenRoSDE root path inside the container | `/root/OpenRoSDE` |
 | `OPENROSDE_ROBOT_SETUP` | Active setup, named after its template (see [Extensions](extensions.md)) | `turtlebot3-ros1` |
 | `OPENROSDE_ROBOT_EXTENSIONS` | Active extensions in `extensions/`, separated by spaces (see [Extensions](extensions.md)) | *(empty)* |
-| `OPENROSDE_PLATFORM_REPOSITORY_URL` | Repository of a public platform, with `%s` for its name, which the entry scripts name when the selected platform is cloned nowhere | `https://github.com/openrosde/openrosde-platform-%s.git` |
+| `OPENROSDE_PLATFORM_REPOSITORY_URL` | Repository of a public platform, with `%s` for the robot, the name of the platform without `-ros1` or `-ros2`, which the entry scripts name when the selected platform is cloned nowhere | `https://github.com/openrosde/openrosde-platform-%s.git` |
 | `OPENROSDE_DOCKER_REGISTRY` | Registry of the base and platform images | `ghcr.io/openrosde` |
 | `OPENROSDE_DOCKER_IMAGE_TAG` | Tag of the base and platform images, `main`, `dev`, or a release such as `v3.0.0` (`auto` derives `main` or `dev` from the branch) | `auto` |
 | `OPENROSDE_DOCKER_BUILD_FALLBACK` | Images that `BUILD-DOCKER-IMAGE.bash` builds locally when their pull fails: `true` for the base and platform images, `platform` for the platform image alone, or `false` for neither | `true` |

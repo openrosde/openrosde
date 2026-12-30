@@ -255,6 +255,7 @@ Create launch files following the naming convention `<component>_<variant>_<envi
 - `<robot>_rviz_default.launch`: RViz (environment-agnostic).
 
 Each launch file must wrap the upstream official launch files as closely as possible.
+Use the packages of the maker of the robot as they are, and patch them only where they do not build or run on the version of ROS of the platform.
 See [`AGENTS.md`](AGENTS.md#ros-launch-files) for formatting conventions.
 
 ### Step 6: Add Git Submodules (if needed)
@@ -298,7 +299,11 @@ Required sections:
 - Gazebo Simulation
 - Real Robot Operation
 - Launch Files Reference
+- FlexBE Behavior, where the platform has one
 - Third-Party Software and Licensing, where it applies
+
+Open the document, and the `README.md` of the repository, with a `> [!WARNING]` that says what was never tested on the real robot, and why, such as "This platform was only ever tested in simulation, since its maintainers have no access to the robot."
+Remove it only once a person has run the platform on the real robot, and name in the pull request what that person ran.
 
 ### Step 9: Add the Platform Scripts and Checks (if needed)
 

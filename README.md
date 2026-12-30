@@ -45,15 +45,20 @@ A platform that ends with `-ros1` runs ROS 1 Noetic, and one that ends with `-ro
 | `kachaka-ros2` | [Preferred Robotics Kachaka](https://kachaka.life/) on ROS 2 | [https://github.com/openrosde/openrosde-platform-kachaka](https://github.com/openrosde/openrosde-platform-kachaka) | [docs/robot-platforms/kachaka-ros2.md](https://github.com/openrosde/openrosde-platform-kachaka/blob/main/docs/robot-platforms/kachaka-ros2.md) |
 | `reachy-mini-ros2` | [Pollen Robotics Reachy Mini](https://github.com/pollen-robotics/reachy_mini) on ROS 2 | [https://github.com/openrosde/openrosde-platform-reachy-mini](https://github.com/openrosde/openrosde-platform-reachy-mini) | [docs/robot-platforms/reachy-mini-ros2.md](https://github.com/openrosde/openrosde-platform-reachy-mini/blob/main/docs/robot-platforms/reachy-mini-ros2.md) |
 
+> [!WARNING]
+> **Everything on ROS 2 has run in simulation or with mock hardware only, and never on a real robot or a real device.**
+> Keep a person beside a real robot, with its emergency stop at hand, for its first motions on ROS 2.
+> The page of each platform and device says what it was tested with.
+
 ## 🔌 Supported Devices
 
 Each device holds one upstream driver of hardware anyone can buy, such as a gripper, a camera, or an input device, with every model that driver supports, and names no robot.
 A setup activates the devices it mounts in `OPENROSDE_ROBOT_EXTENSIONS`, as the [Extensions](docs/extensions.md#-setups) guide describes.
-The devices below run on ROS 1 and on ROS 2, where the first one serves the RG grippers alone.
+The devices below run on ROS 1 and on ROS 2.
 
 | Device | Hardware | Repository |
 | --- | --- | --- |
-| `openrosde-device-onrobot` | The OnRobot RG and VG grippers | [https://github.com/openrosde/openrosde-device-onrobot](https://github.com/openrosde/openrosde-device-onrobot) |
+| `openrosde-device-onrobot` | The OnRobot RG2 and RG6 grippers | [https://github.com/openrosde/openrosde-device-onrobot](https://github.com/openrosde/openrosde-device-onrobot) |
 | `openrosde-device-realsense` | The RealSense cameras | [https://github.com/openrosde/openrosde-device-realsense](https://github.com/openrosde/openrosde-device-realsense) |
 | `openrosde-device-spacenav` | Every 3Dconnexion device that `spacenavd` supports, such as the SpaceMouse | [https://github.com/openrosde/openrosde-device-spacenav](https://github.com/openrosde/openrosde-device-spacenav) |
 
@@ -137,6 +142,7 @@ Extensions cloned into `extensions/` can add their own layers between Layers 2 a
     ```
 
     > [!NOTE]
+    > For the same robot on ROS 2, in simulation, switch to `turtlebot3-ros2` instead.
     > The core holds no TurtleBot3, since each canonical platform lives in a repository of its own, as [Supported Robot Platforms](#-supported-robot-platforms) lists.
     > The entry scripts stop with the commands that clone the platform when `.env` or `.env.custom` selects a platform cloned nowhere.
 

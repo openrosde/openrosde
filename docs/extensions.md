@@ -16,7 +16,7 @@ OpenRoSDE treats every extension the same way, and only what an extension holds 
 | Device | One upstream driver of hardware anyone can buy, such as a gripper, a camera, or an input device, with every model that driver supports, and naming no robot | The driver | `openrosde-device-realsense` |
 | Extension | Anything else added beside a platform, such as the bindings of a product, the packages of a lab, or the setups of a company | Its owner or its purpose | `my-lab-packages` |
 
-A device covers a family rather than one model, since one driver usually supports a whole product line: `openrosde-device-onrobot` covers the OnRobot RG and VG grippers, and `openrosde-device-spacenav` every 3Dconnexion device that `spacenavd` supports.
+A device covers a family rather than one model, since one driver usually supports a whole product line: `openrosde-device-onrobot` covers the OnRobot RG2 and RG6 grippers, and `openrosde-device-spacenav` every 3Dconnexion device that `spacenavd` supports.
 A device ships no `tmux/*.panes`, since which of its launch files run, and with which arguments, is the choice of each setup, whose panes start them.
 
 A **setup** is one installation of a robot: the platform, devices, and extensions it pins, the description that mounts the devices, and the calibration, addresses, serial numbers, layouts, and runbook of that installation alone.
@@ -150,7 +150,7 @@ It fails, and leaves the setup unchanged, when the platform of the setup or a na
 A setup may also pin the version of OpenRoSDE it was tested with, as a release tag or a branch:
 
 ```shell
-OPENROSDE_CORE_VERSION=v3.0.0
+OPENROSDE_CORE_VERSION=<version>
 ```
 
 `bash ./SWITCH-ROBOT-SETUP.bash <setup>` then warns when OpenRoSDE is checked out at another version, neither a tag of the checked out commit nor the checked out branch, and prints the `git checkout` command of the pinned version.
@@ -167,7 +167,7 @@ A file named after the setup takes precedence over the file named after its plat
 ## 🐳 Docker Layers
 
 A device or an extension that needs system packages, such as the driver of a camera, holds a Docker layer in `docker/<name>-devel/Dockerfile`, built on the image below it.
-A layer that serves one version of ROS says so in its name, `docker/<name>-ros1-devel/Dockerfile` or `docker/<name>-ros2-devel/Dockerfile`, and OpenRoSDE builds it on a platform of that ROS alone, so a device that runs on both holds the two side by side, such as this one of `openrosde-device-realsense` for ROS 1:
+A layer that serves one version of ROS says so in its name, `docker/<name>-ros1-devel/Dockerfile` or `docker/<name>-ros2-devel/Dockerfile`, and OpenRoSDE builds it on a platform of that ROS alone, so a device that runs on both holds the two side by side, such as this shortened one of `openrosde-device-realsense` for ROS 1:
 
 ```dockerfile
 # Inherit from the image below this layer, given by 'BUILD-DOCKER-IMAGE.bash'.
@@ -276,7 +276,7 @@ Update a `version` by hand, and never write the file with `vcs export` of the wh
 
 - The generate job and every other job clone these repositories with `ci/clone-extensions.bash`, anonymously over HTTPS, and never with a token of the job, so a run of OpenRoSDE, which anyone can read, never reaches a private repository.
 - The image job of a platform builds its image from the folder that holds it, and reuses an image whose folders hash the same, each folder hashed in the Git repository that holds it.
-- The test job of a setup selects the setup as `bash ./SWITCH-ROBOT-SETUP.bash <setup>` does, builds its Docker layers and its Catkin workspaces in the image of its platform, then disconnects the container from every network before any check runs.
+- The test job of a setup selects the setup as `bash ./SWITCH-ROBOT-SETUP.bash <setup>` does, builds its Docker layers and its ROS workspaces in the image of its platform, then disconnects the container from every network before any check runs.
 - It then checks that every launch entry point of the panes of the setup resolves with `roslaunch --files`, and that no two panes of one layout start a node of the same name with `roslaunch --nodes`, both of which start no node, and fails when neither the setup nor its platform has a pane file.
 - On ROS 2, it loads every launch entry point with `ros2 launch --show-args`, which starts no node either, and leaves out the node names, which ROS 2 cannot list without starting the nodes.
 - It then runs `ci/check-in-container.bash` of every active extension that holds one, with the setup as its argument, in the container where the workspaces of the setup are built and sourced, once `check-scripts-job` has passed.
@@ -292,14 +292,14 @@ default-gazebo /robot_state_publisher foo_navigation_default_gazebo.launch foo_m
 
 > [!IMPORTANT]
 > A check in `ci/` never moves a robot.
-> `ci/check-no-motion.bash` fails on any `roslaunch` beyond `--files`, `--nodes`, or `--dump-params`, and on any `rosrun`, `rostopic pub`, or `rosservice call`, even after a path such as `/opt/ros/noetic/bin/`, and an option in a trailing comment does not count.
-> On ROS 2, it fails on any `ros2 launch` beyond `--show-args`, `--show-arguments`, `-s`, `--print`, `--print-description`, or `-p`, and on any `ros2 run`, `ros2 topic pub`, `ros2 service call`, `ros2 action send_goal`, `ros2 bag play`, or `ros2 lifecycle set`.
+> `ci/check-no-motion.bash` fails on any `roslaunch` beyond `--files`, `--nodes`, or `--dump-params`, on any `ros2 launch` that does more than show its arguments or print its description, and on every other command that can move a robot, such as `rostopic pub` or `ros2 service call`, which the head of the script lists.
+> A command counts after a path such as `/opt/ros/noetic/bin/` too, and an option in a trailing comment does not count.
 > It lets a script of `ci/` start only the launch files of simulations that `ci/allowed-simulation-launches.txt` names, one file name per line, such as `foo_bringup_default_gazebo.launch` or `foo_bringup_default_gazebo.launch.xml`, and a `roslaunch` or a `ros2 launch` of several launch files only when the list names every one of them.
 
 A private extension runs the same scripts in a CI of its own, in a private repository, with OpenRoSDE checked out at the version it pins, since OpenRoSDE never clones a private repository.
-It reads the public base and platform images by setting `OPENROSDE_CI_IMAGE_REGISTRY` to `ghcr.io/openrosde` and `OPENROSDE_CI_IMAGE_TAG` to the tag of that version, `dev` or a release such as `v3.0.0`, and keeps its own images in its own registry.
+It reads the public base and platform images by setting `OPENROSDE_CI_IMAGE_REGISTRY` to `ghcr.io/openrosde` and `OPENROSDE_CI_IMAGE_TAG` to the tag of that version, `dev` or the one of a release, and keeps its own images in its own registry.
 Both are needed, since `ci/test-ros-workspaces.bash` names no image without them, and the workflows of OpenRoSDE set them to the images of their own run, `pipeline-<run-id>`.
-It may instead pass the image to `ci/test-ros-workspaces.bash` as its second argument, such as `ghcr.io/openrosde/ur5e-devel:v3.0.0`.
+It may instead pass the image to `ci/test-ros-workspaces.bash` as its second argument, such as `ghcr.io/openrosde/ur5e-ros1-devel:<version>`.
 Outside the CI, the script refuses to replace an existing `.env.custom`, so move it aside before running the script by hand.
 
 ## 🐙 GitHub Actions

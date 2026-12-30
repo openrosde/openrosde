@@ -33,7 +33,7 @@ The user overlay ships with working starter content.
 To verify it on the currently selected platform:
 
 ```shell
-bash ./BUILD-DOCKER-IMAGE.bash local
+bash ./BUILD-DOCKER-IMAGE.bash
 bash ./RUN-DOCKER-CONTAINER.bash
 ```
 
@@ -100,10 +100,10 @@ The user workspace is automatically:
 ## ➕ Adding a System Dependency
 
 1. Edit [`docker/user-devel/Dockerfile`](../docker/user-devel/Dockerfile) and add your `apt-get install` or `pip3 install` block.
-2. Rebuild only the user image (the platform image is reused from cache):
+2. Rebuild the user image, on top of the platform image, which the script pulls again when a newer one is published:
 
     ```shell
-    bash ./BUILD-DOCKER-IMAGE.bash local
+    bash ./BUILD-DOCKER-IMAGE.bash
     ```
 
 3. Restart the container:

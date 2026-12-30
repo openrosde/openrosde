@@ -128,7 +128,7 @@ OpenRoSDE supports multiple robot platforms through a single codebase controlled
 
 - A shared base Docker image contains common tools and dependencies: `openrosde-base-ros1` for the platforms on ROS 1, and `openrosde-base-ros2` for those on ROS 2, which `OPENROSDE_ROS_VERSION` of the template of the platform selects.
 - Platform-specific images (`turtlebot3-ros1-devel`, `turtlebot3-ros2-devel`, `ur5e-ros1-devel`, `ur5e-ros2-devel`, `fetch-ros1-devel`, `sciurus17-ros1-devel`, `cobotta-ros1-devel`, `hsr-ros1-devel`, `kachaka-ros2-devel`, `reachy-mini-ros2-devel`) extend the base with robot-specific packages, each built from the folder that holds its platform.
-  The CI of the core publishes under `OPENROSDE_DOCKER_REGISTRY` those of the platforms that `ci/extensions.repos` pins, which leaves out `kachaka-ros2-devel` and `reachy-mini-ros2-devel` for now.
+  The CI of the core publishes under `OPENROSDE_DOCKER_REGISTRY` those of the platforms that `ci/extensions.repos` pins, which leaves out `kachaka-ros2-devel` for now, and `reachy-mini-ros2-devel`, since the packages of its driver state no license that allows their distribution.
 - A user overlay image (`user-devel`) extends the selected platform image and is the actual runtime container. It is platform-agnostic and built locally only, as `openrosde-local/<setup>/user-devel:latest`, a name that no `docker push` can publish.
 - The active extensions may add Docker layers (`docker/<name>-devel/Dockerfile`, or `docker/<name>-ros1-devel/Dockerfile` and `docker/<name>-ros2-devel/Dockerfile` for one version of ROS each, `FROM ${OPENROSDE_PARENT_IMAGE}`) between the platform image and the user overlay, built locally only by `scripts/build-extension-layers.bash`, in the order of the active folders, as `openrosde-local/<setup>/<name>-devel:latest`, and `OPENROSDE_USER_PARENT_IMAGE` names the last one (see `docs/extensions.md`).
   Never tag a local layer or the user overlay with the name of a registry, since one `docker push` would then publish it.
@@ -217,7 +217,7 @@ The first pane that enters the container gets `OPENROSDE_TMUX_SESSION_NAME` and 
 - Keep one owner for each fact: `tmux` for the panes, `.openrosde/sessions/<session>/panes/<pane>.json` for what a launch file does, the log of the pane for the nodes that died, Docker for the container, and the pane files for what a layout opens, which `scripts/load-session-panes.bash` alone reads.
 - `run-ros-launch-repeatedly.bash` writes the state file of its pane, which `RUN-TMUX-SESSION.bash` names in `OPENROSDE_PANE_STATE_FILE`, and the state counts as `closed` once its process is gone.
 - Start and stop a launch file only by pressing the keys of its pane, after reading the state of the pane again, so that a person sees in the pane what a program did.
-- Refuse, with the exit code 5, to start without a person what can reach a real robot: everything outside a layout that ends with `-gazebo`, `-mujoco`, or `-simulation`, the remote mode, the window `user`, and any launch file while another session of the machine drives a real robot.
+- Refuse, with the exit code 5, to start without a person what can reach a real robot: everything outside a layout that ends with `-gazebo`, `-mujoco`, or `-simulation`, the remote mode, the window `user`, and any launch file while another session of the same user drives a real robot.
   Never add an option that skips this question.
 - Keep the schema of the answers in JSON and the exit codes stable, add a field rather than change one, and raise `SCHEMA_VERSION` for a change that breaks a reader.
 - Show every state with a mark and a word, never with a color alone, and fit every screen in 80 columns by 24 lines.
@@ -502,7 +502,8 @@ Platform-specific behavior guidelines:
   `scripts/update-git-submodules.bash` is invoked by `SETUP-DEVEL-MACHINE.bash` on first setup and by `SWITCH-ROBOT-SETUP.bash` on every switch of a setup or a platform.
   After applying each patch, all files it touches are automatically marked `skip-worktree` so they do not appear as tracked changes in `git status` or VS Code.
 - If a submodule pin is updated and `git submodule update` needs to overwrite a patched file, Git will refuse due to `skip-worktree`.
-  Clear the flag first with `git -C <submodule-path> update-index --no-skip-worktree <file>`, then re-run `scripts/update-git-submodules.bash`.
+  Clear the flag first with `git -C <submodule-path> update-index --no-skip-worktree <file>` and the patched file with `git -C <submodule-path> checkout -- <file>`, then re-run `scripts/update-git-submodules.bash`.
+- `scripts/apply-submodule-patches.bash` compares every patched file with the pinned version plus its patches, warns about a file that differs, and fails on a patch that no longer fits, while the CI passes `--strict`, which fails on both.
 - To create a patch: make changes in the submodule, run `git diff > <patch-file>`, then reset the submodule with `git checkout .`.
 
 ### Git Submodules
@@ -573,7 +574,7 @@ Then list a public platform in the files of this repository that name the public
 
 - Build Docker images: `bash ./BUILD-DOCKER-IMAGE.bash`.
   - Default behavior: pulls the `main`, `dev`, or release `vX.Y.Z` images from the registry, as `OPENROSDE_DOCKER_IMAGE_TAG` selects, or builds current platform with cache, as far as `OPENROSDE_DOCKER_BUILD_FALLBACK` allows.
-  - `bash ./BUILD-DOCKER-IMAGE.bash local`: builds current platform with cache (fast iteration).
+  - `bash ./BUILD-DOCKER-IMAGE.bash local`: builds the base, platform, extension, and user images on this machine with cache, which takes hours the first time.
 - Build the workspaces of either ROS (inside container): `openrosde-reset-ros-workspaces` or `openrosde-build-ros-workspaces`.
 - Switch platform: `bash ./SWITCH-ROBOT-PLATFORM.bash <platform>` (e.g., `bash ./SWITCH-ROBOT-PLATFORM.bash ur5e-ros1`).
 - Switch setup: `bash ./SWITCH-ROBOT-SETUP.bash <setup>` (clones the repositories of `env/<setup>.repos` with `vcstool`, then selects the setup).
@@ -618,7 +619,7 @@ Then list a public platform in the files of this repository that name the public
   It then disconnects the container from every network, checks with `ci/check-launch-files.bash` that every pane of the setup opens in a standard window, that every launch entry point of its panes resolves with `roslaunch --files`, and that no two panes of one layout start a node of the same name with `roslaunch --nodes`, both of which start no node, and runs `ci/check-in-container.bash` of every active extension that holds one.
   On ROS 2, it builds the colcon workspaces, loads every launch entry point with `ros2 launch --show-args`, which starts no node either, and compares no node names.
 - The base images build in `build-base-ros1-image-job` and `build-base-ros2-image-job`, the image of a platform builds on the one of its ROS, and the core alone is tested in `test-core-ros1-workspaces-job` and `test-core-ros2-workspaces-job`, and again on ROS 2 in `robot-model-fragments-job`, through a `rosbridge` that fragments every message above 1,000,000 bytes, as `docs/ros2.md` describes.
-- `check-scripts-job` runs `ci/check-no-motion.bash`, which fails on any `roslaunch` beyond `--files`, `--nodes`, or `--dump-params`, and on any `rosrun`, `rostopic pub`, or `rosservice call`, in `ci/` and `.github/` of the core and `ci/` of the extensions, apart from the simulations that `allowed-simulation-launches.txt` of their folder names, and allows a `roslaunch` of several launch files only when that list names every one.
+- `check-scripts-job` runs `ci/check-no-motion.bash`, which fails on any `roslaunch` beyond `--files`, `--nodes`, or `--dump-params`, on any `ros2 launch` that does more than show its arguments or print its description, and on every other command that can move a robot, which the head of the script lists, in `ci/` and `.github/` of the core and `ci/` of the extensions, apart from the simulations that `allowed-simulation-launches.txt` of their folder names, and allows a `roslaunch` of several launch files only when that list names every one.
   On ROS 2, it fails the same way on any `ros2 launch` beyond `--show-args`, `--show-arguments`, `-s`, `--print`, `--print-description`, or `-p`, and on any `ros2 run`, `ros2 topic pub`, `ros2 service call`, `ros2 action send_goal`, `ros2 bag play`, or `ros2 lifecycle set`.
   Every test job needs it, so no check of an extension runs before it passes.
 - Every artifact expires, the logs of a failed test and the reports of the converter after a week.

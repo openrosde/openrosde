@@ -34,7 +34,7 @@ Follow this step-by-step guide to perform the initial setup of OpenRoSDE on an [
 **Recommended:**
 
 - A physical robot for full operability (see [Supported Robot Platforms](../README.md#-supported-robot-platforms)).
-  If not, a Gazebo simulation provides support for basic operations.
+  If not, a simulation provides support for basic operations.
 - An Nvidia GPU capable of running CUDA 11.2, or newer, to accelerate 3D graphics and deep learning.
 
 ## 🛠️ Step 1: Set up the Development Environment
@@ -59,7 +59,7 @@ Set up the environment of the Ubuntu development machine with the following inst
     bash ./SETUP-DEVEL-MACHINE.bash
     ```
 
-    The execution of `SETUP-DEVEL-MACHINE.bash` requires `sudo` permissions to install the tools that allow virtualization, i.e., [Docker](https://www.docker.com/) (with [Docker Compose](https://github.com/docker/compose)) and [Nvidia Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/index.html), together with [`tmux`](https://github.com/tmux/tmux/wiki) and [`vcstool`](https://github.com/dirk-thomas/vcstool).
+    The execution of `SETUP-DEVEL-MACHINE.bash` requires `sudo` permissions to install the tools that allow virtualization, i.e., [Docker](https://www.docker.com/) (with [Docker Compose](https://github.com/docker/compose)) and [Nvidia Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/index.html), together with [`tmux`](https://github.com/tmux/tmux/wiki), [`vcstool`](https://github.com/dirk-thomas/vcstool), and [`avahi-utils`](https://avahi.org/).
     System changes made with `sudo` are kept to a strict minimum.
 4. Reboot the system (or log out and back in) for the changes to users and groups to take effect:
 
@@ -70,12 +70,13 @@ Set up the environment of the Ubuntu development machine with the following inst
 > [!NOTE]
 > The `SETUP-DEVEL-MACHINE.bash` script is divided into two parts: system-wide installations (with `sudo`) and local user environment setup (without `sudo`).
 > The system-wide part makes changes that require a reboot or re-login to take effect.
-> However, if your system already has the necessary tools installed (Docker, Nvidia Container Toolkit, `tmux`, and `vcstool`), you can skip the script and manually run `bash ./scripts/update-git-submodules.bash` from the OpenRoSDE root directory to initialize the Git submodules and apply patches.
+> However, if your system already has the necessary tools installed (Docker, Nvidia Container Toolkit, `tmux`, `vcstool`, and `avahi-utils`), you can skip the script and manually run `bash ./scripts/update-git-submodules.bash` from the OpenRoSDE root directory to initialize the Git submodules and apply patches.
 
 > [!NOTE]
 > You do not need to reboot if your local user has already been added to the `docker` group.
 > If so, `docker ps` works without `sudo`.
 > In principle, you only need to reboot after the very first time you run `SETUP-DEVEL-MACHINE.bash`.
+> On that first run, the tests of Docker inside the script print `permission denied` errors, which you can ignore, since your user joins the `docker` group at the next login.
 
 ## ⚙️ Step 2: Configure the Platform
 
@@ -93,6 +94,7 @@ Select the target robot platform with the following instructions.
     bash ./SWITCH-ROBOT-PLATFORM.bash turtlebot3-ros1
     ```
 
+The same repository holds the robot on ROS 2, in simulation, which `bash ./SWITCH-ROBOT-PLATFORM.bash turtlebot3-ros2` selects instead.
 The default `.env` selects `turtlebot3-ros1`, and the entry scripts stop with the commands that clone the platform when `.env` or `.env.custom` selects a platform cloned nowhere.
 For platform-specific details, refer to the documentation of each platform repository, which [Supported Robot Platforms](../README.md#-supported-robot-platforms) lists.
 For a robot whose setup lives in an extension, such as a platform with its devices for one installation, switch with `bash ./SWITCH-ROBOT-SETUP.bash <setup>` instead, as the [Extensions](extensions.md) guide explains.
@@ -134,7 +136,7 @@ Enter a virtual instance of the Docker image (= Docker container) on the Ubuntu 
 
     This script creates or updates the container following the instructions found in `docker/docker-compose.yaml`.
     The optional `[ros-launch]` argument preloads a ROS launch file in the opened shell.
-    Any `arg:=value` tokens after it are forwarded to `roslaunch` as is, which overrides a launch file argument without modifying the launch file itself (e.g., `my_robot_launch:my_robot_bringup_default_realworld.launch robot_ip:=192.0.2.10`).
+    Any `arg:=value` tokens after it are forwarded as is, to `roslaunch` on ROS 1 and to `ros2 launch` on ROS 2, which overrides a launch file argument without modifying the launch file itself (e.g., `my_robot_launch:my_robot_bringup_default_realworld.launch robot_ip:=192.0.2.10`, whose file ends with `.launch.xml` on ROS 2).
     The script lets the container share system resources, such as volumes and devices, with the Ubuntu development machine.
 2. Configure the freshly built Docker container by executing the following Bash function inside it:
 
@@ -155,6 +157,7 @@ Enter a virtual instance of the Docker image (= Docker container) on the Ubuntu 
 
 > [!NOTE]
 > The script `RUN-DOCKER-CONTAINER.bash` will try to resolve the robot host name defined in `OPENROSDE_ROBOT_HOSTNAME` and add its IP address to `/etc/hosts`.
+> It needs the command `avahi-resolve` of the Ubuntu package `avahi-utils`, which `SETUP-DEVEL-MACHINE.bash` installs.
 > Note that you can ignore the errors if you do not plan to use a physical robot at that time.
 
 > [!NOTE]
@@ -178,6 +181,6 @@ Run the terminals of the platform together in a [`tmux`](https://github.com/tmux
     The first pane of the tab `robot` shows the OpenRoSDE wordmark and how to use the tabs and the panes, which `openrosde-help` prints again in any shell of the container.
 3. Each pane that runs a launch file waits for a key before it launches anything, as [Advanced Usage](advanced-usage.md) shows, so you choose when each one starts, in its pane or from the dashboard, as [Command Line](command-line.md) describes.
 4. Press `Ctrl+b` then `d` to detach from the session, which keeps running, and run the same command again to attach to it.
-5. Close the session with `./openrosde close`, which stops every launch file first, or with `tmux kill-session -t <session>`, before you open another layout, since the script refuses to mix two layouts in one session.
+5. Close the session with `./openrosde close`, which stops every launch file first, before you open another layout, since the script refuses to mix two layouts in one session.
 
 For the tabs, the panes, and the other advanced features, refer to the [Advanced Usage](advanced-usage.md) guide.
