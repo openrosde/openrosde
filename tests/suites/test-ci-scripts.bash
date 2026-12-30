@@ -329,6 +329,30 @@ openrosde-test-check "reads a command over several lines, one without an end, an
     "  - ci-lines/check-in-container.bash:4: 'roslaunch' in: roslaunch acme_bringup   robot_realworld.launch")" \
   "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep -E "^  - ")"
 
+# Check the bringup of a real robot by OpenRoSDE itself, and a command that a Python script gives as a list.
+openrosde-test-write-file ci-bringup/check-in-container.bash \
+  "#!/bin/bash" \
+  "./openrosde bringup rosmaster-host" \
+  "./openrosde --json --project test bringup rosmaster-host" \
+  "bash ./BRINGUP-ROS-ROBOT.bash rosmaster-host" \
+  "bash ${OPENROSDE_TEST_ROVER_DIR}/scripts/rover/bringup-ros-robot.bash rosmaster-host" \
+  "./openrosde status --json" \
+  "roslaunch --files openrosde_rover_launch rover_bringup_default_realworld.launch"
+openrosde-test-write-file ci-bringup/check-topics.py \
+  'subprocess.run(["ros2", "topic", "pub", "/cmd_vel", "geometry_msgs/msg/Twist", "{}"])' \
+  "subprocess.run(['./openrosde', 'bringup', 'rosmaster-host'])" \
+  'subprocess.run(["ros2", "topic", "echo", "/joint_states"])'
+openrosde-test-run bash ./ci/check-no-motion.bash ci-bringup
+openrosde-test-check "fails on the bringup of a real robot by OpenRoSDE itself, and on a command in a list of Python" \
+  "$(printf '%s\n' "status 1" "Checked 2 files for commands that could move a robot." \
+    "  - ci-bringup/check-in-container.bash:2: 'openrosde bringup' in: ./openrosde bringup rosmaster-host" \
+    "  - ci-bringup/check-in-container.bash:3: 'openrosde --json --project test bringup' in: ./openrosde --json --project test bringup rosmaster-host" \
+    "  - ci-bringup/check-in-container.bash:4: 'BRINGUP-ROS-ROBOT.bash' in: bash ./BRINGUP-ROS-ROBOT.bash rosmaster-host" \
+    "  - ci-bringup/check-in-container.bash:5: 'bringup-ros-robot.bash' in: bash ${OPENROSDE_TEST_ROVER_DIR}/scripts/rover/bringup-ros-robot.bash rosmaster-host" \
+    "  - ci-bringup/check-topics.py:1: 'ros2  topic  pub' in: [\"ros2\", \"topic\", \"pub\", \"/cmd_vel\", \"geometry_msgs/msg/Twist\", \"{}\"]" \
+    "  - ci-bringup/check-topics.py:2: 'openrosde  bringup' in: ['./openrosde', 'bringup', 'rosmaster-host']")" \
+  "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep -E "^(Checked|  - )")"
+
 # Check a 'roslaunch' of several launch files, which starts every one of them.
 openrosde-test-write-file ci-several/check-in-container.bash \
   "#!/bin/bash" \

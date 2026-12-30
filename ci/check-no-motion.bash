@@ -3,9 +3,11 @@
 # This script checks that no script that the CI runs can move a robot, as part of the CI.
 # It fails on any 'roslaunch' that does more than resolve files, list nodes, or dump parameters, with '--files', '--nodes', or '--dump-params', and on any 'rosrun', 'rostopic pub', 'rosservice call', or 'rosbag play'.
 # On ROS 2, it fails on any 'ros2 launch' that does more than show its arguments or print its description, with '--show-args', '--show-arguments', '-s', '--print', '--print-description', or '-p', and on any 'ros2 run', 'ros2 topic pub', 'ros2 service call', 'ros2 action send_goal', 'ros2 bag play', 'ros2 lifecycle set', 'ros2 param set', or 'ros2 control' that switches a controller or sets the state of a controller or of the hardware.
+# It also fails on the bringup of a real robot by OpenRoSDE itself, with 'openrosde bringup', 'BRINGUP-ROS-ROBOT.bash', or the 'bringup-ros-robot.bash' of a platform or a setup.
 # A 'roslaunch' or a 'ros2 launch' may still start the launch files of simulations, when the allowlist of its folder, 'allowed-simulation-launches.txt', with one launch file name per line, names every launch file of the command, such as 'sim_world_gazebo.launch' or 'sim_world_gazebo.launch.xml'.
 # It reads every file of the given folders, apart from itself and the allowlists, leaves out the comment lines, and splits every other line into the commands that ';', '&', '|', and the parentheses and backquotes of a subshell separate.
 # It joins a line that ends with a backslash with the next one, under the number of the first, and reads a command without its quotes.
+# It reads the commas of a list on one line, such as '["ros2", "topic", "pub"]' in Python, as spaces, and refuses a launch in such a list even with an option that starts no node.
 # A command counts after a path, such as '/opt/ros/noetic/bin/roslaunch', and an option or a launch file in a trailing comment, such as '# see --files', does not count.
 # The short options of 'ros2 launch' count for it alone, since 'roslaunch -p' names the port of a master that it starts.
 # It reads text only, so a program that the scripts call, such as a Python node, is left to the review of the folder that holds it, and to the containers of the CI, which have no network when a check runs.
@@ -23,7 +25,7 @@ OPENROSDE_NO_MOTION_SCRIPT_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$
 # Name the patterns of the commands, as whole words that a path may precede, of the options of 'roslaunch' and of 'ros2 launch' that start no node, and of the launch files of ROS 1 and ROS 2.
 OPENROSDE_WORD_START_PATTERN='(^|[^[:alnum:]_.-])'
 OPENROSDE_WORD_END_PATTERN='([^[:alnum:]_.-]|$)'
-OPENROSDE_MOVING_COMMAND_PATTERN="${OPENROSDE_WORD_START_PATTERN}(rosrun|rostopic[[:space:]]+pub|rosservice[[:space:]]+call|rosbag[[:space:]]+play|ros2[[:space:]]+(run|topic[[:space:]]+pub|service[[:space:]]+call|action[[:space:]]+send_goal|bag[[:space:]]+play|lifecycle[[:space:]]+set|param[[:space:]]+set|control[[:space:]]+(switch_controllers|set_controller_state|set_hardware_component_state)))${OPENROSDE_WORD_END_PATTERN}"
+OPENROSDE_MOVING_COMMAND_PATTERN="${OPENROSDE_WORD_START_PATTERN}(rosrun|rostopic[[:space:]]+pub|rosservice[[:space:]]+call|rosbag[[:space:]]+play|ros2[[:space:]]+(run|topic[[:space:]]+pub|service[[:space:]]+call|action[[:space:]]+send_goal|bag[[:space:]]+play|lifecycle[[:space:]]+set|param[[:space:]]+set|control[[:space:]]+(switch_controllers|set_controller_state|set_hardware_component_state))|openrosde([[:space:]]+(--json|--(project|layout)[[:space:]]+[^[:space:]]+))*[[:space:]]+bringup|(BRINGUP-ROS-ROBOT|bringup-ros-robot)\\.bash)${OPENROSDE_WORD_END_PATTERN}"
 OPENROSDE_ROSLAUNCH_PATTERN="${OPENROSDE_WORD_START_PATTERN}roslaunch${OPENROSDE_WORD_END_PATTERN}"
 OPENROSDE_ROS2_LAUNCH_PATTERN="${OPENROSDE_WORD_START_PATTERN}ros2[[:space:]]+launch${OPENROSDE_WORD_END_PATTERN}"
 OPENROSDE_SAFE_OPTION_PATTERN='[[:space:]]--(files|nodes|dump-params)([[:space:]=]|$)'
@@ -77,6 +79,7 @@ for OPENROSDE_CHECKED_DIR in "$@"; do
         OPENROSDE_LAUNCH_COMMAND=""
         OPENROSDE_CHECKED_OPTIONS="${OPENROSDE_CHECKED_COMMAND%%[[:space:]]#*}"
         OPENROSDE_UNQUOTED_COMMAND="${OPENROSDE_CHECKED_COMMAND//[\"\']/}"
+        OPENROSDE_UNQUOTED_COMMAND="${OPENROSDE_UNQUOTED_COMMAND//,/ }"
         if [[ "${OPENROSDE_UNQUOTED_COMMAND}" =~ ${OPENROSDE_MOVING_COMMAND_PATTERN} ]]; then
           OPENROSDE_MOVING_COMMAND="${BASH_REMATCH[2]}"
         elif [[ "${OPENROSDE_UNQUOTED_COMMAND}" =~ ${OPENROSDE_ROSLAUNCH_PATTERN} ]] && ! [[ "${OPENROSDE_CHECKED_OPTIONS}" =~ ${OPENROSDE_SAFE_OPTION_PATTERN} ]]; then

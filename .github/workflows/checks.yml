@@ -121,7 +121,8 @@ jobs:
 
   ##############################################################################
 
-  # Check that no script that the CI runs can move a robot, in 'ci/' and '.github/' of the core and in 'ci/' of the extensions, before any test job runs one, and that the MCP server in 'mcp/' cannot either.
+  # Check that no script that the CI runs can move a robot, in 'ci/' and '.github/' of the core and in 'ci/' of the extensions, before any test job runs one, and that 'mcp/' names no such command either.
+  # The check reads text only, so what the tools of the MCP server ask of 'openrosde' and send to 'rosbridge' is left to 'test-mcp-server-job'.
 
   check-scripts:
     name: check-scripts-job
