@@ -80,6 +80,13 @@ openrosde-test-check "clones the repositories of the setup with 'vcs import'" \
 openrosde-test-check "switches to the setup" \
   "0 same" \
   "${OPENROSDE_TEST_EXIT_CODE} $(cmp -s "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_LAB_DIR}/env/${OPENROSDE_TEST_SETUP_NAME}.env" "${OPENROSDE_TEST_ROOT_DIR}/.env.custom" && echo same)"
+openrosde-test-write-setup-template "${OPENROSDE_TEST_LAB_DIR}" my-lab-foo-other foo ""
+printf '%s\n' "OPENROSDE_ROS_VERSION=2" "OPENROSDE_ROS_DISTRO=lyrical" >> "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_LAB_DIR}/env/my-lab-foo-other.env"
+openrosde-test-run bash ./SWITCH-ROBOT-SETUP.bash my-lab-foo-other
+openrosde-test-check "refuses a setup that names another ROS than its platform, and leaves '.env.custom' alone" \
+  "1 Error: Setup 'my-lab-foo-other' selects ROS 2 'lyrical', but its platform 'foo' runs ROS 1 'noetic', so the setup stays unchanged. same" \
+  "${OPENROSDE_TEST_EXIT_CODE} $(echo "${OPENROSDE_TEST_OUTPUT}" | grep -m 1 '^Error:') $(cmp -s "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_LAB_DIR}/env/${OPENROSDE_TEST_SETUP_NAME}.env" "${OPENROSDE_TEST_ROOT_DIR}/.env.custom" && echo same)"
+rm "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_LAB_DIR}/env/my-lab-foo-other.env"
 
 ################################################################################
 

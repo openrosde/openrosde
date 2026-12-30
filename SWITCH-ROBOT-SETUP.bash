@@ -123,6 +123,17 @@ if [ -n "${OPENROSDE_UNRESOLVED_EXTENSION_NAMES}" ]; then
   exit 1
 fi
 
+# Check that the setup runs the ROS of its platform, since a setup takes no setting from the template of its platform, and '.env' selects ROS 1 for a template that names none.
+function openrosde-print-ros-version () {
+  (source "${OPENROSDE_ROOT_DIR}/.env"; source "$1"; echo "ROS ${OPENROSDE_ROS_VERSION} '${OPENROSDE_ROS_DISTRO}'") 2>/dev/null | tail -n 1
+}
+OPENROSDE_PLATFORM_ENV_FILE="$(openrosde-find-extension-file "env/${OPENROSDE_SETUP_PLATFORM_NAME}.env")"
+if [ -f "${OPENROSDE_PLATFORM_ENV_FILE}" ] && [ "$(openrosde-print-ros-version "${OPENROSDE_SETUP_ENV_FILE}")" != "$(openrosde-print-ros-version "${OPENROSDE_PLATFORM_ENV_FILE}")" ]; then
+  echo "Error: Setup '$1' selects $(openrosde-print-ros-version "${OPENROSDE_SETUP_ENV_FILE}"), but its platform '${OPENROSDE_SETUP_PLATFORM_NAME}' runs $(openrosde-print-ros-version "${OPENROSDE_PLATFORM_ENV_FILE}"), so the setup stays unchanged."
+  echo "Start its template from a copy of '${OPENROSDE_PLATFORM_ENV_FILE#${OPENROSDE_ROOT_DIR}/}', since a setup takes no setting from its platform, as 'docs/extensions.md' explains."
+  exit 1
+fi
+
 ################################################################################
 
 # Copy the setup template to '.env.custom', and keep the settings of the user.

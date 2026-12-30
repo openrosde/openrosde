@@ -119,6 +119,8 @@ OPENROSDE_ROBOT_EXTENSIONS="openrosde-device-onrobot openrosde-device-realsense"
 ```
 
 OpenRoSDE finds platforms and setups by reading the lines `OPENROSDE_ROBOT_PLATFORM=<platform>` and `OPENROSDE_ROBOT_SETUP=<setup>` of each template as they are, without running it.
+A setup takes no setting from the template of its platform, so start `env/<setup>.env` from a copy of `env/<platform>.env`, then change the name of the setup and add its extensions.
+`SWITCH-ROBOT-SETUP.bash` refuses a setup that names another ROS than its platform, such as one for `ur5e-ros2` without `OPENROSDE_ROS_VERSION=2` and `OPENROSDE_ROS_DISTRO=lyrical`.
 Write each of them alone on its line, with no quotes, no spaces, and no trailing comment, while `OPENROSDE_ROBOT_EXTENSIONS` takes quotes around several names.
 `scripts/list-robot-platforms.bash` and `scripts/list-robot-setups.bash` name every template that breaks this rule with an error, and warn when two templates declare the same name, in which case OpenRoSDE uses the first one in the order of the core, then of every extension followed by its parts.
 Name a setup in lowercase letters and digits separated by dashes, as `my-lab-ur5e-bench` is, since the name of the setup also names its local Docker images, `openrosde-local/<setup>/`, where Docker takes no uppercase letter.
