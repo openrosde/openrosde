@@ -307,6 +307,10 @@ openrosde-test-check "fails on every command that could move a robot, after a pa
     "  - ci-sample/check-in-container.bash:15: 'roslaunch' in: roslaunch acme_bringup robot_realworld.launch" \
     '  - ci-sample/check-in-container.bash:16: '"'roslaunch'"' in: roslaunch acme_bringup "${ACME_LAUNCH_FILE}" # sim_world_gazebo.launch')" \
   "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | grep -E "^(Skipping|Checked|  - )")"
+openrosde-test-run bash ./ci/check-no-motion.bash
+openrosde-test-check "fails without a folder, since a check of no file at all would pass" \
+  "status 1: Error: No folder given. Usage: bash ./ci/check-no-motion.bash <dir> [<dir> ...]" \
+  "status ${OPENROSDE_TEST_EXIT_CODE}: ${OPENROSDE_TEST_OUTPUT}"
 openrosde-test-run bash ./ci/check-no-motion.bash ci
 openrosde-test-check "finds no command that could move a robot in the scripts of the CI of the core" \
   "status 0" \

@@ -32,6 +32,12 @@ OPENROSDE_LAUNCH_FILE_PATTERN="([^[:space:]\"':/]+(\\.launch(\\.(xml|py|yaml))?|
 
 ################################################################################
 
+# Require a folder, since a check of no file at all would pass.
+if [[ "$#" -lt 1 ]]; then
+  echo "Error: No folder given. Usage: bash ./ci/check-no-motion.bash <dir> [<dir> ...]"
+  exit 1
+fi
+
 # Check every command of every file of every folder, and report each command that could move a robot.
 OPENROSDE_MOTION_REPORT=""
 OPENROSDE_CHECKED_FILE_COUNT=0
