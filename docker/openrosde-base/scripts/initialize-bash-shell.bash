@@ -202,8 +202,8 @@ fi
 
 # Set platform-specific configuration.
 
-# Name the launch package of the platform, which every platform calls 'openrosde_<robot>_launch'.
-OPENROSDE_LAUNCH_PACKAGE=openrosde_${OPENROSDE_ROBOT_NAME}_launch
+# Name the launch package of the platform, which every platform calls 'openrosde_<robot>_launch', with '_' in place of any '-' of the robot.
+OPENROSDE_LAUNCH_PACKAGE=openrosde_${OPENROSDE_ROBOT_PACKAGE_NAME}_launch
 export OPENROSDE_LAUNCH_PACKAGE
 
 # Source the shell configuration of the setup, or else of the platform, 'scripts/<setup or platform>/initialize-bash-shell.bash' in the core or in an extension, if either has one.

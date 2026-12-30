@@ -19,7 +19,7 @@
 
 # Load the environment that a shell of the container has: the settings of the setup, the launch package of the platform, the shell configuration of the setup or of its platform, ROS, and the workspaces.
 source ${OPENROSDE_CONTAINER_ROOT_DIR}/scripts/load-openrosde-settings.bash ${OPENROSDE_CONTAINER_ROOT_DIR}
-OPENROSDE_LAUNCH_PACKAGE=openrosde_${OPENROSDE_ROBOT_NAME}_launch
+OPENROSDE_LAUNCH_PACKAGE=openrosde_${OPENROSDE_ROBOT_PACKAGE_NAME}_launch
 OPENROSDE_SHELL_SCRIPT_PATH="$(openrosde-find-setup-file "scripts/%s/initialize-bash-shell.bash")"
 if [ -n "${OPENROSDE_SHELL_SCRIPT_PATH}" ]; then
   source ${OPENROSDE_SHELL_SCRIPT_PATH}

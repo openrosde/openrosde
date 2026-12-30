@@ -15,7 +15,8 @@
 # The script reads 'OPENROSDE_ROBOT_PLATFORM', 'OPENROSDE_ROBOT_SETUP', and 'OPENROSDE_ROBOT_EXTENSIONS', loaded from '.env' and '.env.custom', and defines:
 # - 'OPENROSDE_SEARCH_ROOT_DIRS': the core, then every cloned extension followed by its parts, where environment templates are looked up.
 # - 'OPENROSDE_DECLARED_PLATFORM_NAMES' and 'OPENROSDE_DECLARED_SETUP_NAMES': the names that the templates of 'OPENROSDE_SEARCH_ROOT_DIRS' declare as their own platform or setup, each surrounded by spaces.
-# - 'OPENROSDE_ROBOT_NAME': the platform without the '-ros1' or '-ros2' that ends its name, such as 'ur5e' for 'ur5e-ros1', which names its workspace and its launch package on both versions of ROS.
+# - 'OPENROSDE_ROBOT_NAME': the platform without the '-ros1' or '-ros2' that ends its name, such as 'ur5e' for 'ur5e-ros1'.
+# - 'OPENROSDE_ROBOT_PACKAGE_NAME': the same name with '_' in place of '-', such as 'reachy_mini' for 'reachy-mini-ros2', since the name of a ROS package holds no '-', which names its workspace and its launch package on both versions of ROS.
 # - 'OPENROSDE_ROBOT_PLATFORM_ROOT_DIR': the root directory that holds 'env/${OPENROSDE_ROBOT_PLATFORM}.env', the core, an extension, or a part.
 # - 'OPENROSDE_ROBOT_SETUP_ROOT_DIR': the root directory that holds 'env/${OPENROSDE_ROBOT_SETUP}.env', the core, an extension, or a part.
 # - 'OPENROSDE_ACTIVE_ROOT_DIRS': the core, the root directory of the platform, the extensions or parts of 'OPENROSDE_ROBOT_EXTENSIONS' in their order, then the root directory of the setup.
@@ -162,6 +163,9 @@ openrosde-translate-selected-names
 # Name the robot of the platform, without the version of ROS that ends the name of the platform.
 OPENROSDE_ROBOT_NAME="${OPENROSDE_ROBOT_PLATFORM%-ros[12]}"
 
+# Name what a ROS package and a workspace call that robot, since the name of a ROS package holds no '-'.
+OPENROSDE_ROBOT_PACKAGE_NAME="${OPENROSDE_ROBOT_NAME//-/_}"
+
 # Find the root directory of the active platform.
 OPENROSDE_ROBOT_PLATFORM_ROOT_DIR="$(openrosde-find-platform-root-dir "${OPENROSDE_ROBOT_PLATFORM}")"
 
@@ -229,7 +233,7 @@ esac
 # 3. Every other workspace of the platform root directory (if it is an extension or a part), of the active extensions and parts in their order, then of the setup.
 # 4. The user workspace of the core, if it holds packages.
 OPENROSDE_ROS_WORKSPACE_DIRS=("${OPENROSDE_LOOKUP_ROOT_DIR}/${OPENROSDE_ROS_WORKSPACE_FOLDER}/openrosde_${OPENROSDE_ROS_WORKSPACE_SUFFIX}")
-OPENROSDE_ROBOT_PLATFORM_ROS_WS="${OPENROSDE_ROBOT_PLATFORM_ROOT_DIR}/${OPENROSDE_ROS_WORKSPACE_FOLDER}/${OPENROSDE_ROBOT_NAME}_${OPENROSDE_ROS_WORKSPACE_SUFFIX}"
+OPENROSDE_ROBOT_PLATFORM_ROS_WS="${OPENROSDE_ROBOT_PLATFORM_ROOT_DIR}/${OPENROSDE_ROS_WORKSPACE_FOLDER}/${OPENROSDE_ROBOT_PACKAGE_NAME}_${OPENROSDE_ROS_WORKSPACE_SUFFIX}"
 if [ -d "${OPENROSDE_ROBOT_PLATFORM_ROS_WS}" ]; then
   OPENROSDE_ROS_WORKSPACE_DIRS+=("${OPENROSDE_ROBOT_PLATFORM_ROS_WS}")
 fi

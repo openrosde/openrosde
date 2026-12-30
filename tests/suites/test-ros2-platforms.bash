@@ -193,6 +193,24 @@ openrosde-test-check "fails when 'ros2 launch --show-args' cannot load an entry 
 
 ################################################################################
 
+# Check a robot whose name holds a '-', which the name of its workspace and of its launch package cannot hold.
+openrosde-test-write-platform-template "${OPENROSDE_TEST_FOO_DIR}" foo-bar-ros2
+printf '%s\n' "OPENROSDE_ROS_VERSION=2" "OPENROSDE_ROS_DISTRO=lyrical" >> "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/env/foo-bar-ros2.env"
+openrosde-test-write-file "${OPENROSDE_TEST_FOO_DIR}/tmux/foo-bar-ros2.panes" "default-fake  robot  foo_bar_bringup_default_fake.launch.xml"
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros2/foo_bar_colcon_ws/src" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros2/abc_colcon_ws/src"
+openrosde-test-select-template "${OPENROSDE_TEST_FOO_DIR}/env/foo-bar-ros2.env"
+openrosde-test-run env OPENROSDE_CONTAINER_ROOT_DIR="${OPENROSDE_TEST_ROOT_DIR}" bash ./ci/check-launch-files.bash foo-bar-ros2
+openrosde-test-check "names the workspace and the launch package of a robot whose name holds a '-' with '_', in the launch check and in a shell of the container" \
+  "$(printf '%s\n' "status 0" "ros2 launch --show-args openrosde_foo_bar_launch foo_bar_bringup_default_fake.launch.xml" \
+    "workspaces: ./ros2/openrosde_colcon_ws ./${OPENROSDE_TEST_FOO_DIR}/ros2/foo_bar_colcon_ws ./${OPENROSDE_TEST_FOO_DIR}/ros2/abc_colcon_ws ./${OPENROSDE_TEST_FOO_DIR}/ros2/foo_colcon_ws ./ros2/user_colcon_ws" \
+    "openrosde_foo_bar_launch")" \
+  "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; openrosde-test-print-calls | grep '^ros2 launch.*foo_bar'; openrosde-test-print-paths | grep '^workspaces:'
+    openrosde-test-run bash -c 'export OPENROSDE_CONTAINER_ROOT_DIR="${PWD}" OPENROSDE_DOCKER_IMAGE_VERSION=def5678; source ./docker/openrosde-base/scripts/initialize-bash-shell.bash > /dev/null 2>&1; echo "${OPENROSDE_LAUNCH_PACKAGE}"'; echo "${OPENROSDE_TEST_OUTPUT}")"
+rm -r "${OPENROSDE_TEST_ROOT_DIR:?}/${OPENROSDE_TEST_FOO_DIR}/env/foo-bar-ros2.env" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/tmux/foo-bar-ros2.panes" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros2/foo_bar_colcon_ws" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros2/abc_colcon_ws"
+openrosde-test-select-template "${OPENROSDE_TEST_FOO_DIR}/env/foo-ros2.env"
+
+################################################################################
+
 # Check the panes of the core alone on ROS 2, which hold no FlexBE App, since no release of it exists for ROS 2 Lyrical.
 cp "${OPENROSDE_TEST_ROOT_DIR}/.env.custom" "${OPENROSDE_TEST_WORK_DIR}/env.custom.before"
 openrosde-test-write-file .env.custom "OPENROSDE_ROBOT_PLATFORM=" "OPENROSDE_ROBOT_SETUP=" "OPENROSDE_ROBOT_EXTENSIONS="
