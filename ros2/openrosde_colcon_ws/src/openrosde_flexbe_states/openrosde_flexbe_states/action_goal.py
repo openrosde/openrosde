@@ -34,6 +34,7 @@ class SentGoal:
         self.result = None
         self.has_ended = False
         self.is_given_up = False
+        self.cancel_time = 0.0
         self._servers = self._find_servers()
         client.send_goal_async(goal).add_done_callback(self._read_answer)
 
@@ -114,7 +115,7 @@ class ActionGoal:
     A canceled goal is canceled again until its server agrees, also after the state has ended, such as when the connection to the robot comes back.
     """
 
-    # Seconds to wait for the end of a canceled goal of the same action before the next one, which takes a moment.
+    # Seconds to wait for the end of a canceled goal of the same action before the next one, which takes a moment, from its cancel or from the start of the state, whichever comes last.
     PREVIOUS_GOAL_TIMEOUT = 5.0
 
     # Seconds without the server after which a goal counts as lost.
@@ -153,7 +154,7 @@ class ActionGoal:
         canceled_goals = [goal for goal in list(self._canceled_goals) if goal.topic == self._topic and not goal.has_ended and not goal.is_given_up]
         if not canceled_goals:
             return True
-        if time.monotonic() - self._start_time < self.PREVIOUS_GOAL_TIMEOUT:
+        if time.monotonic() - max(self._start_time, *(goal.cancel_time for goal in canceled_goals)) < self.PREVIOUS_GOAL_TIMEOUT:
             return False
         Logger.logwarn("The canceled goal before this one never ended on '%s', so the next one does not wait for it any more.", self._topic)
         for goal in canceled_goals:
@@ -197,6 +198,7 @@ class ActionGoal:
     def cancel(self):
         """Cancel the goal when the state ends before the goal does, so that the robot stops."""
         if self.is_sent and not self._goal.has_ended:
+            self._goal.cancel_time = time.monotonic()
             self._canceled_goals.append(self._goal)
             self._goal.request_cancel()
             if ActionGoal._cancel_timer is None:

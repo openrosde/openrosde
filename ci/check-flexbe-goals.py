@@ -134,6 +134,15 @@ def main():
         report(first.get_status_string() == "CANCELED" and seconds < ActionGoal.PREVIOUS_GOAL_TIMEOUT, "cancels a goal that the server had not accepted yet", seconds)
         ends(second, 1 + MARGIN)
 
+        # A state that waits for the action since long before the cancel still waits for the end of the canceled goal.
+        send(first, STUBBORN)
+        wait_until(lambda: first.get_status_string() == "ACCEPTED", MARGIN)
+        second.start()
+        second._start_time -= 2 * ActionGoal.PREVIOUS_GOAL_TIMEOUT  # pylint: disable=protected-access
+        first.cancel()
+        seconds = wait_until(second.is_ready, MARGIN)
+        report(first.get_status_string() == "CANCELED", "waits for the end of a canceled goal however long the state has waited already", seconds)
+
         send(first, STUBBORN)
         wait_until(lambda: first.get_status_string() == "ACCEPTED", MARGIN)
         first.cancel()
