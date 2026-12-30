@@ -113,7 +113,9 @@ def close_session(options, settings):
         print(f"Stopping the launch files of the session '{settings.session}'...", file=sys.stderr)
     stopped = SessionControl(settings).close()
     if options.json:
-        print_answer("close", {"session": settings.session, "stopped": stopped})
+        print_answer("close", {"session": settings.session, "stopped": stopped or []})
+    elif stopped is None:
+        print(f"No session runs for the project '{settings.project}', so nothing was closed.")
     else:
         print(f"The session '{settings.session}' is closed" + (f", after {', '.join(stopped)} stopped." if stopped else "."))
     return 0

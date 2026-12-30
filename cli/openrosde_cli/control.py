@@ -50,7 +50,7 @@ class SessionControl:
         launches = [pane for pane in panes if pane["kind"] == "launch"]
         matches = [pane for pane in launches if name in (pane["pane"], pane["file"], f"{pane['package']}:{pane['file']}", pane["file"].partition(".")[0])]
         if not matches:
-            self._refuse_lost_launches(name)
+            self._refuse_lost_launches(name.rpartition(":")[2])
             raise ControlError(f"No pane of the session holds '{name}', only: " + ", ".join(f"{pane['pane']} ({pane['file']})" for pane in launches) + ".", 2)
         if len(matches) > 1:
             raise ControlError(f"Several panes hold '{name}', so name one of them: " + ", ".join(pane["pane"] for pane in matches) + ".", 2)
@@ -103,7 +103,7 @@ class SessionControl:
         while time.monotonic() < deadline:
             pane = self.find(pane["pane"])
             if pane["run_count"] > run_count:
-                if pane["state"] == "failed":
+                if pane["state"] in ("failed", "closed") or (pane["state"] == "stopping" and pane["dead_nodes"]):
                     raise ControlError(f"{pane['pane']} started and failed at once, and 'openrosde logs {pane['pane']}' shows why.")
                 watch_end = watch_end or time.monotonic() + (START_WATCH if is_watched else 0)
                 if pane["state"] not in RUNNING_STATES or time.monotonic() >= watch_end:
@@ -175,7 +175,10 @@ class SessionControl:
             raise ControlError(f"'tmux' could not open the pane {pane['pane']} again.")
 
     def close(self):
-        """Stop every launch file, the first pane last, since its launch file started the ROS 1 master most often, then close the session."""
+        """Stop every launch file, the first pane last, since its launch file started the ROS 1 master most often, then close the session, and return the panes that ran, or None without a session."""
+        if not self.reader.read_session():
+            self._refuse_lost_launches()
+            return None
         _, panes = self.read()
         running = [pane["pane"] for pane in panes if pane["state"] in RUNNING_STATES]
         for name in running[1:]:

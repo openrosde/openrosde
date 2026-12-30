@@ -172,8 +172,11 @@ def build_screen(state, warnings, style, width, height, selected=0, message=None
         body = [join_line(style, width, [("dim", f"  {'PANE':<10}{'STATE':<18}{'SINCE':<9}LAUNCH FILE")])]
         body += [describe_pane(pane, style, width, index == selected) for index, pane in enumerate(state["panes"]) if first <= index < first + pane_room]
         if notes:
+            shown = notes[:note_count]
+            if note_count < len(notes):  # Mark the end of what fits.
+                shown[-1] = (shown[-1][0], style.clip(shown[-1][1].ljust(width + 1), width))
             body.append(rule)
-            body += [join_line(style, width, [note]) for note in notes[:note_count]]
+            body += [join_line(style, width, [note]) for note in shown]
     return (lines + body + [""] * height)[:height - len(footer)] + footer
 
 
@@ -230,25 +233,22 @@ class Dashboard:
         self.machine_reader = MachineReader()
         self.probes = {"container": {"name": settings.container, "state": "unknown", "started_at": None, "outdated": None, "simulators": []}, "rosbridge": None, "machine": self.machine_reader.read()}
         self.selected = 0
+        self.selected_name = None  # The pane that the person sees as selected, until a key finds it gone.
         self.message = None
         self.is_help = False
         self.typed = b""
         self.state = self.warnings = None
 
-    def _get_selected_name(self):
-        """Return the name of the selected pane, or None without one."""
-        panes = self.state["panes"] if self.state else []
-        return panes[self.selected]["pane"] if panes else None
-
     def refresh(self):
-        selected_name = self._get_selected_name()
         session = self.reader.read_session()
         panes = self.reader.read_panes(session["layout"]) if session else []
         self.state = build_state(self.settings, session, panes, self.probes["container"], self.probes["rosbridge"], self.probes["machine"], self.reader)
         self.warnings = list_warnings(self.state)
         # Stay on the same pane when another one before it opens or goes.
         names = [pane["pane"] for pane in panes]
-        self.selected = names.index(selected_name) if selected_name in names else min(self.selected, max(0, len(panes) - 1))
+        self.selected = names.index(self.selected_name) if self.selected_name in names else min(self.selected, max(0, len(panes) - 1))
+        if names and not self.selected_name:
+            self.selected_name = names[self.selected]
         if self.publisher and session:
             self.publisher.publish(self.state)
 
@@ -372,10 +372,11 @@ class Dashboard:
         if key == "?":
             self.is_help = True
         if key in ("l", "r", "s", "a", "p", "Q"):  # Act on what the panes do now, not on what the screen shows.
-            selected_name = self._get_selected_name()
             self.refresh()
-            if key != "Q" and self._get_selected_name() != selected_name:  # Never act on the pane that took its place.
-                self.message = f"{selected_name} is gone, so nothing was done."
+            names = [pane["pane"] for pane in self.state["panes"]]
+            if key != "Q" and self.selected_name and self.selected_name not in names:  # Never act on the pane that took its place.
+                self.message = f"{self.selected_name} is gone, so nothing was done."
+                self.selected_name = names[self.selected] if names else None
                 return True
         panes = self.state["panes"]
         if not panes:
@@ -383,6 +384,7 @@ class Dashboard:
         pane = panes[self.selected]
         if key in ("j", "k"):
             self.selected = (self.selected + (1 if key == "j" else -1)) % len(panes)
+            self.selected_name = panes[self.selected]["pane"]
         elif key == "enter":
             self._go_to(pane)
         elif key == "Q":

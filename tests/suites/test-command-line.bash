@@ -55,6 +55,7 @@ EOF_STUB
 
 # Replace 'roslaunch' with a stand-in that prints the lines of its nodes: one that runs until 'Ctrl+C', one that loses a node, and one that fails.
 # With the file 'late-failure', the last one takes a second to fail, as 'ros2 launch' does without its package.
+# With the file 'dying-launch', its required node dies at once and the others take five seconds to stop.
 # With the file 'silent-launch', it hangs after the first 'Ctrl+C' without a line, and ends with the second.
 cat > "${OPENROSDE_TEST_STUB_DIR}/roslaunch" <<'EOF_STUB'
 #!/bin/bash
@@ -64,6 +65,11 @@ trap 'echo "[driver-1] killing on exit"; exit 0' INT
 echo $'\e[1mprocess[driver-1]: started with pid [101]\e[0m'
 echo "Press ^C to quit."
 echo "To quit, press ^C"
+if [ -f "${OPENROSDE_TEST_COMMAND_LOG%/*}/dying-launch" ]; then
+  echo "REQUIRED process [driver-1] has died!"
+  command -p sleep 5
+  exit 0
+fi
 case "$2" in
   *broken*) [ ! -f "${OPENROSDE_TEST_COMMAND_LOG%/*}/late-failure" ] || command -p sleep 1; echo "The robot 'rover' is missing." ; exit 3 ;;
   *moveit*) echo $'\e[31m[planner-2] process has died [pid 102, exit code -6, cmd /opt/planner].\e[0m' ;;
@@ -294,6 +300,8 @@ openrosde-test-check "keeps the session open while it runs, and says how to stop
 OPENROSDE_TEST_LOST_ERROR="${OPENROSDE_TEST_OUTPUT}"
 openrosde-test-run bash ./openrosde stop robot.2 --project test
 openrosde-test-check "says so to a stop of its pane too" "1 ${OPENROSDE_TEST_LOST_ERROR}" "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT}"
+openrosde-test-run bash ./openrosde stop rover_launch:rover_moveit_default.launch --project test
+openrosde-test-check "says so to its name with the package too" "1 ${OPENROSDE_TEST_LOST_ERROR}" "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT}"
 tmux send-keys -t "=openrosde-rover-test:0" Q
 openrosde-test-wait-for-text "Type 'yes'" tmux capture-pane -p -t "=openrosde-rover-test:0" > /dev/null
 tmux send-keys -t "=openrosde-rover-test:0" yes Enter
@@ -347,12 +355,14 @@ openrosde-test-check "starts the selected launch file with the key 'l'" "robot.1
 tmux send-keys -t "=openrosde-rover-test:0" s
 openrosde-test-check "stops it with the key 's'" "robot.1 finished local" "$(openrosde-test-wait-for-text "robot.1 finished" openrosde-test-print-states | grep '^robot.1')"
 echo "The end of the run before." >> "${OPENROSDE_TEST_ROOT_DIR}/.openrosde/sessions/openrosde-rover-test/logs/robot.1.log"
-tmux respawn-pane -k -t "=openrosde-rover-test:robot.1"
-openrosde-test-wait-for-text "robot.1 waiting" openrosde-test-print-states > /dev/null
+for _ in 1 2; do
+  tmux respawn-pane -k -t "=openrosde-rover-test:robot.1"
+  openrosde-test-wait-for-text "robot.1 waiting" openrosde-test-print-states > /dev/null
+done
 tmux send-keys -t "=openrosde-rover-test:0" l
 openrosde-test-wait-for-text "robot.1 running" openrosde-test-print-states > /dev/null
 tmux send-keys -t "=openrosde-rover-test:0" s
-openrosde-test-check "keeps the log of the run before in a pane that opened again" "1" "$(grep -c "The end of the run before." "${OPENROSDE_TEST_ROOT_DIR}/.openrosde/sessions/openrosde-rover-test/logs/robot.1.previous.log")"
+openrosde-test-check "keeps the log of the run before in a pane that opened again twice" "1" "$(grep -c "The end of the run before." "${OPENROSDE_TEST_ROOT_DIR}/.openrosde/sessions/openrosde-rover-test/logs/robot.1.previous.log")"
 openrosde-test-check "stops the first run of a pane that opened again, like the first run before" "robot.1 finished local" "$(openrosde-test-wait-for-text "robot.1 finished" openrosde-test-print-states | grep '^robot.1')"
 touch "${OPENROSDE_TEST_WORK_DIR}/silent-launch"
 tmux send-keys -t "=openrosde-rover-test:0" l
@@ -414,7 +424,7 @@ openrosde-test-run bash ./openrosde close --project test
 head -n 1 /proc/self/cgroup > "${OPENROSDE_TEST_WORK_DIR}/container-id"
 mkfifo "${OPENROSDE_TEST_WORK_DIR}/lost-keys"
 exec 6<> "${OPENROSDE_TEST_WORK_DIR}/lost-keys"
-setsid bash -c "source ${HOME}/.bashrc; source ${OPENROSDE_TEST_ROOT_DIR}/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash rover_launch:rover_bringup_default_gazebo.launch gui:=false" <&6 > /dev/null 2>&1 &
+OPENROSDE_PANE_STATE_FILE="${OPENROSDE_TEST_WORK_DIR}/lost.json" setsid bash -c "source ${HOME}/.bashrc; source ${OPENROSDE_TEST_ROOT_DIR}/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash rover_launch:rover_bringup_default_gazebo.launch gui:=false" <&6 > /dev/null 2>&1 &
 OPENROSDE_TEST_SCRIPT_ID=$!
 printf l >&6
 command -p sleep 1
@@ -434,6 +444,46 @@ rm "${OPENROSDE_TEST_WORK_DIR}/container-id"
 command -p sleep 0.5
 openrosde-test-run bash ./openrosde close --project test
 openrosde-test-check "closes the session once it has ended" "0" "${OPENROSDE_TEST_EXIT_CODE}"
+
+# Leave a launch file in the terminal of a person alone, which is no pane of a session.
+head -n 1 /proc/self/cgroup > "${OPENROSDE_TEST_WORK_DIR}/container-id"
+exec 6<> "${OPENROSDE_TEST_WORK_DIR}/lost-keys"
+setsid bash -c "source ${HOME}/.bashrc; source ${OPENROSDE_TEST_ROOT_DIR}/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash rover_launch:rover_moveit_default.launch" <&6 > /dev/null 2>&1 &
+OPENROSDE_TEST_SCRIPT_ID=$!
+printf l >&6
+command -p sleep 1
+openrosde-test-run bash ./openrosde close --project test
+OPENROSDE_TEST_LAUNCH_ID="$(cd "${OPENROSDE_TEST_ROOT_DIR}" && bash ./openrosde status --project test --json | python3 -c "import json, sys; print(*json.load(sys.stdin)['data']['outside_launches'])")"
+openrosde-test-check-contains "sees that launch file" "rover_moveit_default.launch" "$(tr '\0' ' ' 2> /dev/null < "/proc/${OPENROSDE_TEST_LAUNCH_ID}/cmdline")"
+openrosde-test-check "says that there is nothing to close beside a launch file in the terminal of a person" "0 No session runs for the project 'test', so nothing was closed." "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT}"
+openrosde-test-run bash ./openrosde run --detach --project test
+openrosde-test-wait-for-text "user.1 waiting" openrosde-test-print-states > /dev/null
+openrosde-test-run bash ./openrosde stop robot.2 --project test
+openrosde-test-check "stops nothing in the pane of the same launch file" "0 robot.2 is waiting." "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT}"
+openrosde-test-run bash ./openrosde close --project test
+openrosde-test-check "closes the session beside it, and lets it run" "0 ${OPENROSDE_TEST_LAUNCH_ID}" \
+  "${OPENROSDE_TEST_EXIT_CODE} $(cd "${OPENROSDE_TEST_ROOT_DIR}" && bash ./openrosde status --project test --json | python3 -c "import json, sys; print(*json.load(sys.stdin)['data']['outside_launches'])")"
+kill -9 -- "-$(cut -d ' ' -f 5 "/proc/${OPENROSDE_TEST_SCRIPT_ID}/stat")"
+exec 6>&-
+rm "${OPENROSDE_TEST_WORK_DIR}/container-id"
+command -p sleep 0.5
+
+# Lose the selected pane a moment before a key, and start a launch file whose required node dies at once.
+openrosde-test-run bash ./openrosde run --detach --project test
+openrosde-test-wait-for-text "user.1 waiting" openrosde-test-print-states > /dev/null
+openrosde-test-wait-for-text "> robot.1" tmux capture-pane -p -t "=openrosde-rover-test:0" > /dev/null
+tmux send-keys -t "=openrosde-rover-test:0" j
+openrosde-test-wait-for-text "> robot.2" tmux capture-pane -p -t "=openrosde-rover-test:0" > /dev/null
+tmux kill-pane -t "$(tmux list-panes -s -t "=openrosde-rover-test" -F '#{pane_id} #{@openrosde-pane}' | sed -n 's/ robot.2$//p')"
+openrosde-test-wait-for-text "> robot.3" tmux capture-pane -p -t "=openrosde-rover-test:0" > /dev/null
+tmux send-keys -t "=openrosde-rover-test:0" l
+openrosde-test-check-contains "says that the selected pane is gone" "robot.2 is gone, so nothing was done." "$(openrosde-test-wait-for-text "is gone" tmux capture-pane -p -t "=openrosde-rover-test:0")"
+openrosde-test-check "starts nothing in the pane that took its place" "robot.3 waiting None" "$(openrosde-test-print-states | grep '^robot.3')"
+touch "${OPENROSDE_TEST_WORK_DIR}/dying-launch"
+openrosde-test-run bash ./openrosde start robot.3 --project test
+openrosde-test-check "says that a launch file whose required node dies at once has failed" "1 Error: robot.3 started and failed at once, and 'openrosde logs robot.3' shows why." "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT}"
+rm "${OPENROSDE_TEST_WORK_DIR}/dying-launch"
+openrosde-test-run bash ./openrosde close --project test
 
 # Interrupt a run between the start of its session and its last pane, which leaves no session that a later run would take for a whole one.
 (cd "${OPENROSDE_TEST_ROOT_DIR}" && exec bash ./RUN-TMUX-SESSION.bash test default-gazebo --detach) > /dev/null 2>&1 &

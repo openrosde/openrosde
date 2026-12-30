@@ -84,18 +84,17 @@ EOF
 
 # Start the log of a new run, and keep the one of the previous run beside it.
 # 'tmux' appends the output of the pane to the log, so the log is emptied in place rather than replaced.
-# A pane that opened again finds the run of the script before it in the log, as the state that this one left tells.
+# A pane that opened again finds the last run of the script before it in the log, as the state that this one left tells, and copies it at once, since the pane may open once more before its next run.
 OPENROSDE_PANE_LOG_FILE=""
-OPENROSDE_PANE_LOG_USED=false
 if [ -n "${OPENROSDE_PANE_STATE_FILE}" ]; then
-  if grep -q '"run_count": [1-9]' "${OPENROSDE_PANE_STATE_FILE}" 2> /dev/null; then
-    OPENROSDE_PANE_LOG_USED=true
-  fi
   OPENROSDE_PANE_LOG_FILE="$(dirname "$(dirname "${OPENROSDE_PANE_STATE_FILE}")")/logs/$(basename "${OPENROSDE_PANE_STATE_FILE}" .json).log"
+  if [ -f "${OPENROSDE_PANE_LOG_FILE}" ] && grep -q '"run_count": [1-9]' "${OPENROSDE_PANE_STATE_FILE}" 2> /dev/null; then
+    cp "${OPENROSDE_PANE_LOG_FILE}" "${OPENROSDE_PANE_LOG_FILE%.log}.previous.log"
+  fi
 fi
 function openrosde-start-pane-log () {
   if [ -f "${OPENROSDE_PANE_LOG_FILE}" ]; then
-    if [ "${OPENROSDE_RUN_COUNT}" -gt 1 ] || [ "${OPENROSDE_PANE_LOG_USED}" = "true" ]; then
+    if [ "${OPENROSDE_RUN_COUNT}" -gt 1 ]; then
       cp "${OPENROSDE_PANE_LOG_FILE}" "${OPENROSDE_PANE_LOG_FILE%.log}.previous.log"
     fi
     : > "${OPENROSDE_PANE_LOG_FILE}"

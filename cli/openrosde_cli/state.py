@@ -321,12 +321,16 @@ class SessionReader:
             parents = self.launches[process_id]
             key = next(((pane, str(written.get("file"))) for pane, written in self.lost_panes.items() if written["process_id"] in parents), None)
             if not key and parents.isdisjoint(self.open_scripts) and is_in_container(process_id, container_id):
-                scripts = [PANE_SCRIPT_PATTERN.search(read_command(parent)) for parent in parents]
+                scripts = [PANE_SCRIPT_PATTERN.search(read_command(parent)) for parent in parents if self._is_pane_script(parent)]
                 key = next(((None, script.group(1)) for script in scripts if script), None)
             group = find_process_group(process_id)
             if key and group:
                 lost.setdefault(key, []).append(group)
         return lost
+
+    def _is_pane_script(self, process_id):
+        """Tell whether a process of the container began in a pane, whose environment names its state file, unlike a launch file in the terminal of a person."""
+        return run_command("docker", "exec", self.settings.container, "grep", "-qz", "^OPENROSDE_PANE_STATE_FILE=", f"/proc/{process_id}/environ") is not None
 
     def read_panes(self, layout):
         """Return the panes of the session that 'RUN-TMUX-SESSION.bash' named, in the order of their windows."""
