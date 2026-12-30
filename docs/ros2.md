@@ -79,6 +79,7 @@ ROS 2 has no master, so the shell of the container sets the domain and the disco
 
 - `build-base-ros2-image-job` builds or reuses `openrosde-base-ros2`, whose sources are `docker/openrosde-base-ros2/` and the shared scripts of `docker/openrosde-base/scripts/`, and the image of a platform on ROS 2 builds on it.
 - `test-core-ros2-workspaces-job` tests the core alone on ROS 2, with the settings of `env/openrosde-ros2.env`, and `robot-model-fragments-job` tests it again through a `rosbridge` that splits every message above 1,000,000 bytes into `fragment` messages, which the check reassembles byte for byte.
+- `ci/check-goal-watchdog.bash` checks that the goal watchdog of `openrosde_launch` cancels the goals of a client that goes silent and no other goal, with an action of its own that moves nothing.
 - `ci/check-launch-files.bash` loads every launch entry point of the panes with `ros2 launch --show-args`, which starts no node, while the node names of two panes are not compared, since ROS 2 cannot list them without starting the nodes.
 - `ci/check-no-motion.bash` also fails on any `ros2 launch` beyond `--show-args`, `--show-arguments`, `-s`, `--print`, `--print-description`, or `-p`, and on any `ros2 run`, `ros2 topic pub`, `ros2 service call`, `ros2 action send_goal`, `ros2 bag play`, or `ros2 lifecycle set`, apart from the simulations that an allowlist names.
 

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `openrosde_flexbe_states` gives FlexBE on ROS 2 the two states that its packages lack, `NavigateToPoseState`, which sends a mobile robot to a waypoint with Nav2, and `SrdfStateToMoveit`, which moves an arm to a pose that its SRDF names, and the user overlay of ROS 2 holds the starter `User Example Behavior` (#18).
 - A layout that ends with `-mujoco` or `-fake` counts as a simulation beside those that end with `-gazebo`, and a session without a named layout opens the simulation that the platform has, such as `default-fake` for a robot without Gazebo (#24).
 - `mcp/` holds `openrosde-mcp`, a server of the Model Context Protocol that lets an AI agent observe a robot and, only when a person starts it with `--allow-changes`, drive a simulation, as `docs/mcp-server.md` describes (#23).
+- `goal_watchdog_default.launch.xml` cancels the goals of a client of `rosbridge` that goes silent while its robot moves, on ROS 2, since `rosbridge` keeps them running, and no session starts it by itself (#26).
 - `OPENROSDE_GZ_PARTITION` names the partition of Gazebo on ROS 2, by default one for each Docker project of each machine, so that two simulations on one network never mix their clocks and their robots (#21).
 
 ### Removed

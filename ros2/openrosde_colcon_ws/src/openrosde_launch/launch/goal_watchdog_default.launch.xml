@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<launch>
+
+  <!-- OpenRoSDE-specific: cancel the goals of a client of 'rosbridge' that goes silent while its robot moves, since 'rosbridge' keeps them running. -->
+  <!-- It only ever cancels, so this launch file cannot move a robot. -->
+
+  <!-- Actions whose goals are canceled, and seconds without a heartbeat before they are. -->
+  <arg name="actions" default="['/navigate_to_pose']" />
+  <arg name="timeout" default="1.0" />
+
+  <node pkg="openrosde_launch" exec="goal_watchdog.py" name="goal_watchdog" output="screen">
+    <param name="actions" value="$(var actions)" />
+    <param name="timeout" value="$(var timeout)" />
+  </node>
+
+</launch>
