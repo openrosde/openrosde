@@ -71,6 +71,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A key pressed in a pane while its launch file runs no longer starts the launch file again once it ends (#31).
 - A user name that Docker refuses as a project, such as one with a dot or a capital, gives a valid project name (#31).
 - The CI fails when a platform that it pins is missing, where some test suites skipped it and passed (#31).
+- A launch argument whose value holds spaces or quotes, such as `names:="['left', 'right']"`, reaches its launch file in one piece from a pane file and from `RUN-DOCKER-CONTAINER.bash`, where the shell of the container split it again.
 
 ## [3.0.0] - 2026-10-16
 

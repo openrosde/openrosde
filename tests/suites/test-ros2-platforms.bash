@@ -152,6 +152,14 @@ openrosde-test-check "runs a launch file with 'ros2 launch' on ROS 2" \
   "ros2 launch openrosde_foo_launch foo_bringup_default_gazebo.launch.xml gui:=false" \
   "$(openrosde-test-print-calls | grep -E '^(ros2|roslaunch) ' | sort -u)"
 
+# Check that a launch argument with quotes and spaces, here two in a row, reaches 'ros2 launch' in one piece, through the shell of the container.
+openrosde-test-run bash ./RUN-DOCKER-CONTAINER.bash test openrosde_foo_launch:foo_bringup_default_gazebo.launch.xml "names:=['left',  'right']"
+OPENROSDE_TEST_LAUNCH_WORDS="$(openrosde-test-print-calls | grep '^docker exec .*run-ros-launch-repeatedly.bash' | tail -n 1 | sed 's/.*run-ros-launch-repeatedly.bash //')"
+openrosde-test-run bash -c "${OPENROSDE_TEST_CONTAINER_SHELL} timeout 3 bash ./docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash ${OPENROSDE_TEST_LAUNCH_WORDS} <<< l"
+openrosde-test-check "passes a launch argument with quotes and spaces in one piece" \
+  "ros2 launch openrosde_foo_launch foo_bringup_default_gazebo.launch.xml names:=['left',  'right']" \
+  "$(openrosde-test-print-calls | grep -E '^(ros2|roslaunch) ' | sort -u)"
+
 # Check the network settings of the container shell on ROS 2, local by default, then remote with the robot as a static peer.
 OPENROSDE_TEST_SHELL_REPORT=""
 for OPENROSDE_TEST_MASTER_HOSTNAME in localhost foo-robot.local; do

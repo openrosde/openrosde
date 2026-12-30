@@ -71,6 +71,7 @@ Close the session and every terminal in it with `./openrosde close` on the Ubunt
 `tmux kill-session` closes the terminals alone, and the launch files go on in the container, such as the driver of a robot.
 
 Each line of a pane file reads `<layouts> <window> <launch-file> [<arg:=value> ...]`, where `<layouts>` is `*` or a comma-separated list, `<window>` is one of the standard windows, and the words `shell` and `host` open a shell in the container or on the host.
+Quote a value that holds spaces or quotes as in a shell, such as `names:="['left', 'right']"`.
 
 Each pane of a launch file automatically executes `RUN-DOCKER-CONTAINER.bash` with its ROS launch file, and waits for a key before it launches anything.
 You can then select execution options by pressing specific keys, as shown in the example below:

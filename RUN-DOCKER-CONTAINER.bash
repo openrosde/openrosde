@@ -134,5 +134,7 @@ if [ "$2" = "--no-exec" ]; then
 elif [ -z "$2" ]; then
   docker exec -i -t "${OPENROSDE_DOCKER_EXEC_OPTIONS[@]}" ${OPENROSDE_DOCKER_CONTAINER} bash
 else
-  docker exec -i -t "${OPENROSDE_DOCKER_EXEC_OPTIONS[@]}" ${OPENROSDE_DOCKER_CONTAINER} bash -i -c "source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash ${*:2}"
+  # Quote the launch file and its arguments again for the shell of the container, so that a value with spaces or quotes arrives as it is.
+  OPENROSDE_LAUNCH_COMMAND="$(printf ' %q' "${@:2}")"
+  docker exec -i -t "${OPENROSDE_DOCKER_EXEC_OPTIONS[@]}" ${OPENROSDE_DOCKER_CONTAINER} bash -i -c "source ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash${OPENROSDE_LAUNCH_COMMAND}"
 fi
