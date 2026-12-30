@@ -41,6 +41,8 @@ ESCAPE_PATTERN = re.compile(rb"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|
 DEATH_PATTERN = re.compile(rb"\[(?:ERROR\] \[)?([\w./-]+-\d+)\](?::)? process has died \[pid \d+, exit code (-?\d+)")
 START_PATTERN = re.compile(rb"process\[([\w./-]+-\d+)\]: started with pid|\[INFO\] \[([\w./-]+-\d+)\]: process started with pid")
 REQUIRED_PATTERN = re.compile(rb"REQUIRED process \[([\w./-]+)\] has died!|process\[([\w./-]+)\] was required: shutting down")
+# The script of a pane, with the launch file that it runs, in the command line of its shell in the container.
+PANE_SCRIPT_PATTERN = re.compile(r"/run-ros-launch-repeatedly\.bash (?:[^\s:]+:)?(\S+)")
 SIMULATOR_PATTERN = re.compile(r"(?:^|[/ ])(?:gzserver|gz sim|gz-sim-main)(?: |$)")
 # The terminal shows 'Ctrl+C' as '^C', at the start of a line or right before the next line of the launch file, while a node may print the same in a sentence, such as 'To quit, press ^C'.
 INTERRUPTION_PATTERN = re.compile(rb"\] killing on exit|user interrupted with ctrl-c|(?:^|\r)\^C(?![ .,;:'\")])|\^C\[")
@@ -160,6 +162,9 @@ class PaneLog:
                     self.rest = lines.pop()[-4096:]
                     for line in lines:
                         self._read_line(line)
+            # A launch file that hangs after 'Ctrl+C' never ends the line that shows the key.
+            if ESCAPE_PATTERN.sub(b"", self.rest).rpartition(b"\r")[2] == b"^C":
+                self.interrupted = True
         except OSError:  # No log yet.
             pass
 
@@ -193,6 +198,22 @@ def is_process_alive(process_id, process_start):
     except OSError:
         return False
     return process_start is None or int(fields[19]) == process_start
+
+
+def read_command(process_id):
+    """Return the command line of a process with a space between its arguments, or an empty text once it has ended."""
+    try:
+        return Path(f"/proc/{process_id}/cmdline").read_bytes().decode(errors="replace").replace("\0", " ")
+    except OSError:
+        return ""
+
+
+def is_in_container(process_id, container_id):
+    """Tell whether a process runs in a container."""
+    try:
+        return bool(container_id) and container_id in Path(f"/proc/{process_id}/cgroup").read_text()
+    except OSError:
+        return False
 
 
 def is_launch_command(arguments):
@@ -233,15 +254,7 @@ def find_launches():
 
 def find_left_simulators(container_id):
     """Return the process IDs of the servers of Gazebo that run in a container, which can outlive the launch file that started them."""
-    simulators = []
-    for path in Path("/proc").glob("[0-9]*") if container_id else ():
-        try:
-            command = (path / "cmdline").read_bytes().decode(errors="replace").replace("\0", " ")
-            if SIMULATOR_PATTERN.search(command) and container_id in (path / "cgroup").read_text():
-                simulators.append(int(path.name))
-        except (OSError, ValueError):  # The process has ended meanwhile.
-            continue
-    return sorted(simulators)
+    return sorted(int(path.name) for path in Path("/proc").glob("[0-9]*") if SIMULATOR_PATTERN.search(read_command(path.name)) and is_in_container(path.name, container_id))
 
 
 def format_time(seconds):
@@ -257,31 +270,38 @@ class SessionReader:
         self.logs = {}
         self.is_robot_session_open = False
         self.outside_launches = []
-        self.lost_launches = {}
+        self.other_bridges = []
+        # The launch files with their parents, the states of the panes of this session that are gone, and the scripts of the open panes, which tell a launch file that runs on without its pane.
+        self.launches = {}
+        self.lost_panes = {}
+        self.open_scripts = set()
 
     def read_session(self):
         """Return the session, or None when it does not run, and remember whether another one may drive a real robot, and which launch files run outside the panes.
 
         Such a launch file may drive a real robot unseen, as one that 'tmux kill-session' left in the container, one from a shell, the shell of a pane included, or one of another user.
-        One whose pane is gone, such as after 'tmux kill-pane' or the end of its 'docker exec', counts too, and its process group is remembered by the name of its pane when it belongs to this session.
+        One whose pane is gone, such as after 'tmux kill-pane' or the end of its 'docker exec', counts too.
         """
         output = run_command("tmux", "list-sessions", "-F", "#{session_name}|#{session_created}|#{session_attached}|#{@openrosde-layout}|#{session_path}")
         rows = {row[0]: row[1:] for row in (line.split("|", 4) for line in (output or "").splitlines()) if len(row) == 5}
         output = run_command("tmux", "list-panes", "-a", "-F", "#{session_name}|#{@openrosde-pane}|#{pane_dead}")
         open_panes = {tuple(line.split("|")[:2]) for line in (output or "").splitlines() if not line.endswith("|1")}
         # A pane that runs no launch file of its own may hold a shell with one, which counts as outside.
-        running = {}
+        running, scripts = {}, {}
         for name, row in rows.items():
             for path in Path(row[3], ".openrosde", "sessions", name, "panes").glob("*.json"):
                 written = read_pane_file(path)
-                if written and written["state"] == "running" and is_process_alive(written["process_id"], written["process_start"]):
-                    running[name, path.stem] = written
-        launches = find_launches()
+                if written and is_process_alive(written["process_id"], written["process_start"]):
+                    scripts[name, path.stem] = written["process_id"]
+                    if written["state"] == "running":
+                        running[name, path.stem] = written
+        self.launches = find_launches()
         pane_processes = {written["process_id"] for key, written in running.items() if key in open_panes}
-        self.outside_launches = [process_id for process_id, parents in launches.items() if parents.isdisjoint(pane_processes)]
-        lost_launches = {pane: list(filter(None, (find_process_group(process_id) for process_id, parents in launches.items() if written["process_id"] in parents)))
-                         for (name, pane), written in running.items() if name == self.settings.session and (name, pane) not in open_panes}
-        self.lost_launches = {pane: groups for pane, groups in lost_launches.items() if groups}
+        self.outside_launches = [process_id for process_id, parents in self.launches.items() if parents.isdisjoint(pane_processes)]
+        self.lost_panes = {pane: written for (name, pane), written in running.items() if name == self.settings.session and (name, pane) not in open_panes}
+        self.open_scripts = {process_id for key, process_id in scripts.items() if key in open_panes}
+        own_processes = {process_id for (name, pane), process_id in scripts.items() if name == self.settings.session and (name, pane) in open_panes}
+        self.other_bridges = [process_id for process_id, parents in self.launches.items() if parents.isdisjoint(own_processes) and "rosbridge" in read_command(process_id)]
         # A session of OpenRoSDE without a layout, such as one that still opens, may drive a real robot too, and so may a launch file that needed a person in the layout of a simulation.
         self.is_robot_session_open = any(
             not is_simulation(row[2]) for name, row in rows.items() if name != self.settings.session and (row[2] or name.startswith("openrosde-"))
@@ -290,6 +310,23 @@ class SessionReader:
             return None
         created, attached, layout, _ = rows[self.settings.session]
         return {"name": self.settings.session, "state": "open", "layout": layout, "started_at": format_time(created), "attached_clients": int(attached)}
+
+    def find_lost_launches(self, container_id):
+        """Return the process groups of the launch files of the last reading that run on without their pane, by the name of the pane, or None, and that of the launch file.
+
+        The state of a pane names it, until 'tmux kill-session' removes the session and a new one writes its own states, after which the script of the pane tells, as long as it runs in the container of the project.
+        """
+        lost = {}
+        for process_id in self.outside_launches:
+            parents = self.launches[process_id]
+            key = next(((pane, str(written.get("file"))) for pane, written in self.lost_panes.items() if written["process_id"] in parents), None)
+            if not key and parents.isdisjoint(self.open_scripts) and is_in_container(process_id, container_id):
+                scripts = [PANE_SCRIPT_PATTERN.search(read_command(parent)) for parent in parents]
+                key = next(((None, script.group(1)) for script in scripts if script), None)
+            group = find_process_group(process_id)
+            if key and group:
+                lost.setdefault(key, []).append(group)
+        return lost
 
     def read_panes(self, layout):
         """Return the panes of the session that 'RUN-TMUX-SESSION.bash' named, in the order of their windows."""
@@ -401,18 +438,18 @@ class MachineReader:
         return machine
 
 
-def build_state(settings, session, panes, container, rosbridge_open, machine, outside_launches):
+def build_state(settings, session, panes, container, rosbridge_open, machine, reader):
     """Join the facts of a session into the one state that every client reads."""
     return {
         "observed_at": format_time(time.time()),
         "setup": {"name": settings.setup, "platform": settings.platform, "extensions": list(settings.extensions)},
         "ros": {
             "version": settings.ros_version, "distribution": settings.ros_distro, "domain_id": int(settings.domain_id or 0) if settings.ros_version == 2 and (settings.domain_id or "0").isdigit() else None,
-            "remote_hostname": settings.remote_hostname, "rosbridge": {"port": ROSBRIDGE_PORT, "open": rosbridge_open}},
+            "remote_hostname": settings.remote_hostname, "rosbridge": {"port": ROSBRIDGE_PORT, "open": rosbridge_open, "other_launches": reader.other_bridges}},
         "container": container,
         "session": session or {"name": settings.session, "state": "closed", "layout": None, "started_at": None, "attached_clients": 0},
         "panes": panes,
-        "outside_launches": outside_launches,
+        "outside_launches": reader.outside_launches,
         "machine": machine,
     }
 
@@ -448,7 +485,9 @@ def list_warnings(state):
     if state["container"]["outdated"]:
         add("container_outdated", "warning", "The container runs an older image than the one built last, which it takes once the session is closed and opened again.")
     is_bridge_running = any("rosbridge" in pane.get("file", "") and pane["state"] in RUNNING_STATES for pane in state["panes"])
-    if is_open and state["ros"]["rosbridge"]["open"] and not is_bridge_running:
+    if is_open and state["ros"]["rosbridge"]["other_launches"]:
+        add("port_taken", "warning", f"Another launch file runs a 'rosbridge' on this machine, where only one can hold the port {ROSBRIDGE_PORT}, so a program that connects there may reach another robot: process " + ", ".join(map(str, state["ros"]["rosbridge"]["other_launches"])) + ".")
+    elif is_open and state["ros"]["rosbridge"]["open"] and not is_bridge_running:
         add("port_taken", "warning", f"Another program holds the port {ROSBRIDGE_PORT}, which 'rosbridge' of this session needs.")
     return sorted(warnings, key=lambda warning: warning["severity"] != "error")
 
@@ -462,4 +501,4 @@ def read_state(settings):
     panes = reader.read_panes(session["layout"]) if session else []
     container = read_container(settings)
     time.sleep(0.1)
-    return build_state(settings, session, panes, container, is_port_open(ROSBRIDGE_PORT), machine_reader.read(), reader.outside_launches)
+    return build_state(settings, session, panes, container, is_port_open(ROSBRIDGE_PORT), machine_reader.read(), reader)

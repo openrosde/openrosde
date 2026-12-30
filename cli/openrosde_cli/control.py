@@ -11,6 +11,8 @@ from .state import READY_STATES, RUNNING_STATES, SessionReader, needs_person, ru
 
 START_KEYS = {"local": "l", "remote": "r"}
 START_TIMEOUT = 10
+# Seconds to watch a launch file that has started, since 'ros2 launch' takes one to end when it finds no package.
+START_WATCH = 3
 READY_TIMEOUT = 5  # For the shell of a pane that has just opened.
 STOP_TIMEOUT = 45
 # Seconds to leave a launch file that a person seems to have stopped already, before the key is pressed once more.
@@ -38,15 +40,17 @@ class SessionControl:
         """Return the layout and the panes of the running session."""
         session = self.reader.read_session()
         if not session:
+            self._refuse_lost_launches()
             raise ControlError(f"No session runs for the project '{self.settings.project}'.")
         return session["layout"], self.reader.read_panes(session["layout"])
 
     def find(self, name):
-        """Return the pane with a launch file that a name gives, such as 'robot.1' or the name of its launch file."""
+        """Return the pane with a launch file that a name gives, such as 'robot.1' or the name of its launch file, with or without its extension."""
         _, panes = self.read()
         launches = [pane for pane in panes if pane["kind"] == "launch"]
-        matches = [pane for pane in launches if name in (pane["pane"], pane["file"], f"{pane['package']}:{pane['file']}")]
+        matches = [pane for pane in launches if name in (pane["pane"], pane["file"], f"{pane['package']}:{pane['file']}", pane["file"].partition(".")[0])]
         if not matches:
+            self._refuse_lost_launches(name)
             raise ControlError(f"No pane of the session holds '{name}', only: " + ", ".join(f"{pane['pane']} ({pane['file']})" for pane in launches) + ".", 2)
         if len(matches) > 1:
             raise ControlError(f"Several panes hold '{name}', so name one of them: " + ", ".join(pane["pane"] for pane in matches) + ".", 2)
@@ -80,26 +84,31 @@ class SessionControl:
             return f"{pane['pane']} is a simulation, but another session on this machine may drive a real robot"
         return f"{pane['pane']} is a simulation, but another launch file of its session may drive a real robot"
 
-    def start(self, name, mode, is_person_beside=False):
-        """Start the launch file of a pane that waits at its prompt, or is about to, and return the pane once it runs."""
+    def start(self, name, mode, is_person_beside=False, is_watched=True):
+        """Start the launch file of a pane that waits at its prompt, or is about to, and return the pane once it runs, or once it still runs after some seconds when it is watched."""
         pane = self.find(name)
         if mode in pane["needs_person"] and not is_person_beside:
             raise ControlError(f"{self.explain_risk(pane, mode)}, so only a person beside the robot may start it.", 5)
         if pane["state"] == "starting" and self.wait_for(pane["pane"], READY_STATES + RUNNING_STATES + ("closed",), READY_TIMEOUT):
-            return self.start(pane["pane"], mode, is_person_beside)
+            return self.start(pane["pane"], mode, is_person_beside, is_watched)
         if pane["state"] in RUNNING_STATES:
             return pane
         if pane["state"] not in READY_STATES:
             raise ControlError(f"{pane['pane']} is {pane['state']}, so it cannot start.")
+        self._refuse_lost_launches(pane["pane"], pane["file"])
         run_count = pane["run_count"]
         self.send_key(pane, START_KEYS[mode])
         deadline = time.monotonic() + START_TIMEOUT
+        watch_end = None
         while time.monotonic() < deadline:
             pane = self.find(pane["pane"])
             if pane["run_count"] > run_count:
                 if pane["state"] == "failed":
                     raise ControlError(f"{pane['pane']} started and failed at once, and 'openrosde logs {pane['pane']}' shows why.")
-                return pane
+                watch_end = watch_end or time.monotonic() + (START_WATCH if is_watched else 0)
+                if pane["state"] not in RUNNING_STATES or time.monotonic() >= watch_end:
+                    return pane
+                deadline = watch_end + 1
             time.sleep(0.2)
         raise ControlError(f"{pane['pane']} did not start within {START_TIMEOUT} seconds.")
 
@@ -110,7 +119,7 @@ class SessionControl:
         """
         pane = self.find(name)
         if pane["state"] not in RUNNING_STATES:
-            self._refuse_lost_launches(pane["pane"])
+            self._refuse_lost_launches(pane["pane"], pane["file"])
             return pane
         if is_key_repeated:
             self.send_key(pane, "C-c")
@@ -129,14 +138,18 @@ class SessionControl:
         return stopped
 
     def _refuse_lost_launches(self, *names):
-        """Raise an error while a launch file runs on without its pane, where no key reaches it any more, among the panes given by their names or all of them.
+        """Raise an error while a launch file runs on without its pane, where no key reaches it any more, among the panes and the launch files given by their names or all of them.
 
         The signal of its advice goes to the whole process group, as 'Ctrl+C' does, since 'ros2 launch' leaves its nodes for five seconds when it gets the signal alone.
         """
-        lost = {name: groups for name, groups in self.reader.lost_launches.items() if not names or name in names}
+        if not self.reader.outside_launches:
+            return
+        container_id = run_command("docker", "inspect", "--format", "{{.Id}}", self.settings.container)
+        lost = {key: groups for key, groups in self.reader.find_lost_launches(container_id).items() if not names or not set(names).isdisjoint((*key, key[1].partition(".")[0]))}
         if lost:
+            launches = " and ".join(f"of {pane}" if pane else f"'{file}'" for pane, file in lost)
             groups = " ".join(f"-{group}" for group in sorted({group for groups in lost.values() for group in groups}))
-            raise ControlError(f"The launch file of {', '.join(lost)} runs on without its pane, so stop it with 'docker exec {self.settings.container} kill -INT -- {groups}' first.")
+            raise ControlError(f"The launch file {launches} runs on without its pane, so stop it with 'docker exec {self.settings.container} kill -INT -- {groups}' first.")
 
     def is_interrupted(self, pane):
         """Tell whether the run of a pane got 'Ctrl+C' from here and runs on, such as a driver that hangs without a line in its log."""
@@ -157,7 +170,7 @@ class SessionControl:
         pane = self.find(name)
         if pane["state"] != "closed":
             raise ControlError(f"{pane['pane']} is {pane['state']}, not closed.")
-        self._refuse_lost_launches(pane["pane"])
+        self._refuse_lost_launches(pane["pane"], pane["file"])
         if run_command("tmux", "respawn-pane", "-k", "-t", pane["tmux_pane"]) is None:
             raise ControlError(f"'tmux' could not open the pane {pane['pane']} again.")
 

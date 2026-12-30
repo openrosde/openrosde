@@ -29,12 +29,12 @@ It needs nothing beyond Python 3.8, which every release of Ubuntu since 20.04 ho
 | `setup-machine` | Runs `SETUP-DEVEL-MACHINE.bash`, which asks for the password of `sudo` |
 | `restart-chrony` | Runs `RESTART-CHRONY-SERVICE.bash`, which asks for the password of `sudo` |
 | `bringup <host>` | Runs `BRINGUP-ROS-ROBOT.bash` with the host name or the IP address of the ROS master |
-| `start <launch>` | Starts a launch file in its pane, as local, or as remote with `--remote` |
+| `start <launch>` | Starts a launch file in its pane, as local, or as remote with `--remote`, and watches it for three seconds, so that one that fails at once is no success |
 | `stop <launch>` | Stops a launch file as `Ctrl+C` does, and waits for its end |
 | `restart <launch>` | Stops a launch file, and starts it again in the same mode |
 | `close` | Stops the launch files of the panes, closes the session, then ends the shells that it leaves in the container, apart from one that still runs a program |
 
-- `<launch>` is a pane, such as `robot.1` for the first pane of the tab `robot`, or the name of a launch file.
+- `<launch>` is a pane, such as `robot.1` for the first pane of the tab `robot`, or the name of a launch file, with or without its extension.
 - `--project <name>` names the Docker project, as the first argument of the scripts does, and is `$USER` by default, in lowercase and with a dash for a character that Docker refuses, such as a dot.
 - `--layout <name>` names the layout of `run` and of `list launches`, the simulation of the setup by default, such as `default-gazebo`.
 
@@ -111,7 +111,8 @@ A launch file starts without that question only when all of this holds:
 A setup whose pane files name no layout has the one layout `default`, which counts as no simulation.
 The refusal of a simulation names what runs beside it, such as the process of a launch file outside the sessions.
 `run --json` refuses to open a session while a launch file runs outside the sessions, since the session can replace its container.
-`stop` and `close` fail while a launch file of the session runs on without its pane, and give the command that stops it.
+`start`, `stop`, and `close` fail while the launch file that they are about runs on without its pane, also from an earlier session, and give the command that stops it.
+Every `rosbridge` takes the same port, so `status` warns when another one runs on this machine, since a program that connects there may reach another robot.
 A driver that runs without `roslaunch` or `ros2 launch` stays unseen, so look at the robot before you start a simulation on its computer.
 
 > [!IMPORTANT]
@@ -139,7 +140,7 @@ Every command except `enter`, `dashboard`, and `help` takes `--json`, and then p
 | --- | --- |
 | `observed_at` | When the state was read, in ISO 8601 |
 | `setup` | `name`, `platform`, and `extensions` |
-| `ros` | `version`, `distribution`, `domain_id`, `remote_hostname`, and `rosbridge` with its `port` and whether it is `open` |
+| `ros` | `version`, `distribution`, `domain_id`, `remote_hostname`, and `rosbridge` with its `port`, whether it is `open`, and `other_launches`, the process IDs of the launch files outside this session that run one |
 | `container` | `name`, `state`, `started_at`, `outdated` once an image newer than the container is built, and `simulators`, the process IDs of the servers of Gazebo in it |
 | `session` | `name`, `state`, `layout`, `started_at`, and `attached_clients` |
 | `panes` | One object per pane: `pane`, `window`, `kind`, `package`, `file`, `arguments`, `state`, `mode`, `run_count`, `started_at`, `ended_at`, `exit_code`, `dead_nodes`, the modes that `needs_person` lists, and `log` |

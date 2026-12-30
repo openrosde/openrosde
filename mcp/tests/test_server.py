@@ -28,7 +28,7 @@ layout_file = folder / "layout"
 layout = layout_file.read_text() if layout_file.exists() else None
 data, error, warnings = {}, None, []
 if arguments[0] == "status":
-    data = {"session": {"state": "open" if layout else "closed", "layout": layout}, "panes": []}
+    data = {"session": {"state": "open" if layout else "closed", "layout": layout}, "panes": [], "outside_launches": [4711] if (folder / "left-launch").exists() else []}
     warnings = [{"code": "example", "message": "An example."}]
 elif arguments[:2] == ["list", "layouts"]:
     data = {"layouts": ["default-gazebo", "default-realworld"], "simulation_layouts": ["default-gazebo"]}
@@ -40,6 +40,8 @@ elif arguments[0] == "run" and (layout_file.parent / "other-platform").exists():
     data, error = None, {"code": 5, "message": "The container 'user-ur5e-ros1-1' of another platform runs, so only a person may start 'turtlebot3-ros2' in its place."}
 elif arguments[0] == "run":
     layout_file.write_text(arguments[arguments.index("--layout") + 1])
+elif arguments[0] == "close" and not layout:
+    data, error = None, {"code": 1, "message": "The launch file 'rosbridge_server_default.launch' runs on without its pane."}
 elif arguments[0] == "close":
     layout_file.unlink()
 elif arguments[0] == "start" and arguments[1] == "user.1":
@@ -138,6 +140,13 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((await self.call("close_session"))[0])
         changes = [command[: command.index("--project")] for command in self.read_commands() if command[0] not in ("status", "list")]
         self.assertEqual(changes, [["run", "--layout", "default-gazebo"], ["start", "robot.1"], ["stop", "robot.1"], ["close"]])
+
+    async def test_names_a_launch_file_that_is_left_without_a_session(self):
+        self.assertEqual(await self.call("close_session"), (True, {"stopped": []}))
+        (self.folder / "left-launch").touch()
+        is_done, refusal = await self.call("close_session")
+        self.assertFalse(is_done)
+        self.assertIn("runs on without its pane", refusal)
 
     async def test_refuses_the_layout_of_a_real_robot(self):
         is_done, refusal = await self.call("start_session", layout="default-realworld")

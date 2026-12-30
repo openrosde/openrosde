@@ -144,7 +144,8 @@ def create_server(command, rosbridge, is_changing=False):
     @server.tool(annotations=STOPPING)
     async def close_session() -> dict[str, Any]:
         """Stop every launch file of the open simulation, then close its session."""
-        _, layout = await check_simulation("close it")
-        return await run("close", timeout=900) if layout else {"stopped": []}
+        status, layout = await check_simulation("close it")
+        # Without a session, 'close' still names a launch file that runs on from an earlier one.
+        return await run("close", timeout=900) if layout or status["outside_launches"] else {"stopped": []}
 
     return server

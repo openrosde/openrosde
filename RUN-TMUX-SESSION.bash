@@ -135,6 +135,14 @@ if [ -z "${OPENROSDE_FIRST_WINDOW_ID}" ]; then
   exit 1
 fi
 
+# Close the session again when this run is interrupted before all of its panes are there, since a later run would take it for a whole one.
+function openrosde-close-partial-session () {
+  tmux kill-session -t "=${OPENROSDE_TMUX_SESSION_NAME}" 2> /dev/null
+  echo "Error: This run was interrupted, so the 'tmux' session '${OPENROSDE_TMUX_SESSION_NAME}' does not open." >&2
+  exit 130
+}
+trap openrosde-close-partial-session HUP INT TERM
+
 ################################################################################
 
 # Prepare the folder where the panes record the state and the log of their launch files, which the container reaches through its mount of the repository, and remove the states of an earlier session.
@@ -272,6 +280,7 @@ done
 
 ################################################################################
 
-# Show the first window, which is the dashboard, and attach to the session.
+# Show the first window, which is the dashboard, and attach to the session, which is whole now.
+trap - HUP INT TERM
 tmux select-window -t "=${OPENROSDE_TMUX_SESSION_NAME}:^"
 openrosde-attach-tmux-session

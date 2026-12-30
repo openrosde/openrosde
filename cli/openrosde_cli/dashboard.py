@@ -150,14 +150,17 @@ def build_screen(state, warnings, style, width, height, selected=0, message=None
     lines = [*describe_header(state, style), rule]
     footer = [rule, join_line(style, width, [("warning", f" {question}")] if question else [("dim", " j/k select  Enter go  l local  r remote  s stop  a again  g log  Q close  ? help")])]
     room = height - len(lines) - len(footer)
+    notes = [("accent", f" {message}")] if message else []
+    notes += [("error" if warning["severity"] == "error" else "warning", f" ! {warning['message']}") for warning in warnings]
     if is_help:
         body = ["", *(f" {line}" for line in HELP_LINES)]
         body = [style.clip(line, width) for line in body][:room]
     elif state["session"]["state"] != "open":
-        body = ["", style.clip(f" No session runs for the project '{state['session']['name'].rpartition('-')[2]}'.", width), "", style.clip(" Open one with: bash ./RUN-TMUX-SESSION.bash [docker-project] [session-layout]", width)][:room]
+        body = ["", style.clip(f" No session runs for the project '{state['session']['name'].rpartition('-')[2]}'.", width), "", style.clip(" Open one with: bash ./RUN-TMUX-SESSION.bash [docker-project] [session-layout]", width)]
+        if notes:
+            body += ["", rule, *(join_line(style, width, [note]) for note in notes)]
+        body = body[:room]
     else:
-        notes = [("accent", f" {message}")] if message else []
-        notes += [("error" if warning["severity"] == "error" else "warning", f" ! {warning['message']}") for warning in warnings]
         note_count = min(len(notes), max(1, room - len(state["panes"]) - 2), 5)
         pane_room = max(1, room - 1 - (note_count + 1 if notes else 0))
         first = min(max(0, selected - pane_room + 1), max(0, len(state["panes"]) - pane_room))
@@ -227,12 +230,20 @@ class Dashboard:
         self.typed = b""
         self.state = self.warnings = None
 
+    def _get_selected_name(self):
+        """Return the name of the selected pane, or None without one."""
+        panes = self.state["panes"] if self.state else []
+        return panes[self.selected]["pane"] if panes else None
+
     def refresh(self):
+        selected_name = self._get_selected_name()
         session = self.reader.read_session()
         panes = self.reader.read_panes(session["layout"]) if session else []
-        self.state = build_state(self.settings, session, panes, self.probes["container"], self.probes["rosbridge"], self.probes["machine"], self.reader.outside_launches)
+        self.state = build_state(self.settings, session, panes, self.probes["container"], self.probes["rosbridge"], self.probes["machine"], self.reader)
         self.warnings = list_warnings(self.state)
-        self.selected = min(self.selected, max(0, len(panes) - 1))
+        # Stay on the same pane when another one before it opens or goes.
+        names = [pane["pane"] for pane in panes]
+        self.selected = names.index(selected_name) if selected_name in names else min(self.selected, max(0, len(panes) - 1))
         if self.publisher and session:
             self.publisher.publish(self.state)
 
@@ -301,13 +312,16 @@ class Dashboard:
                 typed += key
 
     def _run(self, action, success):
-        """Run an action, and say what came of it."""
+        """Run an action, say what came of it, and return whether it happened."""
         try:
             action()
             self.message = success
+            return True
         except ControlError as error:
             self.message = str(error)
-        self.refresh()
+            return False
+        finally:
+            self.refresh()
 
     def _start(self, pane, mode):
         if pane["state"] not in READY_STATES:
@@ -320,7 +334,7 @@ class Dashboard:
                 self.message = f"{pane['pane']} stays as it is."
                 return
             is_person_beside = True
-        self._run(lambda: self.control.start(pane["pane"], mode, is_person_beside), f"{pane['pane']} started as {mode}.")
+        self._run(lambda: self.control.start(pane["pane"], mode, is_person_beside, is_watched=False), f"{pane['pane']} started as {mode}.")
 
     def _go_to(self, pane):
         run_command("tmux", "select-window", "-t", f"={self.settings.session}:{pane['window']}")
@@ -353,7 +367,11 @@ class Dashboard:
         if key == "?":
             self.is_help = True
         if key in ("l", "r", "s", "a", "p", "Q"):  # Act on what the panes do now, not on what the screen shows.
+            selected_name = self._get_selected_name()
             self.refresh()
+            if key != "Q" and self._get_selected_name() != selected_name:  # Never act on the pane that took its place.
+                self.message = f"{selected_name} is gone, so nothing was done."
+                return True
         panes = self.state["panes"]
         if not panes:
             return True
@@ -367,8 +385,8 @@ class Dashboard:
             if self._ask(f"Stop {len(running)} launch files and close the session? Type 'yes':", "yes"):
                 self.message = "Stopping every launch file..."
                 self.draw()
-                self._run(self.control.close, "The session is closed.")
-                return self.publisher is None
+                # The tab closes with its session, but stays with the reason when the session does.
+                return not self._run(self.control.close, "The session is closed.") or self.publisher is None
         elif key in ("l", "r", "s", "a", "g", "p") and pane["kind"] != "launch":
             self.message = f"{pane['pane']} is a shell, so go to it with Enter."
         elif key in ("l", "r"):
@@ -385,9 +403,9 @@ class Dashboard:
             if pane["state"] in RUNNING_STATES:
                 self.message = f"Stopping {pane['pane']}..."
                 self.draw()
-                self._run(lambda: self.control.stop(pane["pane"]), None)
-                pane = self.state["panes"][self.selected]
-            if not self.message:
+                if self._run(lambda: self.control.stop(pane["pane"]), None):
+                    pane = next((now for now in self.state["panes"] if now["pane"] == pane["pane"]), None)
+            if pane and not self.message:
                 self._start(pane, pane["mode"] or "local")
         elif key == "g":
             log_path = self.settings.root_dir / pane["log"]

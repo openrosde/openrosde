@@ -109,6 +109,8 @@ def stop_launch(options, settings):
 
 
 def close_session(options, settings):
+    if not options.json and sys.stderr.isatty():
+        print(f"Stopping the launch files of the session '{settings.session}'...", file=sys.stderr)
     stopped = SessionControl(settings).close()
     if options.json:
         print_answer("close", {"session": settings.session, "stopped": stopped})
@@ -222,6 +224,13 @@ def main():
         else:
             print(f"Error: {error}", file=sys.stderr)
         return error.exit_code
+    except KeyboardInterrupt:
+        message = f"'openrosde {options.command}' was interrupted, so what it started or stopped may still run, which 'openrosde status' shows."
+        if options.json:
+            print_answer(options.command, error={"code": 130, "message": message})
+        else:
+            print(f"\nError: {message}", file=sys.stderr)
+        return 130
 
 
 if __name__ == "__main__":
