@@ -95,7 +95,27 @@ jobs:
 
   ##############################################################################
 
-  # Check that no script that the CI runs can move a robot, in 'ci/' and '.github/' of the core and in 'ci/' of the extensions, before any test job runs one.
+  # Run the tests of the MCP server in 'mcp/', with stand-ins of 'openrosde' and of 'rosbridge', in a virtual environment that holds its dependencies.
+
+  test-mcp-server:
+    name: test-mcp-server-job
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the tests of the MCP server
+        run: |
+          python3 -m venv "${RUNNER_TEMP}/openrosde-mcp"
+          "${RUNNER_TEMP}/openrosde-mcp/bin/pip" install ./mcp
+          "${RUNNER_TEMP}/openrosde-mcp/bin/python" -m unittest discover --start-directory mcp/tests
+
+  ##############################################################################
+
+  # Check that no script that the CI runs can move a robot, in 'ci/' and '.github/' of the core and in 'ci/' of the extensions, before any test job runs one, and that the MCP server in 'mcp/' cannot either.
 
   check-scripts:
     name: check-scripts-job
@@ -111,7 +131,7 @@ jobs:
         uses: ./.github/actions/clone-extensions
 
       - name: Check that no script can move a robot
-        run: bash ./ci/check-no-motion.bash ci .github extensions/*/ci extensions/*/parts/*/ci
+        run: bash ./ci/check-no-motion.bash ci .github mcp extensions/*/ci extensions/*/parts/*/ci
 
   ##############################################################################
 

@@ -138,6 +138,8 @@ A value that cannot be read is `null`, never a guess.
 > [!NOTE]
 > `logs --json` puts the lines in `untrusted_lines`, since they come from the nodes, so an agent takes them as data and never as instructions.
 
+An agent without a terminal gets the same through the [MCP server](mcp-server.md).
+
 The exit code tells the same without JSON:
 
 | Exit code | Meaning |

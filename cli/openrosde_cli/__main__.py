@@ -8,7 +8,7 @@ import sys
 from .control import ControlError, SessionControl
 from .dashboard import Dashboard
 from .doctor import run_checks
-from .state import STATE_MARKS, Settings, list_warnings, read_state
+from .state import STATE_MARKS, Settings, is_simulation, list_warnings, read_state
 
 SCHEMA_VERSION = 1
 CONTROL_PATTERN = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-_])|[\x00-\x08\x0b-\x1f\x7f]")
@@ -142,7 +142,10 @@ def print_list(options, settings):
     else:
         data = lines
     if options.json:
-        print_answer("list", {options.kind: data})
+        answer = {options.kind: data}
+        if options.kind == "layouts":
+            answer["simulation_layouts"] = [layout for layout in data if is_simulation(layout)]
+        print_answer("list", answer)
     else:
         print("\n".join(lines))
     return 0

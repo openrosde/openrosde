@@ -306,7 +306,7 @@ The workflows of `.github/workflows/` run the scripts of `ci/`, and keep the nam
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
-| `checks.yml` | Every pull request, forks included, and every run of `ci.yml` | ShellCheck, actionlint, the test suites of `tests/`, `check-scripts-job`, and `generate-pipeline-job`, with no secret |
+| `checks.yml` | Every pull request, forks included, and every run of `ci.yml` | ShellCheck, actionlint, the test suites of `tests/`, `test-mcp-server-job`, `check-scripts-job`, and `generate-pipeline-job`, with no secret |
 | `ci.yml` | Every push to `dev` or `main` and every release tag `vX.Y.Z` of `openrosde/openrosde` that changes something that goes into an image or a workspace | The image jobs, `check-mesh-glbs-job`, one test job per setup and for the core alone, and `publish-images-job` |
 | `extension.yml` | The workflow of an extension that calls it | `check-scripts-job`, `check-mesh-glbs-job`, and the test jobs of the setups that activate the extension |
 

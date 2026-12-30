@@ -113,6 +113,8 @@ openrosde-test-run bash ./openrosde switch absent --json
 openrosde-test-check "answers a failed script in JSON" "1" "${OPENROSDE_TEST_EXIT_CODE}"
 openrosde-test-run bash ./openrosde list layouts
 openrosde-test-check "lists the layouts" "$(printf '%s\n' default-gazebo default-realworld)" "${OPENROSDE_TEST_OUTPUT}"
+openrosde-test-run bash ./openrosde list layouts --json
+openrosde-test-check "names the layouts that run in simulation in JSON" "['default-gazebo']" "$(openrosde-test-print-json "answer['data']['simulation_layouts']")"
 openrosde-test-run bash ./openrosde list launches --layout default-realworld
 openrosde-test-check "lists the launch files of a layout with their panes" "robot.1    rover_launch:rover_bringup_default_realworld.launch" "$(echo "${OPENROSDE_TEST_OUTPUT}" | head -n 1)"
 openrosde-test-run bash ./openrosde list launches --layout nowhere
