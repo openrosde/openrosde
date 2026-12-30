@@ -91,6 +91,7 @@ ROS 2 has no master, so the shell of the container sets the domain and the disco
 - `local_mode` keeps the discovery on this machine, with `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`, the default when `OPENROSDE_ROS_REMOTE_HOSTNAME` is `localhost`.
 - `remote_mode` extends it to the local network, with `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET` and the robot as a static peer in `ROS_STATIC_PEERS`, from `OPENROSDE_ROS_REMOTE_HOSTNAME`.
 - `ROS_DOMAIN_ID` comes from `OPENROSDE_ROS2_DOMAIN_ID`, `0` by default, which the robot must share.
+- On a machine without a screen, such as over SSH, where `DISPLAY` is empty, the simulations of ROS 2 open no window and render the cameras all the same, while RViz and rqt fail in their panes.
 - `GZ_PARTITION` comes from `OPENROSDE_GZ_PARTITION`, or from the names of the machine and of the Docker project when it is empty, so that two simulations on one network never mix their clocks and their robots.
 
 `rosbridge` on ROS 2 answers a service call with an error after 5 seconds, although the service goes on, while on ROS 1 it waits for the answer.
@@ -149,6 +150,6 @@ ros2 launch openrosde_launch goal_watchdog_default.launch.xml
 
 - No FlexBE App is released for ROS 2 Lyrical, so ROS 2 takes the [FlexBE WebUI](https://github.com/FlexBE/flexbe_webui), its successor, built from the submodule `ros2/openrosde_colcon_ws/src/flexbe_webui` with the dependencies that the image installs, and started by the first pane of the window `tools` with `openrosde_launch:flexbe_webui_default.launch.xml`.
 - The generic states of FlexBE for ROS 2 come from the submodule `ros2/openrosde_colcon_ws/src/flexbe_generic_states`, whose `MoveBaseState` raises `NotImplementedError` and which has no `SrdfStateToMoveit`, so `openrosde_flexbe_states` of `ros2/openrosde_colcon_ws/` provides `NavigateToPoseState` for Nav2 and `SrdfStateToMoveit` for MoveIt, and [its README](../ros2/openrosde_colcon_ws/src/openrosde_flexbe_states/README.md) gives the steps that bring a behavior of ROS 1 to ROS 2.
-- The WebUI opens in a desktop window, or, with `headless:=true`, in any browser at `http://127.0.0.1:8000`, whose address and port the arguments `host` and `port` change.
+- The WebUI opens in a desktop window, or, with `headless:=true` or on a machine without a screen, in any browser at `http://127.0.0.1:8000`, whose address and port the arguments `host` and `port` change.
 - The platforms on ROS 2 are `turtlebot3-ros2` of `openrosde-platform-turtlebot3`, `ur5e-ros2` of `openrosde-platform-ur5e`, `kachaka-ros2` of `openrosde-platform-kachaka`, and `reachy-mini-ros2` of `openrosde-platform-reachy-mini`, while the other canonical platforms run on ROS 1.
 - The images of `kachaka-ros2` and `reachy-mini-ros2` are published nowhere yet, so `bash ./BUILD-DOCKER-IMAGE.bash` builds them locally.
