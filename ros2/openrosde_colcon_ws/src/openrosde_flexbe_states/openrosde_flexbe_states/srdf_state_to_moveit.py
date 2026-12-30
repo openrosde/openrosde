@@ -21,6 +21,7 @@ class SrdfStateToMoveit(EventState):
     -- action_topic   string    Action of MoveIt that takes the goal.
     -- robot_name     string    Name of the robot in the SRDF, or an empty string for any.
     -- srdf_topic     string    Topic on which MoveIt publishes the SRDF.
+    -- speed_scaling  float     Part of the top speed and acceleration of the joints to move at, above 0 and up to 1.
 
     #> config_name    string    Name of the pose.
     #> move_group     string    Group of joints that moved.
@@ -45,7 +46,7 @@ class SrdfStateToMoveit(EventState):
     PLANNING_TIME = 5.0
     JOINT_TOLERANCE = 0.001
 
-    def __init__(self, config_name, move_group='', action_topic='/move_group', robot_name='', srdf_topic='/robot_description_semantic'):
+    def __init__(self, config_name, move_group='', action_topic='/move_group', robot_name='', srdf_topic='/robot_description_semantic', speed_scaling=1.0):
         super().__init__(outcomes=['reached', 'planning_failed', 'control_failed', 'param_error'],
                          output_keys=['config_name', 'move_group', 'robot_name', 'action_topic', 'joint_values', 'joint_names'])
         self._config_name = config_name
@@ -53,6 +54,10 @@ class SrdfStateToMoveit(EventState):
         self._action_topic = action_topic
         self._robot_name = robot_name
         self._srdf_topic = srdf_topic
+        # MoveIt takes 0 and any value out of range as the top speed, so refuse them.
+        if not 0.0 < speed_scaling <= 1.0:
+            raise ValueError("The 'speed_scaling' of '%s' is %s, which is not above 0 and up to 1." % (config_name, speed_scaling))
+        self._speed_scaling = float(speed_scaling)
         self._enter_time = 0.0
         self._is_sent = False
         self._client = ProxyActionClient({self._action_topic: MoveGroup})
@@ -102,9 +107,9 @@ class SrdfStateToMoveit(EventState):
         goal.request.group_name = move_group
         goal.request.allowed_planning_time = self.PLANNING_TIME
         goal.request.num_planning_attempts = 1
-        # Move at the limits of the joints that MoveIt knows, as the state of ROS 1 does.
-        goal.request.max_velocity_scaling_factor = 1.0
-        goal.request.max_acceleration_scaling_factor = 1.0
+        # Move by default at the limits of the joints that MoveIt knows, as the state of ROS 1 does.
+        goal.request.max_velocity_scaling_factor = self._speed_scaling
+        goal.request.max_acceleration_scaling_factor = self._speed_scaling
         goal.request.goal_constraints.append(Constraints(joint_constraints=[
             JointConstraint(joint_name=name, position=position, tolerance_above=self.JOINT_TOLERANCE, tolerance_below=self.JOINT_TOLERANCE, weight=1.0)
             for name, position in joints.items()]))

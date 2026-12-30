@@ -24,6 +24,14 @@ It needs `nav2_msgs`, which the images of the mobile robots hold.
 `SrdfStateToMoveit` of `srdf_state_to_moveit` moves an arm to a pose that its SRDF names, with the arguments, the output keys, and the outcomes `reached`, `planning_failed`, `control_failed`, and `param_error` of the state of the same name on ROS 1.
 It reads the SRDF from the topic `/robot_description_semantic` when the state starts, for which `move_group` needs the parameter `publish_robot_description_semantic`, so a behavior may load before MoveIt runs.
 
+Its argument `speed_scaling`, which the state of ROS 1 lacks, slows the arm down to a part of the top speed and acceleration that MoveIt knows for its joints:
+
+```python
+SrdfStateToMoveit(config_name='home', move_group='manipulator', speed_scaling=0.1)
+```
+
+It is `1.0` by default, the top speed, as on ROS 1.
+
 ## Porting Steps
 
 To bring a behavior of ROS 1 to ROS 2:

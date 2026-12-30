@@ -96,6 +96,10 @@ ROS 2 has no master, so the shell of the container sets the domain and the disco
 > [!IMPORTANT]
 > The nodes of the robot must run the same middleware as the container, Fast DDS by default, in the same domain, and a ROS 2 distribution whose messages match those of Lyrical.
 
+> [!WARNING]
+> A simulation and its real robot share the names of their topics and actions, so what you start for one drives the other wherever both are in one domain and within reach.
+> Start the launch files of a simulation with `l`, which keeps them on this machine, and only while no driver of a real robot runs on it.
+
 ## 🧱 Colcon Workspaces
 
 - `openrosde-reset-ros-workspaces` updates `rosdep` for Lyrical, removes the `build/`, `install/`, and `log/` spaces of every colcon workspace, then builds them all in order, and `openrosde-build-ros-workspaces` builds them again.
