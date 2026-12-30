@@ -104,6 +104,7 @@ A launch file starts without that question only when all of this holds:
 - The launch file starts as local, which keeps its nodes on this machine.
 - Its name does not say `realworld`.
 - Its pane opened outside the tab `user`, whose launch file can hold anything.
+- No launch file that needed the question runs in the same session.
 - No other `tmux` session of the same user on this machine has a layout that can reach a real robot.
 - No launch file runs on this machine outside the sessions, such as one from a shell, one of another user, or one that `tmux kill-session` left in the container.
 

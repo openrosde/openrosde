@@ -113,6 +113,10 @@ class SessionControl:
             raise ControlError(f"{pane['pane']} did not stop within {STOP_TIMEOUT} seconds.")
         return stopped
 
+    def is_interrupted(self, pane):
+        """Tell whether the run of a pane got 'Ctrl+C' from here and runs on, such as a driver that hangs without a line in its log."""
+        return pane["state"] in RUNNING_STATES and self._get_run(pane) in self.interrupted_runs
+
     def _interrupt(self, pane):
         """Press 'Ctrl+C' in a pane, once for each run of its launch file."""
         if self._get_run(pane) not in self.interrupted_runs:

@@ -373,7 +373,7 @@ class Dashboard:
         elif key in ("l", "r"):
             self._start(pane, {"l": "local", "r": "remote"}[key])
         elif key == "s":
-            if pane["state"] == "stopping":
+            if pane["state"] == "stopping" or self.control.is_interrupted(pane):
                 if self._ask(f"{pane['pane']} seems to stop already. Type 'yes' to press Ctrl+C once more:", "yes"):
                     self._run(lambda: self.control.stop(pane["pane"], wait=False, is_key_repeated=True), f"{pane['pane']} got Ctrl+C once more.")
             elif pane["state"] in RUNNING_STATES:

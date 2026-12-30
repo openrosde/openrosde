@@ -203,7 +203,7 @@ def is_launch_command(arguments):
 def find_outside_launches(pane_processes):
     """Return the process IDs of the launch files that run on this machine outside the panes given by the process IDs of their scripts.
 
-    Such a launch file may drive a real robot unseen, as one that 'tmux kill-session' left in the container, one from a shell, or one of another user.
+    Such a launch file may drive a real robot unseen, as one that 'tmux kill-session' left in the container, one from a shell, the shell of a pane included, or one of another user.
     The containers share their processes with the host, and a machine without '/proc', such as a Mac, shows none.
     """
     def is_in_pane(process_id):
@@ -242,7 +242,9 @@ class SessionReader:
         output = run_command("tmux", "list-sessions", "-F", "#{session_name}|#{session_created}|#{session_attached}|#{@openrosde-layout}|#{session_path}")
         rows = {row[0]: row[1:] for row in (line.split("|", 4) for line in (output or "").splitlines()) if len(row) == 5}
         pane_files = [read_pane_file(path) for name, row in rows.items() for path in Path(row[3], ".openrosde", "sessions", name, "panes").glob("*.json")]
-        self.outside_launches = find_outside_launches({written["process_id"] for written in pane_files if written and is_process_alive(written["process_id"], written["process_start"])})
+        # A pane that runs no launch file of its own may hold a shell with one, which counts as outside.
+        self.outside_launches = find_outside_launches({
+            written["process_id"] for written in pane_files if written and written["state"] == "running" and is_process_alive(written["process_id"], written["process_start"])})
         # A session of OpenRoSDE without a layout, such as one that still opens, may drive a real robot too.
         self.is_robot_session_open = any(not is_simulation(row[2]) for name, row in rows.items() if name != self.settings.session and (row[2] or name.startswith("openrosde-")))
         if not rows.get(self.settings.session, ("", "", ""))[2]:
@@ -257,7 +259,13 @@ class SessionReader:
             "#{window_index}|#{pane_index}|#{pane_id}|#{pane_dead}|#{window_name}|#{@openrosde-pane}|#{@openrosde-launch}")
         rows = [line.split("|", 6) for line in (output or "").splitlines()]
         rows = sorted((row for row in rows if len(row) == 7 and row[5]), key=lambda row: (int(row[0]), int(row[1])))
-        return [self._read_pane(layout, *row[2:]) for row in rows]
+        panes = [self._read_pane(layout, *row[2:]) for row in rows]
+        # A launch file that needed a person may drive a real robot, on the same ROS master or domain as every other pane.
+        launches = [pane for pane in panes if pane["kind"] == "launch"]
+        if any(pane["state"] in RUNNING_STATES and pane["mode"] in pane["needs_person"] for pane in launches):
+            for pane in launches:
+                pane["needs_person"] = ["local", "remote"]
+        return panes
 
     def _read_pane(self, layout, tmux_pane, dead, window, name, launch):
         pane = {"pane": name, "window": window, "tmux_pane": tmux_pane, "kind": launch if launch in ("shell", "host") else "launch"}

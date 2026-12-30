@@ -47,10 +47,12 @@ esac
 EOF_STUB
 
 # Replace 'roslaunch' with a stand-in that prints the lines of its nodes: one that runs until 'Ctrl+C', one that loses a node, and one that fails.
+# With the file 'silent-launch', it hangs after the first 'Ctrl+C' without a line, and ends with the second.
 cat > "${OPENROSDE_TEST_STUB_DIR}/roslaunch" <<'EOF_STUB'
 #!/bin/bash
 echo "roslaunch $*" >> "${OPENROSDE_TEST_COMMAND_LOG}"
 trap 'echo "[driver-1] killing on exit"; exit 0' INT
+[ ! -f "${OPENROSDE_TEST_COMMAND_LOG%/*}/silent-launch" ] || trap 'trap "exit 0" INT' INT
 echo $'\e[1mprocess[driver-1]: started with pid [101]\e[0m'
 echo "Press ^C to quit."
 echo "To quit, press ^C"
@@ -215,6 +217,25 @@ openrosde-test-check "refuses it too once a person has renamed the window" "5" "
 tmux rename-window -t "=openrosde-rover-test:mine" user
 openrosde-test-check "leaves both at their prompt" "$(printf '%s\n' "robot.1 finished local" "user.1 waiting None")" "$(openrosde-test-print-states | grep -e '^robot.1' -e '^user.1')"
 
+# Refuse a start beside a launch file of the same session that a person started, since it may drive a real robot.
+tmux send-keys -t "=openrosde-rover-test:user.1" l
+openrosde-test-wait-for-text "user.1 running" openrosde-test-print-states > /dev/null
+openrosde-test-run bash ./openrosde start robot.1 --project test
+openrosde-test-check "refuses a start beside the running launch file of the user" "5 robot.1 finished local" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-states | grep '^robot.1')"
+openrosde-test-run bash ./openrosde stop user.1 --project test
+
+# Refuse a start beside a launch file in the shell of a pane, which the state of that pane does not show.
+tmux send-keys -t "=openrosde-rover-test:tools.2" c
+openrosde-test-wait-for-text "tools.2 shell" openrosde-test-print-states > /dev/null
+tmux send-keys -t "=openrosde-rover-test:tools.2" "bash ${OPENROSDE_TEST_STUB_DIR}/roslaunch rover_launch rover_bringup_default_realworld.launch" Enter
+openrosde-test-wait-for-text "To quit, press" tmux capture-pane -p -t "=openrosde-rover-test:tools.2" > /dev/null
+openrosde-test-run bash ./openrosde start robot.1 --project test
+openrosde-test-check "refuses a start beside a launch file in the shell of a pane" "5 robot.1 finished local" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-states | grep '^robot.1')"
+tmux send-keys -t "=openrosde-rover-test:tools.2" C-c
+command -p sleep 0.5
+tmux send-keys -t "=openrosde-rover-test:tools.2" "exit" Enter
+openrosde-test-wait-for-text "tools.2 waiting" openrosde-test-print-states > /dev/null
+
 # Refuse a start beside a launch file that no session shows, such as the driver of a robot that runs on after 'tmux kill-session'.
 bash "${OPENROSDE_TEST_STUB_DIR}/roslaunch" rover_launch rover_bringup_default_realworld.launch > /dev/null 2>&1 &
 OPENROSDE_TEST_LAUNCH_ID=$!
@@ -265,6 +286,16 @@ tmux send-keys -t "=openrosde-rover-test:0" l
 openrosde-test-wait-for-text "robot.1 running" openrosde-test-print-states > /dev/null
 tmux send-keys -t "=openrosde-rover-test:0" s
 openrosde-test-check "stops the first run of a pane that opened again, like the first run before" "robot.1 finished local" "$(openrosde-test-wait-for-text "robot.1 finished" openrosde-test-print-states | grep '^robot.1')"
+touch "${OPENROSDE_TEST_WORK_DIR}/silent-launch"
+tmux send-keys -t "=openrosde-rover-test:0" l
+openrosde-test-wait-for-text "robot.1 running" openrosde-test-print-states > /dev/null
+rm "${OPENROSDE_TEST_WORK_DIR}/silent-launch"
+tmux send-keys -t "=openrosde-rover-test:0" s
+openrosde-test-wait-for-text "robot.1 stops." tmux capture-pane -p -t "=openrosde-rover-test:0" > /dev/null
+tmux send-keys -t "=openrosde-rover-test:0" s
+openrosde-test-check-contains "asks before a second Ctrl+C for a launch file that hangs after the first one without a line" "Type 'yes' to press Ctrl+C once more" "$(openrosde-test-wait-for-text "once more" tmux capture-pane -p -t "=openrosde-rover-test:0")"
+tmux send-keys -t "=openrosde-rover-test:0" yes Enter
+openrosde-test-check "stops it with the second one" "robot.1 finished local" "$(openrosde-test-wait-for-text "robot.1 finished" openrosde-test-print-states | grep '^robot.1')"
 tmux send-keys -t "=openrosde-rover-test:0" r
 openrosde-test-check-contains "asks for a person before a start as remote" "Type 'yes' if a person is beside it" "$(openrosde-test-wait-for-text "Type 'yes'" tmux capture-pane -p -t "=openrosde-rover-test:0")"
 tmux send-keys -t "=openrosde-rover-test:0" y Enter
