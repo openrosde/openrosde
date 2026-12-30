@@ -137,6 +137,11 @@ if [ -n "${OPENROSDE_PANE_STATE_FILE}" ]; then
   OPENROSDE_DOCKER_EXEC_OPTIONS+=(--env "OPENROSDE_PANE_STATE_FILE=${OPENROSDE_CONTAINER_ROOT_DIR}/${OPENROSDE_PANE_STATE_FILE}")
 fi
 
+# Name the 'tmux' session in the environment of every shell that a pane opens, which tells 'docker/openrosde-base/scripts/end-session-shells.bash' the shells that the session leaves when it closes.
+if [ -n "${TMUX}" ]; then
+  OPENROSDE_DOCKER_EXEC_OPTIONS+=(--env "OPENROSDE_PANE_SESSION=$(tmux display-message -p -t "${TMUX_PANE}" '#{session_name}')")
+fi
+
 ################################################################################
 
 # Enter the Docker container with a Bash shell (with or without preloading a custom [ros-launch] file).

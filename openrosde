@@ -288,6 +288,12 @@ case "${OPENROSDE_COMMAND_NAME}" in
     fi
     ;;
   *)
+    # Name the images of the extensions in the order in which 'scripts/build-extension-layers.bash' builds them, since a list does not reach Python in the environment.
+    OPENROSDE_EXTENSION_IMAGES=""
+    for OPENROSDE_EXTENSION_DOCKERFILE in "${OPENROSDE_EXTENSION_DOCKERFILES[@]}"; do
+      OPENROSDE_EXTENSION_IMAGES+=" ${OPENROSDE_LOCAL_IMAGE_PREFIX}/$(basename "$(dirname "${OPENROSDE_EXTENSION_DOCKERFILE}")" | tr '[:upper:]' '[:lower:]'):latest"
+    done
+    export OPENROSDE_EXTENSION_IMAGES
     openrosde-run-python "${OPENROSDE_COMMAND_NAME}" "${OPENROSDE_COMMAND_ARGS[@]}"
     ;;
 esac

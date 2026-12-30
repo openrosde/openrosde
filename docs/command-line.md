@@ -32,7 +32,7 @@ It needs nothing beyond Python 3.8, which every release of Ubuntu since 20.04 ho
 | `start <launch>` | Starts a launch file in its pane, as local, or as remote with `--remote` |
 | `stop <launch>` | Stops a launch file as `Ctrl+C` does, and waits for its end |
 | `restart <launch>` | Stops a launch file, and starts it again in the same mode |
-| `close` | Stops the launch files of the panes, then closes the session |
+| `close` | Stops the launch files of the panes, closes the session, then ends the shells that it leaves in the container, apart from one that still runs a program |
 
 - `<launch>` is a pane, such as `robot.1` for the first pane of the tab `robot`, or the name of a launch file.
 - `--project <name>` names the Docker project, as the first argument of the scripts does, and is `$USER` by default, in lowercase and with a dash for a character that Docker refuses, such as a dot.
@@ -139,7 +139,7 @@ Every command except `enter`, `dashboard`, and `help` takes `--json`, and then p
 | `observed_at` | When the state was read, in ISO 8601 |
 | `setup` | `name`, `platform`, and `extensions` |
 | `ros` | `version`, `distribution`, `domain_id`, `remote_hostname`, and `rosbridge` with its `port` and whether it is `open` |
-| `container` | `name`, `state`, `started_at`, and `outdated` once an image newer than the container is built |
+| `container` | `name`, `state`, `started_at`, `outdated` once an image newer than the container is built, and `simulators`, the process IDs of the servers of Gazebo in it |
 | `session` | `name`, `state`, `layout`, `started_at`, and `attached_clients` |
 | `panes` | One object per pane: `pane`, `window`, `kind`, `package`, `file`, `arguments`, `state`, `mode`, `run_count`, `started_at`, `ended_at`, `exit_code`, `dead_nodes`, the modes that `needs_person` lists, and `log` |
 | `outside_launches` | The process IDs of the launch files that run on this machine outside the sessions |

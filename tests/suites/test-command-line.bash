@@ -27,9 +27,10 @@ cat > "${OPENROSDE_TEST_STUB_DIR}/docker" <<'EOF_STUB'
 #!/bin/bash
 echo "docker $*" >> "${OPENROSDE_TEST_COMMAND_LOG}"
 case "$1 $2" in
+  "info "*) echo "29.0.0" ;;
   "ps "*) echo "openrosde-rover-test-1" ;;
-  "inspect --format") if [ "$3" = "{{.State.Running}}" ]; then echo true; else echo "running|2026-10-12T00:00:00Z|sha256:one"; fi ;;
-  "image inspect") echo "sha256:one" ;;
+  "inspect --format") if [ "$3" = "{{.State.Running}}" ]; then echo true; else echo "running|2026-10-12T00:00:00Z|sha256:one|$(cat "${OPENROSDE_TEST_COMMAND_LOG%/*}/container-id" 2> /dev/null)"; fi ;;
+  "image inspect") if [ "${5##*/}" = "lamp-devel:latest" ] && [ -f "${OPENROSDE_TEST_COMMAND_LOG%/*}/old-image" ]; then echo "sha256:two"; else echo "sha256:one"; fi ;;
   "compose "*) [ ! -f "${OPENROSDE_TEST_COMMAND_LOG%/*}/slow-container" ] || command -p sleep 1 ;;
   "exec "*)
     shift
@@ -386,6 +387,39 @@ openrosde-test-check "takes only the layouts named after a simulator for a simul
 openrosde-test-check "takes the same layouts for a simulation in the command" \
   "default-gazebo lab-gazebo default-mujoco default-simulation" \
   "$(PYTHONPATH="${OPENROSDE_TEST_ROOT_DIR}/cli" python3 -c "import sys; from openrosde_cli.state import is_simulation; print(*filter(is_simulation, sys.argv[1:]))" ${OPENROSDE_TEST_LAYOUT_NAMES})"
+
+################################################################################
+
+# Check that the doctor names an extension that is not cloned, and one whose layer the image lacks since it was added after the build.
+openrosde-test-create-extension openrosde-device-lamp
+openrosde-test-write-file extensions/openrosde-device-lamp/docker/lamp-devel/Dockerfile "FROM scratch"
+echo 'OPENROSDE_ROBOT_EXTENSIONS="openrosde-device-lamp openrosde-device-absent"' >> "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"
+openrosde-test-run bash -c "bash ./openrosde doctor --project test --json 2> /dev/null"
+openrosde-test-check "names an extension that is not cloned, with the command that clones it" "4 ok error bash ./SWITCH-ROBOT-SETUP.bash rover" \
+  "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-json "' '.join([check['state'] for check in answer['data']['checks'] if check['name'] == 'extension'] + [check['fix'] for check in answer['data']['checks'] if check['name'] == 'extension' and check['fix']])")"
+openrosde-test-check "finds the layer of an extension in the image" "ok" "$(openrosde-test-print-json "[check['state'] for check in answer['data']['checks'] if check['name'] == 'extension_image'][0]")"
+touch "${OPENROSDE_TEST_COMMAND_LOG%/*}/old-image"
+openrosde-test-run bash -c "bash ./openrosde doctor --project test --json 2> /dev/null"
+openrosde-test-check "names an extension whose layer the image lacks" "warning bash ./BUILD-DOCKER-IMAGE.bash" "$(openrosde-test-print-json "[check['state'] + ' ' + check['fix'] for check in answer['data']['checks'] if check['name'] == 'extension_image'][0]")"
+
+################################################################################
+
+# Check that the end of a session ends its idle shells in the container alone, and leaves a shell that runs a program, or that belongs to another session.
+mkfifo "${OPENROSDE_TEST_WORK_DIR}/keys"
+exec 7<> "${OPENROSDE_TEST_WORK_DIR}/keys"
+OPENROSDE_PANE_SESSION=openrosde-rover-test bash -c "read; true" <&7 2> /dev/null &
+OPENROSDE_TEST_IDLE_ID=$!
+OPENROSDE_PANE_SESSION=openrosde-rover-test bash -c "command -p sleep 30; true" 2> /dev/null &
+OPENROSDE_TEST_BUSY_ID=$!
+OPENROSDE_PANE_SESSION=openrosde-rover-other bash -c "read; true" <&7 2> /dev/null &
+OPENROSDE_TEST_OTHER_ID=$!
+command -p sleep 0.5
+openrosde-test-run bash ./docker/openrosde-base/scripts/end-session-shells.bash openrosde-rover-test
+command -p sleep 0.5
+openrosde-test-check "ends the idle shells of a closed session alone" "0 busy other" \
+  "${OPENROSDE_TEST_EXIT_CODE}$(kill -0 "${OPENROSDE_TEST_IDLE_ID}" 2> /dev/null && echo " idle")$(kill -0 "${OPENROSDE_TEST_BUSY_ID}" 2> /dev/null && echo " busy")$(kill -0 "${OPENROSDE_TEST_OTHER_ID}" 2> /dev/null && echo " other")"
+kill "${OPENROSDE_TEST_BUSY_ID}" "${OPENROSDE_TEST_OTHER_ID}" 2> /dev/null
+exec 7>&-
 
 ################################################################################
 

@@ -157,5 +157,8 @@ class SessionControl:
             self.stop(name, wait=False)
         for name in running[1:] + running[:1]:
             self.stop(name)
+        # The shells of the panes would stay in the container, since the end of 'docker exec' does not end them, so end them while the dashboard, whose tab closes with the session, can still do it.
+        script = "docker/openrosde-base/scripts/end-session-shells.bash"
+        run_command("docker", "exec", self.settings.container, "bash", "-c", f'exec bash "${{OPENROSDE_CONTAINER_ROOT_DIR}}/{script}" "$1"', "bash", self.settings.session, timeout=10)
         subprocess.run(["tmux", "kill-session", "-t", f"={self.settings.session}"], stdin=subprocess.DEVNULL, check=False)
         return running

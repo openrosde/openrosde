@@ -220,7 +220,7 @@ class Dashboard:
         self.control = SessionControl(settings)
         self.publisher = TmuxPublisher(settings, self.style) if is_publishing else None
         self.machine_reader = MachineReader()
-        self.probes = {"container": {"name": settings.container, "state": "unknown", "started_at": None, "outdated": None}, "rosbridge": None, "machine": self.machine_reader.read()}
+        self.probes = {"container": {"name": settings.container, "state": "unknown", "started_at": None, "outdated": None, "simulators": []}, "rosbridge": None, "machine": self.machine_reader.read()}
         self.selected = 0
         self.message = None
         self.is_help = False

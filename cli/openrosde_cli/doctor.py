@@ -19,6 +19,11 @@ def run_checks(settings):
 
     add("platform", "ok", f"The setup '{settings.setup}' runs the platform '{settings.platform}' on ROS {settings.ros_version}.")
 
+    # The folders of the extensions, or of their parts, which a setup clones when somebody switches to it.
+    for extension in settings.extensions:
+        is_cloned = (settings.root_dir / "extensions" / extension).is_dir() or any(settings.root_dir.glob(f"extensions/*/parts/{extension}"))
+        add("extension", "ok" if is_cloned else "error", f"The extension '{extension}' is {'cloned' if is_cloned else 'missing'}.", None if is_cloned else f"bash ./SWITCH-ROBOT-SETUP.bash {settings.setup}")
+
     # Docker, its plugin Compose, and the image of the user overlay.
     if not shutil.which("docker"):
         add("docker", "error", "Docker is not installed.", "https://docs.docker.com/engine/install/")
@@ -31,11 +36,16 @@ def run_checks(settings):
             None if compose_version else "https://docs.docker.com/compose/install/linux/")
         is_built = bool(run_command("docker", "image", "inspect", "--format", "{{.Id}}", settings.image))
         add("image", "ok" if is_built else "warning", f"The image '{settings.image}' is {'built' if is_built else 'not built yet'}.", None if is_built else "bash ./BUILD-DOCKER-IMAGE.bash")
+        # An image starts with the layers of its parent, so follow the images of the extensions up to the one of the user, which misses an extension that was added since its build.
+        layers = [(run_command("docker", "image", "inspect", "--format", '{{join .RootFS.Layers " "}}', image) or "").split() for image in (*settings.extension_images, settings.image)] if is_built else []
+        for image, parent_layers, child_layers in zip(settings.extension_images, layers, layers[1:]):
+            is_held = bool(parent_layers) and child_layers[:len(parent_layers)] == parent_layers
+            add("extension_image", "ok" if is_held else "warning", f"The image '{settings.image}' {'holds' if is_held else 'does not hold'} the layer '{image}'.", None if is_held else "bash ./BUILD-DOCKER-IMAGE.bash")
 
     # The tools of the entry scripts.
-    for tool, purpose, severity in (("git", "every script", "error"), ("tmux", "RUN-TMUX-SESSION.bash", "error"), ("xhost", "the windows of the container", "warning"), ("vcs", "a setup that clones its extensions", "warning")):
+    for tool, purpose, severity in (("git", "every script", "error"), ("tmux", "RUN-TMUX-SESSION.bash", "error"), ("xhost", "the windows of the container", "warning"), ("avahi-resolve", "a robot whose host name ends with '.local'", "warning"), ("vcs", "a setup that clones its extensions", "warning")):
         is_found = bool(shutil.which(tool))
-        package = {"xhost": "x11-xserver-utils", "vcs": "vcstool"}.get(tool, tool)
+        package = {"xhost": "x11-xserver-utils", "vcs": "vcstool", "avahi-resolve": "avahi-utils"}.get(tool, tool)
         add(tool, "ok" if is_found else severity, f"'{tool}' is {'installed' if is_found else 'missing'}, for {purpose}.", None if is_found else f"sudo apt-get install {package}")
     add("python3", "ok" if sys.version_info >= (3, 8) else "error", f"Python {sys.version.split()[0]} runs the dashboard.")
 

@@ -41,6 +41,7 @@ ESCAPE_PATTERN = re.compile(rb"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|
 DEATH_PATTERN = re.compile(rb"\[(?:ERROR\] \[)?([\w./-]+-\d+)\](?::)? process has died \[pid \d+, exit code (-?\d+)")
 START_PATTERN = re.compile(rb"process\[([\w./-]+-\d+)\]: started with pid|\[INFO\] \[([\w./-]+-\d+)\]: process started with pid")
 REQUIRED_PATTERN = re.compile(rb"REQUIRED process \[([\w./-]+)\] has died!|process\[([\w./-]+)\] was required: shutting down")
+SIMULATOR_PATTERN = re.compile(r"(?:^|[/ ])(?:gzserver|gz sim)(?: |$)")
 # The terminal shows 'Ctrl+C' as '^C', at the start of a line or right before the next line of the launch file, while a node may print the same in a sentence, such as 'To quit, press ^C'.
 INTERRUPTION_PATTERN = re.compile(rb"\] killing on exit|user interrupted with ctrl-c|(?:^|\r)\^C(?![ .,;:'\")])|\^C\[")
 
@@ -63,6 +64,7 @@ class Settings:
     remote_hostname: str
     domain_id: str
     image: str
+    extension_images: tuple
 
     @classmethod
     def from_environment(cls):
@@ -81,6 +83,7 @@ class Settings:
             remote_hostname=read("ROS_REMOTE_HOSTNAME"),
             domain_id=read("ROS2_DOMAIN_ID"),
             image=f"{read('LOCAL_IMAGE_PREFIX')}/user-devel:latest",
+            extension_images=tuple(read("EXTENSION_IMAGES").split()),
         )
 
     @property
@@ -223,6 +226,19 @@ def find_outside_launches(pane_processes):
     return sorted(launches)
 
 
+def find_left_simulators(container_id):
+    """Return the process IDs of the servers of Gazebo that run in a container, which can outlive the launch file that started them."""
+    simulators = []
+    for path in Path("/proc").glob("[0-9]*") if container_id else ():
+        try:
+            command = (path / "cmdline").read_bytes().decode(errors="replace").replace("\0", " ")
+            if SIMULATOR_PATTERN.search(command) and container_id in (path / "cgroup").read_text():
+                simulators.append(int(path.name))
+        except (OSError, ValueError):  # The process has ended meanwhile.
+            continue
+    return sorted(simulators)
+
+
 def format_time(seconds):
     """Return a time in seconds since the epoch as ISO 8601 with the time zone of this machine."""
     return None if seconds is None else datetime.fromtimestamp(int(seconds)).astimezone().isoformat()
@@ -304,7 +320,7 @@ class SessionReader:
 
 def read_container(settings):
     """Return the container of the project, and whether an image built since would replace it."""
-    container = {"name": settings.container, "state": "unknown", "started_at": None, "outdated": None}
+    container = {"name": settings.container, "state": "unknown", "started_at": None, "outdated": None, "simulators": []}
     if not shutil.which("docker"):
         return container
     names = run_command("docker", "ps", "--all", "--filter", f"name=^{settings.container}$", "--format", "{{.Names}}")
@@ -312,11 +328,11 @@ def read_container(settings):
         return container
     if settings.container not in names.splitlines():
         return {**container, "state": "missing"}
-    output = run_command("docker", "inspect", "--format", "{{.State.Status}}|{{.State.StartedAt}}|{{.Image}}", settings.container)
-    if output and output.count("|") == 2:
-        state, started_at, image_id = output.split("|")
+    output = run_command("docker", "inspect", "--format", "{{.State.Status}}|{{.State.StartedAt}}|{{.Image}}|{{.Id}}", settings.container)
+    if output and output.count("|") == 3:
+        state, started_at, image_id, container_id = output.split("|")
         local_image_id = run_command("docker", "image", "inspect", "--format", "{{.Id}}", settings.image)
-        container.update(state=state, started_at=started_at, outdated=None if not local_image_id else local_image_id != image_id)
+        container.update(state=state, started_at=started_at, outdated=None if not local_image_id else local_image_id != image_id, simulators=find_left_simulators(container_id))
     return container
 
 
@@ -397,6 +413,9 @@ def list_warnings(state):
             add("pane_degraded", "error", f"{pane['pane']} runs without {nodes}.", pane["pane"])
     if state["outside_launches"]:
         add("launch_outside", "warning", "A launch file runs outside the sessions and may drive a robot, so a simulation needs a person too: process " + ", ".join(map(str, state["outside_launches"])) + ".")
+    # A pane that runs a launch file may have started the simulator itself.
+    if state["container"]["simulators"] and not state["outside_launches"] and not any(pane["state"] in RUNNING_STATES for pane in state["panes"]):
+        add("simulator_left", "warning", "A server of Gazebo runs without a launch file, until 'openrosde-kill-ros-nodes' ends it in a shell of the container: process " + ", ".join(map(str, state["container"]["simulators"])) + ".")
     closed_panes = [pane["pane"] for pane in state["panes"] if pane["state"] == "closed" and pane["kind"] == "launch"]
     if closed_panes:
         add("panes_closed", "warning", "Closed, until the key 'p' of the dashboard opens it again: " + ", ".join(closed_panes) + ".")

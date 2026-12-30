@@ -244,7 +244,7 @@ openrosde-test-check "keeps the status bar plain with 'NO_COLOR', with the curre
 # Check that the first pane alone passes the session into the shell of the container, with 'NO_COLOR', once its command and the commands of the other panes have run.
 openrosde-test-wait-for-panes
 openrosde-test-check "passes the session and 'NO_COLOR' into the shell of the container from the first pane alone" \
-  "$(printf '%s\n' "docker exec -i -t --env OPENROSDE_TMUX_SESSION_NAME=openrosde-foo-test --env OPENROSDE_TMUX_SESSION_LAYOUT=lab-demo --env OPENROSDE_DOCKER_PROJECT=test --env OPENROSDE_DOCKER_CONTAINER=openrosde-foo-test-1 --env NO_COLOR=1 --env OPENROSDE_PANE_STATE_FILE=/root/OpenRoSDE/.openrosde/sessions/openrosde-foo-test/panes/robot.1.json openrosde-foo-test-1 bash -i -c source /root/OpenRoSDE/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash foo_bringup_default_gazebo.launch" \
+  "$(printf '%s\n' "docker exec -i -t --env OPENROSDE_TMUX_SESSION_NAME=openrosde-foo-test --env OPENROSDE_TMUX_SESSION_LAYOUT=lab-demo --env OPENROSDE_DOCKER_PROJECT=test --env OPENROSDE_DOCKER_CONTAINER=openrosde-foo-test-1 --env NO_COLOR=1 --env OPENROSDE_PANE_STATE_FILE=/root/OpenRoSDE/.openrosde/sessions/openrosde-foo-test/panes/robot.1.json --env OPENROSDE_PANE_SESSION=openrosde-foo-test openrosde-foo-test-1 bash -i -c source /root/OpenRoSDE/docker/openrosde-base/scripts/run-ros-launch-repeatedly.bash foo_bringup_default_gazebo.launch" \
     "7 other panes enter the container without it")" \
   "$(openrosde-test-print-calls | grep '^docker exec ' | grep 'OPENROSDE_TMUX_SESSION_NAME'; echo "$(openrosde-test-print-calls | grep '^docker exec ' | grep -c -v 'OPENROSDE_TMUX_SESSION_NAME') other panes enter the container without it")"
 

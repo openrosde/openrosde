@@ -126,6 +126,73 @@ Several people or several projects can use OpenRoSDE on one computer, each with 
 > [!WARNING]
 > Two projects on ROS 1 cannot run at the same time on one computer, since their containers share its network, where the ROS master, the server of Gazebo, and `rosbridge` each take a fixed port.
 
+## ♻️ Update & Removal
+
+Update OpenRoSDE from its root directory on the Ubuntu development machine, with no launch file running:
+
+1. Close the session, which stops its launch files:
+
+    ```shell
+    ./openrosde close
+    ```
+
+2. Bring in the changes of the core and of every clone in `extensions/`, each on the branch that it has checked out:
+
+    ```shell
+    git pull && vcs pull extensions
+    ```
+
+3. Update the Git submodules, and apply their patches again:
+
+    ```shell
+    bash ./scripts/update-git-submodules.bash
+    ```
+
+4. Pull the images that have changed, and build the layers of the extensions and the user overlay on top of them:
+
+    ```shell
+    bash ./BUILD-DOCKER-IMAGE.bash #[docker-project]
+    ```
+
+5. Enter the container with `bash ./RUN-DOCKER-CONTAINER.bash`, then build the workspaces again inside it:
+
+    ```shell
+    openrosde-reset-ros-workspaces
+    ```
+
+The images of a platform take about 19 GB on ROS 1 and 10 GB on ROS 2, and platforms on the same version of ROS share most of that space.
+An update leaves the images of before behind without a name, and `docker system df` shows the space that everything takes.
+Remove the images without a name, and the cache of the builds, which a later build then lacks:
+
+```shell
+docker image prune
+docker builder prune
+```
+
+> [!CAUTION]
+> Both commands reach the images and the cache of every project on this computer, not those of OpenRoSDE alone, and each asks before it removes anything.
+
+Remove OpenRoSDE in this order, once nothing in its folder is needed any more:
+
+1. Remove its container, whose name `./openrosde status` shows:
+
+    ```shell
+    docker rm --force <container>
+    ```
+
+2. Remove its images by the names that these commands list, with `docker rmi <image>`:
+
+    ```shell
+    docker images "openrosde-local/*/*"
+    docker images "ghcr.io/openrosde/*"
+    ```
+
+3. Take back the files that the container built as `root`, such as `build/` in every workspace, after which the folder can be deleted like any other:
+
+    ```shell
+    sudo chown -R "$USER": .
+    ```
+
 ## 🕐 Clock Synchronization
 
 Some robot platforms require clock synchronization between the Ubuntu development machine and the physical robot.
