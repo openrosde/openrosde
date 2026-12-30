@@ -289,7 +289,7 @@ openrosde-test-check "draws the dashboard in ASCII in a terminal without UTF-8" 
 # Check what the dashboard of the window 0 draws in the tabs, the borders, and the status bar.
 openrosde-test-check "marks a tab with the worst state of its panes" " ✗" "$(openrosde-test-wait-for-text "✗" tmux show-options -w -v -t "=openrosde-rover-test:robot" @openrosde-mark)"
 openrosde-test-check "titles a pane with its state" "#[fg=colour172] ! degraded, local #[default]" "$(openrosde-test-wait-for-text "degraded" tmux show-options -p -v -t "=openrosde-rover-test:robot.2" @openrosde-state)"
-openrosde-test-check "sums up the launch files in the status bar" "#[fg=colour71] 1 running #[default]#[fg=colour203] 2 failed #[default]" "$(openrosde-test-wait-for-text "2 failed" tmux show-options -v -t "=openrosde-rover-test:" @openrosde-summary)"
+openrosde-test-check "sums up the launch files in the status bar" "#[fg=colour71] 1 running #[default]#[fg=colour203] 2 failed #[default]" "$(openrosde-test-wait-for-text "1 running #[default]#[fg=colour203] 2 failed" tmux show-options -v -t "=openrosde-rover-test:" @openrosde-summary)"
 
 # Drive the dashboard with the keys of a person.
 tmux send-keys -t "=openrosde-rover-test:0" l
