@@ -38,30 +38,58 @@ It is `1.0` by default, the top speed, as on ROS 1.
 Both states above use it, and a state of a platform or of a user can too:
 
 ```python
+from flexbe_core import EventState, Logger
+from my_robot_interfaces.action import Dock
 from openrosde_flexbe_states.action_goal import ActionGoal
+
 
 class DockState(EventState):
     def __init__(self):
         super().__init__(outcomes=['docked', 'failed'])
+        self._outcome = None
         self._goal = ActionGoal('/dock', Dock)
 
     def on_enter(self, userdata):
+        self._outcome = None
         self._goal.start()
 
     def execute(self, userdata):
+        if self._outcome is None:
+            self._outcome = self._follow_goal()
+        return self._outcome
+
+    def _follow_goal(self):
         if not self._goal.is_sent:
-            if self._goal.is_ready():
+            if not self._goal.is_ready():
+                return None
+            try:
                 self._goal.send(Dock.Goal())
-            return None
+            except Exception as error:
+                Logger.logwarn("Could not send the goal to '/dock': %s", error)
+                return 'failed'
         if self._goal.is_running():
             return None
         return 'docked' if self._goal.has_succeeded() else 'failed'
 
     def on_exit(self, userdata):
         self._goal.cancel()
+
+    def on_pause(self):
+        self._goal.cancel()
+
+    def on_resume(self, userdata):
+        if self._outcome is None:
+            self.on_enter(userdata)
+
+    def on_stop(self):
+        self._goal.cancel()
 ```
 
-`send` raises an error when the server is not available, which a state turns into its outcome for a failure.
+- Keep the outcome until the state starts again, as `_outcome` does here, since FlexBE calls `execute` again and again while an operator decides about an outcome, and a state that has failed would send its goal each time.
+- `send` raises an error when the server is not available, which a state turns into its outcome for a failure.
+- Each state follows its own goal, so two states can send goals to the same action in parallel.
+- A canceled goal is canceled again every second until its server agrees, also after the state has ended.
+
 The client of FlexBE waits for ever for a goal whose server died, and then refuses every later goal of that action, even once the server is back.
 `ActionGoal` gives such a goal up instead, about 20 seconds after a crash, which is how long ROS takes to notice one, so that the state fails and the next goal goes through without a restart of FlexBE.
 Nothing tells then whether the robot still moves, so look at the robot before you start the behavior again.

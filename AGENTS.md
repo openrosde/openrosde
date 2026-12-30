@@ -218,7 +218,7 @@ The first pane that enters the container gets `OPENROSDE_TMUX_SESSION_NAME` and 
 - Keep one owner for each fact: `tmux` for the panes, `.openrosde/sessions/<session>/panes/<pane>.json` for what a launch file does, the log of the pane for the nodes that died, Docker for the container, and the pane files for what a layout opens, which `scripts/load-session-panes.bash` alone reads.
 - `run-ros-launch-repeatedly.bash` writes the state file of its pane, which `RUN-TMUX-SESSION.bash` names in `OPENROSDE_PANE_STATE_FILE`, and the state counts as `closed` once its process is gone.
 - Start and stop a launch file only by pressing the keys of its pane, after reading the state of the pane again, so that a person sees in the pane what a program did.
-- Refuse, with the exit code 5, to start without a person what can reach a real robot: everything outside a layout that ends with `-gazebo`, `-mujoco`, or `-simulation`, the remote mode, the window `user`, and any launch file while another session of the same user drives a real robot.
+- Refuse, with the exit code 5, to start without a person what can reach a real robot: everything outside a layout that ends with `-gazebo`, `-mujoco`, or `-simulation`, the remote mode, the window `user`, and any launch file while one that needed a person runs in the same session, another session of the same user can reach a real robot, or a launch file runs outside the sessions.
   Never add an option that skips this question.
 - Keep the schema of the answers in JSON and the exit codes stable, add a field rather than change one, and raise `SCHEMA_VERSION` for a change that breaks a reader.
 - Show every state with a mark and a word, never with a color alone, and fit every screen in 80 columns by 24 lines.
@@ -435,6 +435,7 @@ On ROS 2, the packages of `openrosde_<robot>_behaviors/` keep the same names, ma
 - `__init__` of a behavior takes the argument `node` and calls `initialize_flexbe_core(node)`, without which no state reaches ROS.
 - The files indent with 4 spaces, as the FlexBE WebUI writes them.
 - The states come from `flexbe_states` and from `openrosde_flexbe_states` of the core, whose `NavigateToPoseState` stands in for `MoveBaseState`, with `Waypoint` for `geometry_msgs/Pose2D`, and whose `SrdfStateToMoveit` reads the SRDF from the topic `/robot_description_semantic` when the state starts.
+- A state that sends a goal to an action server does so through `ActionGoal` of `openrosde_flexbe_states`, since the client of FlexBE waits for ever for a goal whose server died and refuses every later one.
 
 On ROS 1, `SrdfStateToMoveit` reads `/robot_description_semantic` once in `__init__` when the FlexBE app instantiates the behavior class.
 This means the SRDF parameter must be on the ROS parameter server before the behavior is loaded in the FlexBE app, not just before it executes.

@@ -397,6 +397,7 @@ Anything else is a detail of the core that may change in any release, such as th
 | `rosbridge_server_default.launch` | `tmux/openrosde-ros1.panes` | The launch file of `openrosde_launch` that starts `rosbridge` on port `9090` with the file service of the robot model, and ends with `.launch.xml` on ROS 2 |
 | `maximize-app-window.bash` | `ros1/openrosde_catkin_ws/src/openrosde_launch/CMakeLists.txt` | The node of `openrosde_launch`, on ROS 1 and on ROS 2, that maximizes the window whose title holds its argument |
 | `NavigateToPoseState`, `SrdfStateToMoveit` | `ros2/openrosde_colcon_ws/src/openrosde_flexbe_states/README.md` | The FlexBE states of `openrosde_flexbe_states` on ROS 2 |
+| `ActionGoal` | `ros2/openrosde_colcon_ws/src/openrosde_flexbe_states/README.md` | The goal that a FlexBE state on ROS 2 sends to an action server, follows, and cancels |
 | `ci/check-in-container.bash` | `ci/run-extension-checks.bash` | The check of an extension, which gets the setup as its argument, with the workspaces sourced and no network, and fails with any exit code but `0` |
 | `ci/test-ros-workspaces.bash`, `ci/check-no-motion.bash` | `.github/workflows/extension.yml` | The scripts that a private pipeline runs, as [Testing an Extension](#-testing-an-extension) describes |
 | `ci-logs/` | `ci/test-ros-workspaces.bash` | The folder at the root of the core that a pipeline keeps as an artifact, with the list of the converted meshes, and with the logs of every workspace once the script fails |

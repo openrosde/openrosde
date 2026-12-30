@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A layout that ends with `-mujoco` or `-simulation` counts as a simulation beside those that end with `-gazebo`, and a session without a named layout opens the simulation that the platform has, such as `default-simulation` for a robot without Gazebo (#24).
 - `mcp/` holds `openrosde-mcp`, a server of the Model Context Protocol that lets an AI agent observe a robot and, only when a person starts it with `--allow-changes`, drive a simulation, as `docs/mcp-server.md` describes (#23).
 - The workspace of the core on ROS 2 holds the generic states of FlexBE, from the submodule `flexbe_generic_states`, and `ci/check-flexbe-behaviors.bash` checks in the CI that every behavior of a setup on ROS 2 loads (#18).
+- `ActionGoal` of `openrosde_flexbe_states` sends the goal of a FlexBE state on ROS 2, follows it, cancels it, and gives it up when the action server died, where the client of FlexBE waits for ever and then refuses every later goal, and `ci/check-flexbe-goals.py` checks it in the CI (#31).
 - `goal_watchdog_default.launch.xml` cancels the goals of a client of `rosbridge` that goes silent while its robot moves, on ROS 2, since `rosbridge` keeps them running, and no session starts it by itself (#26).
 - `openrosde` is one command over the entry scripts, which shows what is selected and what runs, starts and stops a launch file in its pane, and answers in JSON with stable exit codes, as `docs/command-line.md` describes (#22).
   It refuses to start without a person what can reach a real robot.
@@ -32,6 +33,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   The Catkin workspaces move from `ros/` to `ros1/`, the base image `openrosde-base` becomes `openrosde-base-ros1`, `tmux/openrosde.panes` becomes `tmux/openrosde-ros1.panes`, and a platform on ROS 1 takes the name `<robot>-ros1`, with its image `<robot>-ros1-devel`, while its workspace and its packages keep the name of the robot.
   The settings become `OPENROSDE_ROS_REMOTE_HOSTNAME`, `OPENROSDE_ROS1_CLIENT_IP`, and `OPENROSDE_ROS2_DOMAIN_ID`, and the shell commands `openrosde-source-ros-workspaces`, `openrosde-build-ros-workspaces`, and `openrosde-reset-ros-workspaces`.
   Migration: run `bash ./SWITCH-ROBOT-PLATFORM.bash <robot>-ros1` once the platform is updated, copy your own values into the new `.env.custom`, move a user workspace of your own from `ros/user_catkin_ws/` to `ros1/user_catkin_ws/`, and build a Dockerfile of your own on `openrosde-base-ros1`, while the images published so far keep their names.
+  Before the update, stop every launch file with `Ctrl+C` and end the session with `tmux kill-session`, since `./openrosde close` does not know a session of before.
+  Update the clones in `extensions/` together with the core with `vcs pull extensions`, since the image of an older platform lacks `/opt/mesh2glb/` and the build then ends with the exit code 127.
+  A workspace that the update leaves in `ros/` is not used any more, and a warning names it until it is deleted.
   Migration of an extension: name its platform `<robot>-ros1` with every file that holds that name, move `ros/` to `ros1/`, build its image again, since the workspaces need `/opt/mesh2glb/` of the base image, and call the helper scripts of `docker/openrosde-base/scripts/` by their names of today, such as `build-ros-workspaces.bash`, or rather the shell commands.
   Until the next major release, a file of a device named after `<robot>` counts for `<robot>-ros1`, and the old names of the settings hold the values of today.
 - **Breaking:** The scripts of the CI move from `gitlab-ci/` to `ci/`, the folder where an extension keeps its own checks, and `test-catkin-workspaces.bash` becomes `test-ros-workspaces.bash` (#13).
@@ -39,6 +43,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   A pipeline that calls `build-ci-image.bash` or `publish-ci-images.bash` sets `OPENROSDE_CI_REGISTRY_IMAGE`, `OPENROSDE_CI_RUN_ID`, and the other `OPENROSDE_CI_*` variables that they read, in place of the ones of GitLab.
   `check-no-motion.bash` refuses `rosbag play` and more commands of ROS 2 in the checks of an extension, as the head of the script lists.
 - `Ctrl+C` in a pane stops its launch file and returns to its prompt, which says how the run ended, where it closed the pane, and a pane whose container stops stays open with its last lines (#19).
+- `Ctrl+Z` does nothing while a launch file runs, where it used to suspend `roslaunch` without a way to stop its nodes (#31).
+- The example behavior of the TurtleBot3 drives between (4.0, 1.0) and (0.0, 0.0) of the map, in place of (2.0, 0.5) and (-2.0, -0.5), so look at the map before you start it on a real robot (#31).
 - `openrosde-kill-ros-nodes` stops what runs in its own container alone, and names the nodes of ROS 1 that it leaves running, where it stopped every node that the ROS master knows, those of a real robot included (#21).
 - `SWITCH-ROBOT-SETUP.bash` refuses a setup that names another ROS than its platform, where it selected ROS 1 for a setup of ROS 2 whose template names none (#31).
 - Pane files that name no layout have the one layout `default`, which counts as no simulation, where any name opened them (#31).
