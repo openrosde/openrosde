@@ -89,9 +89,10 @@ def start_launch(options, settings):
         pane = control.find(options.launch)
         mode = "remote" if options.remote else pane["mode"] or "local"
         # Ask before the stop, so that a refusal leaves the launch file as it is.
-        is_person_beside = mode in pane["needs_person"] and ask_for_person(options, f"{pane['pane']} can reach a real robot as {mode}.")
-        if mode in pane["needs_person"] and not is_person_beside:
-            raise ControlError(f"{pane['pane']} can reach a real robot as {mode}, so only a person beside the robot may start it.", 5)
+        risk = control.explain_risk(pane, mode) if mode in pane["needs_person"] else None
+        is_person_beside = bool(risk) and ask_for_person(options, f"{risk}.")
+        if risk and not is_person_beside:
+            raise ControlError(f"{risk}, so only a person beside the robot may start it.", 5)
         control.stop(options.launch)
         return print_pane(options, "restart", control.start(options.launch, mode, is_person_beside))
     try:

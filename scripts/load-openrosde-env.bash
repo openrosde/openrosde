@@ -48,11 +48,9 @@ fi
 ################################################################################
 
 # Set the Docker container name from the [docker-project] argument.
-# If no [docker-project] is given, use the current user name as the Docker project name, in lowercase and with a dash for every character that Docker refuses there, such as the dot of 'First.Last'.
-OPENROSDE_DOCKER_PROJECT=$1
-if [ -z "${OPENROSDE_DOCKER_PROJECT}" ]; then
-  OPENROSDE_DOCKER_PROJECT="$(printf '%s' "${USER}" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_-' '-')"
-fi
+# If no [docker-project] is given, use the current user name as the Docker project name.
+# Either one gets lowercase letters and a dash for every character that Docker refuses there, such as the dot of 'First.Last'.
+OPENROSDE_DOCKER_PROJECT="$(printf '%s' "${1:-${USER}}" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_-' '-')"
 OPENROSDE_DOCKER_CONTAINER="openrosde-${OPENROSDE_ROBOT_PLATFORM}-${OPENROSDE_DOCKER_PROJECT}-1"
 
 # Give the simulations of Gazebo on ROS 2 a partition of this machine and this Docker project alone, unless 'OPENROSDE_GZ_PARTITION' names one, since two simulations of one partition on the same network mix their clocks and their robots.

@@ -136,13 +136,25 @@ function openrosde-ask-for-person () {
   fi
 }
 
+# Copy the output of a script to the standard error line by line, then print its last error alone.
+function openrosde-print-last-error () {
+  local OPENROSDE_OUTPUT_LINE OPENROSDE_LAST_ERROR=""
+  while IFS= read -r OPENROSDE_OUTPUT_LINE || [ -n "${OPENROSDE_OUTPUT_LINE}" ]; do
+    printf '%s\n' "${OPENROSDE_OUTPUT_LINE}" >&2
+    if [[ "${OPENROSDE_OUTPUT_LINE}" = "Error: "* ]]; then
+      OPENROSDE_LAST_ERROR="${OPENROSDE_OUTPUT_LINE}"
+    fi
+  done
+  printf '%s' "${OPENROSDE_LAST_ERROR}"
+}
+
 # Run an entry script with its arguments.
-# With '--json', its output goes to the standard error, and the answer says whether it succeeded.
+# With '--json', its output goes to the standard error, and the answer says whether it succeeded, or else holds its last error.
 function openrosde-run-script () {
-  local OPENROSDE_SCRIPT_EXIT_CODE=0
+  local OPENROSDE_SCRIPT_EXIT_CODE=0 OPENROSDE_SCRIPT_ERROR
   if [ "${OPENROSDE_JSON_WANTED}" = "true" ]; then
-    bash "$@" >&2 || OPENROSDE_SCRIPT_EXIT_CODE=1
-    openrosde-run-python report "${OPENROSDE_COMMAND_NAME}" "${OPENROSDE_SCRIPT_EXIT_CODE}"
+    OPENROSDE_SCRIPT_ERROR="$(set -o pipefail; bash "$@" 2>&1 | openrosde-print-last-error)" || OPENROSDE_SCRIPT_EXIT_CODE=1
+    openrosde-run-python report "${OPENROSDE_COMMAND_NAME}" "${OPENROSDE_SCRIPT_EXIT_CODE}" "${OPENROSDE_SCRIPT_ERROR}"
   else
     bash "$@" || OPENROSDE_SCRIPT_EXIT_CODE=1
   fi

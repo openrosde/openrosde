@@ -117,6 +117,9 @@ openrosde-test-run bash ./openrosde switch rover
 openrosde-test-check "switches the setup" "0 OPENROSDE_ROBOT_SETUP=rover" "${OPENROSDE_TEST_EXIT_CODE} $(grep '^OPENROSDE_ROBOT_SETUP=' "${OPENROSDE_TEST_ROOT_DIR}/.env.custom")"
 openrosde-test-run bash -c "bash ./openrosde switch absent --json 2> /dev/null"
 openrosde-test-check "answers a failed script in JSON" "1 False 1" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-json "answer['ok'], answer['error']['code']" | tr -d '(,)')"
+openrosde-test-check "names the error of the script in that answer" "Error: Setup 'absent'" "$(openrosde-test-print-json "answer['error']['message']" | grep -o "^Error: Setup 'absent'")"
+openrosde-test-run bash -c "bash ./openrosde switch absent --json 2>&1 > /dev/null"
+openrosde-test-check "keeps the output of the script on the standard error" "1 1" "$(echo "${OPENROSDE_TEST_OUTPUT}" | grep -c "^Error: Setup 'absent'") $(echo "${OPENROSDE_TEST_OUTPUT}" | grep -c '^Available setups:')"
 for OPENROSDE_TEST_WRONG_USAGE in "start --json" "status extra --json" "logs robot.1 --lines 0 --json" "logs robot.1 --lines -5 --json" "status --json --project"; do
   openrosde-test-run bash ./openrosde ${OPENROSDE_TEST_WRONG_USAGE}
   openrosde-test-check "answers 'openrosde ${OPENROSDE_TEST_WRONG_USAGE}' in JSON, as a wrong usage" "2 False 2" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-json "answer['ok'], answer['error']['code']" | tr -d '(,)')"
@@ -159,6 +162,8 @@ openrosde-test-check "refuses to open a shell with an answer in JSON" "2 2" "${O
 # Check the project that a user name gives, and the quiet mode of a caller, which '.env' must not undo.
 openrosde-test-run env USER=First.Last bash ./openrosde status --json
 openrosde-test-check "names the container after a user whose name Docker refuses" "openrosde-rover-first-last-1" "$(openrosde-test-print-json "answer['data']['container']['name']")"
+openrosde-test-run bash ./openrosde status --project First.Last --json
+openrosde-test-check "names it so for a project given by hand too" "openrosde-rover-first-last-1" "$(openrosde-test-print-json "answer['data']['container']['name']")"
 openrosde-test-run env OPENROSDE_QUIET=true bash ./RUN-DOCKER-CONTAINER.bash test --no-exec
 openrosde-test-check "keeps the quiet mode of the caller" "0 0" "${OPENROSDE_TEST_EXIT_CODE} $(echo "${OPENROSDE_TEST_OUTPUT}" | grep -c 'OPENROSDE_ROBOT_PLATFORM=')"
 
@@ -222,6 +227,8 @@ tmux send-keys -t "=openrosde-rover-test:user.1" l
 openrosde-test-wait-for-text "user.1 running" openrosde-test-print-states > /dev/null
 openrosde-test-run bash ./openrosde start robot.1 --project test
 openrosde-test-check "refuses a start beside the running launch file of the user" "5 robot.1 finished local" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-states | grep '^robot.1')"
+openrosde-test-run bash ./openrosde start robot.1 --project test
+openrosde-test-check "names that launch file as the reason, and not the simulation" "Error: robot.1 is a simulation, but another launch file of its session may drive a real robot, so only a person beside the robot may start it." "$(echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error')"
 openrosde-test-run bash ./openrosde stop user.1 --project test
 
 # Refuse a start beside a launch file in the shell of a pane, which the state of that pane does not show.
@@ -242,6 +249,8 @@ OPENROSDE_TEST_LAUNCH_ID=$!
 command -p sleep 0.5
 openrosde-test-run bash ./openrosde start robot.1 --project test
 openrosde-test-check "refuses a start in a simulation beside a launch file outside the sessions" "5 robot.1 finished local" "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-states | grep '^robot.1')"
+openrosde-test-run bash ./openrosde restart robot.1 --project test
+openrosde-test-check "names the process of that launch file as the reason" "5 Error: robot.1 is a simulation, but a launch file outside the sessions may drive a real robot, process ${OPENROSDE_TEST_LAUNCH_ID}, so only a person beside the robot may start it." "${OPENROSDE_TEST_EXIT_CODE} $(echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error')"
 openrosde-test-run bash ./openrosde status --project test --json
 openrosde-test-check "names its process, and leaves out the launch files of the panes" "[${OPENROSDE_TEST_LAUNCH_ID}] launch_outside" "$(openrosde-test-print-json "answer['data']['outside_launches'], *[warning['code'] for warning in answer['warnings'] if 'launch' in warning['code']]" | tr -d "(,)'")"
 openrosde-test-run bash -c "bash ./openrosde run --project test --json 2> /dev/null"
@@ -257,6 +266,12 @@ for OPENROSDE_TEST_STATE_TEXT in '{"state": "waiting"}' '[1]' '{'; do
   openrosde-test-run bash ./openrosde start tools.1 --project test
   openrosde-test-check "starts nothing in a pane whose state file reads '${OPENROSDE_TEST_STATE_TEXT}'" "1 Error: tools.1 is starting, so it cannot start." "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT}"
 done
+
+# Wait for a pane that has just opened, rather than refuse to start its launch file.
+(command -p sleep 2; cp "${OPENROSDE_TEST_WORK_DIR}/tools.1.json" "${OPENROSDE_TEST_STATE_FILE}") &
+openrosde-test-run bash ./openrosde start tools.1 --project test
+openrosde-test-check "waits for the prompt of a pane that has just opened" "0 tools.1 is running as local." "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT}"
+openrosde-test-run bash ./openrosde stop tools.1 --project test
 cp "${OPENROSDE_TEST_WORK_DIR}/tools.1.json" "${OPENROSDE_TEST_STATE_FILE}"
 
 ################################################################################

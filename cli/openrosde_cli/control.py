@@ -7,10 +7,11 @@ A key only goes to a pane whose state allows it, read again right before, since 
 import subprocess
 import time
 
-from .state import READY_STATES, RUNNING_STATES, SessionReader, run_command
+from .state import READY_STATES, RUNNING_STATES, SessionReader, needs_person, run_command
 
 START_KEYS = {"local": "l", "remote": "r"}
 START_TIMEOUT = 10
+READY_TIMEOUT = 5  # For the shell of a pane that has just opened.
 STOP_TIMEOUT = 45
 # Seconds to leave a launch file that a person seems to have stopped already, before the key is pressed once more.
 STOP_PATIENCE = 15
@@ -68,11 +69,24 @@ class SessionControl:
             time.sleep(0.2)
         return None
 
+    def explain_risk(self, pane, mode):
+        """Say why a person must agree before the launch file of a pane starts, since a simulation may only need one because of what runs beside it."""
+        layout, _ = self.read()
+        if needs_person(layout, pane["pane"], pane["file"], mode, False):
+            return f"{pane['pane']} can reach a real robot as {mode}"
+        if self.reader.outside_launches:
+            return f"{pane['pane']} is a simulation, but a launch file outside the sessions may drive a real robot, process " + ", ".join(map(str, self.reader.outside_launches))
+        if self.reader.is_robot_session_open:
+            return f"{pane['pane']} is a simulation, but another session on this machine may drive a real robot"
+        return f"{pane['pane']} is a simulation, but another launch file of its session may drive a real robot"
+
     def start(self, name, mode, is_person_beside=False):
-        """Start the launch file of a pane that waits at its prompt, and return the pane once it runs."""
+        """Start the launch file of a pane that waits at its prompt, or is about to, and return the pane once it runs."""
         pane = self.find(name)
         if mode in pane["needs_person"] and not is_person_beside:
-            raise ControlError(f"{pane['pane']} can reach a real robot as {mode}, so only a person beside the robot may start it.", 5)
+            raise ControlError(f"{self.explain_risk(pane, mode)}, so only a person beside the robot may start it.", 5)
+        if pane["state"] == "starting" and self.wait_for(pane["pane"], READY_STATES + RUNNING_STATES + ("closed",), READY_TIMEOUT):
+            return self.start(pane["pane"], mode, is_person_beside)
         if pane["state"] in RUNNING_STATES:
             return pane
         if pane["state"] not in READY_STATES:

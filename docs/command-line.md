@@ -32,7 +32,7 @@ It needs nothing beyond Python 3.8, which every release of Ubuntu since 20.04 ho
 | `start <launch>` | Starts a launch file in its pane, as local, or as remote with `--remote` |
 | `stop <launch>` | Stops a launch file as `Ctrl+C` does, and waits for its end |
 | `restart <launch>` | Stops a launch file, and starts it again in the same mode |
-| `close` | Stops every launch file, then closes the session |
+| `close` | Stops the launch files of the panes, then closes the session |
 
 - `<launch>` is a pane, such as `robot.1` for the first pane of the tab `robot`, or the name of a launch file.
 - `--project <name>` names the Docker project, as the first argument of the scripts does, and is `$USER` by default, in lowercase and with a dash for a character that Docker refuses, such as a dot.
@@ -109,6 +109,7 @@ A launch file starts without that question only when all of this holds:
 - No launch file runs on this machine outside the sessions, such as one from a shell, one of another user, or one that `tmux kill-session` left in the container.
 
 A setup whose pane files name no layout has the one layout `default`, which counts as no simulation.
+The refusal of a simulation names what runs beside it, such as the process of a launch file outside the sessions.
 `run --json` refuses to open a session while a launch file runs outside the sessions, since the session can replace its container.
 A driver that runs without `roslaunch` or `ros2 launch` stays unseen, so look at the robot before you start a simulation on its computer.
 
