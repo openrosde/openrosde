@@ -23,7 +23,7 @@ It needs nothing beyond Python 3.8, which every release of Ubuntu since 20.04 ho
 | `list <kind>` | Lists the `platforms`, the `setups`, the `layouts`, or the `launches` of a layout |
 | `doctor` | Checks what OpenRoSDE needs on this machine, and names the command that repairs what is missing |
 | `switch <setup>` | Runs `SWITCH-ROBOT-SETUP.bash` |
-| `build` | Runs `BUILD-DOCKER-IMAGE.bash`, with its fast local build for `--local` |
+| `build` | Runs `BUILD-DOCKER-IMAGE.bash`, or for `--local` builds every image on this machine with the Docker cache, which takes hours the first time |
 | `enter` | Runs `RUN-DOCKER-CONTAINER.bash` |
 | `run` | Runs `RUN-TMUX-SESSION.bash`, without attaching to the session for `--detach` |
 | `setup-machine` | Runs `SETUP-DEVEL-MACHINE.bash`, which asks for the password of `sudo` |
@@ -35,7 +35,7 @@ It needs nothing beyond Python 3.8, which every release of Ubuntu since 20.04 ho
 | `close` | Stops every launch file, then closes the session |
 
 - `<launch>` is a pane, such as `robot.1` for the first pane of the tab `robot`, or the name of a launch file.
-- `--project <name>` names the Docker project, `$USER` by default, as the first argument of the scripts does.
+- `--project <name>` names the Docker project, as the first argument of the scripts does, and is `$USER` by default, in lowercase and with a dash for a character that Docker refuses, such as a dot.
 - `--layout <name>` names the layout of `run` and of `list launches`, the simulation of the setup by default, such as `default-gazebo`.
 
 A launch file always starts in its usual pane, so you see there what a program started, and stop it with `Ctrl+C` as always.

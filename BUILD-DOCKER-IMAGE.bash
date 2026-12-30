@@ -38,6 +38,12 @@ function openrosde-run-build-step () {
 # Stop and remove the Docker container if it exists already, matched by its whole name, since Docker matches any part of a name otherwise.
 OPENROSDE_EXISTING_DOCKER_CONTAINER_ID=$(docker ps -aq --filter "name=^${OPENROSDE_DOCKER_CONTAINER}$")
 if [ ! -z "${OPENROSDE_EXISTING_DOCKER_CONTAINER_ID}" ]; then
+  # Refuse while the 'tmux' session of the container runs, whose launch files may drive a real robot and would all end with the container.
+  if tmux has-session -t "=${OPENROSDE_DOCKER_CONTAINER%-1}" > /dev/null 2>&1; then
+    echo "Error: The 'tmux' session '${OPENROSDE_DOCKER_CONTAINER%-1}' still runs, and a build would stop its container." >&2
+    echo "Close it with './openrosde close --project ${OPENROSDE_DOCKER_PROJECT}' first." >&2
+    exit 1
+  fi
   echo "Stop the container ${OPENROSDE_DOCKER_CONTAINER} with ID: ${OPENROSDE_EXISTING_DOCKER_CONTAINER_ID}."
   docker stop ${OPENROSDE_EXISTING_DOCKER_CONTAINER_ID}
   echo "Remove the container ${OPENROSDE_DOCKER_CONTAINER} with ID: ${OPENROSDE_EXISTING_DOCKER_CONTAINER_ID}."

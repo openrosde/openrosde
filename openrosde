@@ -68,7 +68,7 @@ EOF_USAGE
 # Parse the options of every command, and leave the others to the command.
 OPENROSDE_COMMAND_NAME=""
 OPENROSDE_COMMAND_ARGS=()
-OPENROSDE_COMMAND_PROJECT="${USER}"
+OPENROSDE_COMMAND_PROJECT=""
 OPENROSDE_COMMAND_LAYOUT=""
 OPENROSDE_JSON_WANTED=false
 while [ "$#" -gt 0 ]; do
@@ -149,6 +149,21 @@ function openrosde-run-script () {
   exit "${OPENROSDE_SCRIPT_EXIT_CODE}"
 }
 
+# Stop with the exit code 2 on an argument that the command does not take, such as a layout without '--layout', rather than do something else than what was asked.
+# The first argument is the number of arguments that the command takes, and the others are the options that it takes.
+function openrosde-check-args () {
+  local OPENROSDE_CHECKED_ARG OPENROSDE_FREE_ARG_COUNT="$1"
+  shift
+  for OPENROSDE_CHECKED_ARG in "${OPENROSDE_COMMAND_ARGS[@]}"; do
+    if [[ " $* " != *" ${OPENROSDE_CHECKED_ARG} "* ]]; then
+      OPENROSDE_FREE_ARG_COUNT=$((OPENROSDE_FREE_ARG_COUNT - 1))
+      if [[ "${OPENROSDE_CHECKED_ARG}" == -* ]] || [ "${OPENROSDE_FREE_ARG_COUNT}" -lt 0 ]; then
+        openrosde-stop-with-error 2 "Error: 'openrosde ${OPENROSDE_COMMAND_NAME}' does not take '${OPENROSDE_CHECKED_ARG}', and 'openrosde help' lists what it takes."
+      fi
+    fi
+  done
+}
+
 ################################################################################
 
 # Answer the commands that need no selected platform.
@@ -159,12 +174,15 @@ case "${OPENROSDE_COMMAND_NAME}" in
     ;;
   status | dashboard | logs | doctor | build | enter | run | restart-chrony | bringup | start | stop | restart | close) ;;
   setup-machine)
+    openrosde-check-args 0
     openrosde-run-script ./SETUP-DEVEL-MACHINE.bash
     ;;
   switch)
+    openrosde-check-args 1
     openrosde-run-script ./SWITCH-ROBOT-SETUP.bash "${OPENROSDE_COMMAND_ARGS[@]}"
     ;;
   list)
+    openrosde-check-args 1
     case "${OPENROSDE_COMMAND_ARGS[0]}" in
       platforms | setups)
         OPENROSDE_LISTED_NAMES="$(bash "./scripts/list-robot-${OPENROSDE_COMMAND_ARGS[0]}.bash")" || openrosde-stop-with-error 1 "Error: A template declares its setup or its platform in a way that OpenRoSDE does not read."
@@ -191,16 +209,19 @@ OPENROSDE_KEPT_NAME="${OPENROSDE_COMMAND_NAME}"
 source ./scripts/load-openrosde-env.bash "${OPENROSDE_COMMAND_PROJECT}" > /dev/null
 OPENROSDE_COMMAND_ARGS=("${OPENROSDE_KEPT_ARGS[@]}")
 OPENROSDE_COMMAND_NAME="${OPENROSDE_KEPT_NAME}"
+OPENROSDE_COMMAND_PROJECT="${OPENROSDE_DOCKER_PROJECT}"
 source ./scripts/load-session-panes.bash
 
 case "${OPENROSDE_COMMAND_NAME}" in
   build)
+    openrosde-check-args 0 --local
     if [ "${OPENROSDE_COMMAND_ARGS[0]}" = "--local" ]; then
       openrosde-run-script ./BUILD-DOCKER-IMAGE.bash local
     fi
     openrosde-run-script ./BUILD-DOCKER-IMAGE.bash "${OPENROSDE_COMMAND_PROJECT}"
     ;;
   restart-chrony)
+    openrosde-check-args 0
     # The Chrony script of a setup reaches the computer of the robot, while the clock of the host alone concerns no robot.
     if [ -n "$(openrosde-find-setup-file "scripts/%s/restart-chrony-service.bash")" ]; then
       openrosde-ask-for-person "This restarts the clock service on the computer of the real robot of '${OPENROSDE_ROBOT_PLATFORM}'."
@@ -221,6 +242,14 @@ case "${OPENROSDE_COMMAND_NAME}" in
     openrosde-run-script ./RUN-DOCKER-CONTAINER.bash "${OPENROSDE_COMMAND_PROJECT}" "${OPENROSDE_COMMAND_ARGS[@]}"
     ;;
   run)
+    openrosde-check-args 0 --detach
+    # Leave the container of another platform to the person who runs it, since starting this one would stop it.
+    if [ "${OPENROSDE_JSON_WANTED}" = "true" ]; then
+      OPENROSDE_OTHER_CONTAINERS="$(docker ps --filter "label=com.docker.compose.project=${OPENROSDE_DOCKER_PROJECT}" --filter "label=com.docker.compose.service=openrosde" --format "{{.Names}}" 2>/dev/null | grep -vxF "${OPENROSDE_DOCKER_CONTAINER}")"
+      if [ -n "${OPENROSDE_OTHER_CONTAINERS}" ]; then
+        openrosde-stop-with-error 5 "Error: The container '${OPENROSDE_OTHER_CONTAINERS%%$'\n'*}' of another platform runs, so only a person may start '${OPENROSDE_ROBOT_PLATFORM}' in its place."
+      fi
+    fi
     # An answer as JSON never attaches to the session, which would take the terminal.
     if [ "${OPENROSDE_COMMAND_ARGS[0]}" = "--detach" ] || [ "${OPENROSDE_JSON_WANTED}" = "true" ]; then
       openrosde-run-script ./RUN-TMUX-SESSION.bash "${OPENROSDE_COMMAND_PROJECT}" "${OPENROSDE_COMMAND_LAYOUT}" --detach

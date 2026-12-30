@@ -93,7 +93,7 @@ openrosde-test-check "keeps the settings that belong to no setup, and saves the 
     "Your previous settings are saved in '.env.custom.crawler', since the new setup does not take 'OPENROSDE_CRAWLER_ADDRESS', 'OPENROSDE_USER_TEXT'." \
     "Your settings stay in '.env.custom': 'OPENROSDE_BUILD_JOBS', 'MY_LAB_NOTE'." \
     "# Settings of the user, which 'SWITCH-ROBOT-SETUP.bash' keeps from one setup to the next." \
-    "OPENROSDE_BUILD_JOBS=4" "MY_LAB_NOTE='two words'")" \
+    "OPENROSDE_BUILD_JOBS=4" "export MY_LAB_NOTE='two words'")" \
   "$(echo "${OPENROSDE_TEST_EXIT_CODE} $(cmp -s "${OPENROSDE_TEST_WORK_DIR}/changed.env" "${OPENROSDE_TEST_ENV_CUSTOM}.crawler" && echo saved)"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Your '; tail -n 3 "${OPENROSDE_TEST_ENV_CUSTOM}")"
 openrosde-test-run bash ./SWITCH-ROBOT-SETUP.bash my-lab-rover-bench
 openrosde-test-check "keeps them once through the next switch, and saves nothing again" \
@@ -105,6 +105,26 @@ openrosde-test-run bash ./SWITCH-ROBOT-PLATFORM.bash rover
 openrosde-test-check "never overwrites a file that it saved before" \
   "$(printf '%s\n' ".env.custom.crawler 192.0.2.77" ".env.custom.crawler.2 192.0.2.88")" \
   "$(for OPENROSDE_TEST_SAVED_FILE in $(openrosde-test-print-saved-files); do echo "${OPENROSDE_TEST_SAVED_FILE} $(sed -n 's/^OPENROSDE_CRAWLER_ADDRESS=//p' "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_SAVED_FILE}")"; done)"
+
+# Check a setting of the previous setup that a person wrote below the settings of the user.
+openrosde-test-run bash ./SWITCH-ROBOT-PLATFORM.bash crawler
+rm -f "${OPENROSDE_TEST_ENV_CUSTOM}".*
+echo "OPENROSDE_CRAWLER_ADDRESS=192.0.2.55" >> "${OPENROSDE_TEST_ENV_CUSTOM}"
+openrosde-test-run bash ./SWITCH-ROBOT-PLATFORM.bash rover
+openrosde-test-check "saves the file when a setting below those of the user goes" \
+  "$(printf '%s\n' ".env.custom.crawler 192.0.2.55" "Your previous settings are saved in '.env.custom.crawler', since the new setup does not take 'OPENROSDE_CRAWLER_ADDRESS'.")" \
+  "$(echo "$(openrosde-test-print-saved-files) $(sed -n 's/^OPENROSDE_CRAWLER_ADDRESS=//p' "${OPENROSDE_TEST_ENV_CUSTOM}.crawler" | tail -n 1)"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Your previous')"
+
+# Check a file that holds settings of the user alone, and relies on the setup of '.env'.
+cp "${OPENROSDE_TEST_ROOT_DIR}/.env" "${OPENROSDE_TEST_WORK_DIR}/env.before"
+sed -i -E 's/^(OPENROSDE_ROBOT_(PLATFORM|SETUP))=.*/\1=crawler/' "${OPENROSDE_TEST_ROOT_DIR}/.env"
+openrosde-test-write-file .env.custom "OPENROSDE_BUILD_JOBS=3"
+rm -f "${OPENROSDE_TEST_ENV_CUSTOM}".*
+openrosde-test-run bash ./SWITCH-ROBOT-PLATFORM.bash rover
+openrosde-test-check "keeps the settings of the user from a file that names no setup" \
+  "OPENROSDE_BUILD_JOBS=3" \
+  "$(tail -n 1 "${OPENROSDE_TEST_ENV_CUSTOM}")"
+cp "${OPENROSDE_TEST_WORK_DIR}/env.before" "${OPENROSDE_TEST_ROOT_DIR}/.env"
 
 # Check a file from before 'ros1' and 'ros2', whose renamed setting must not move the address of a robot to another robot.
 openrosde-test-write-file .env.custom "OPENROSDE_ROBOT_PLATFORM=crawler" "OPENROSDE_ROS_MASTER_HOSTNAME=crawler.local" "SDE_QUIET=true"
@@ -128,7 +148,7 @@ export TMUX_TMPDIR="${OPENROSDE_TEST_WORK_DIR}/tmux"
 export TERM=xterm
 unset TMUX NO_COLOR
 mkdir -p "${TMUX_TMPDIR}"
-echo "set -g remain-on-exit on" > "${HOME}/.tmux.conf"
+echo "set -g remain-on-exit on" >> "${HOME}/.tmux.conf"
 openrosde-test-select-template env/rover.env
 OPENROSDE_TEST_FAILING_CALL="up -d openrosde" openrosde-test-run bash ./RUN-TMUX-SESSION.bash test default-gazebo
 openrosde-test-check "opens no session when the container does not start, and shows why" \
@@ -160,14 +180,52 @@ openrosde-test-check "enters the container of a running session as it is from an
 openrosde-test-run bash ./RUN-TMUX-SESSION.bash test default-realworld
 openrosde-test-check "refuses another layout than the one that the session runs, and says how to close it" \
   "$(printf '%s\n' "1" "Error: The 'tmux' session 'openrosde-rover-test' already runs the layout 'default-gazebo', not 'default-realworld'." \
-    "Attach to it with 'bash ./RUN-TMUX-SESSION.bash test', or close it with 'tmux kill-session -t openrosde-rover-test' first.")" \
+    "Attach to it with 'bash ./RUN-TMUX-SESSION.bash test', or close it with './openrosde close --project test' first.")" \
   "$(echo "${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | sed -n '/^Error/,$p')"
 openrosde-test-run bash ./RUN-TMUX-SESSION.bash test
 openrosde-test-check "attaches to the session when no layout is asked for" \
   "0 Attaching to the running 'tmux' session" \
   "${OPENROSDE_TEST_EXIT_CODE} $(echo "${OPENROSDE_TEST_OUTPUT}" | grep -o "^Attaching to the running 'tmux' session")"
+openrosde-test-check "leaves the settings of the setup out of the environment of the 'tmux' server" \
+  "0" \
+  "$(tmux show-environment -g | grep -c '^OPENROSDE_ROBOT_')"
+openrosde-test-write-setup-template . other-rover rover ""
+openrosde-test-select-template env/other-rover.env
+openrosde-test-run bash ./RUN-TMUX-SESSION.bash test default-gazebo
+openrosde-test-check "refuses another setup of the same platform than the one that the session runs" \
+  "$(printf '%s\n' "1" "Error: The 'tmux' session 'openrosde-rover-test' already runs the setup 'rover', not 'other-rover'." \
+    "Close it with './openrosde close --project test' first, or select its setup again with 'bash ./SWITCH-ROBOT-SETUP.bash rover'.")" \
+  "$(echo "${OPENROSDE_TEST_EXIT_CODE}"; echo "${OPENROSDE_TEST_OUTPUT}" | sed -n '/^Error/,$p')"
+rm -f "${OPENROSDE_TEST_ROOT_DIR}/env/other-rover.env"
+
+# Check that nothing stops the container of a running session, neither the start of another platform nor a build.
+sed -i 's/^case /[ "$1" = "ps" ] \&\& echo openrosde-rover-test-1\n&/' "${OPENROSDE_TEST_STUB_DIR}/docker"
+openrosde-test-select-template env/crawler.env
+openrosde-test-run bash ./RUN-DOCKER-CONTAINER.bash test --no-exec
+openrosde-test-check "refuses to start another platform while a session runs under the same project" \
+  "$(printf '%s\n' "1 0 calls" "Error: The 'tmux' session 'openrosde-rover-test' of another platform still runs, and starting 'crawler' would stop its container 'openrosde-rover-test-1'.")" \
+  "$(echo "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-calls | grep -cE ' (down|up)( |$)') calls"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error')"
+openrosde-test-select-template env/rover.env
+openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash test
+openrosde-test-check "refuses to build while a session runs in the container" \
+  "$(printf '%s\n' "1 0 calls" "Error: The 'tmux' session 'openrosde-rover-test' still runs, and a build would stop its container.")" \
+  "$(echo "${OPENROSDE_TEST_EXIT_CODE} $(openrosde-test-print-calls | grep -cE '^docker (stop|rm|compose)') calls"; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error')"
 tmux kill-server > /dev/null 2>&1
+openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash test
+openrosde-test-check "builds once the session is closed" "0" "${OPENROSDE_TEST_EXIT_CODE}"
 openrosde-test-add-stub docker
+
+################################################################################
+
+# Check the scripts that report a step of theirs that fails.
+OPENROSDE_TEST_FAILING_CALL="service chrony restart" openrosde-test-run bash ./RESTART-CHRONY-SERVICE.bash test
+openrosde-test-check "fails when the clock service does not restart" \
+  "1 Error: The Chrony service did not restart on the host machine." \
+  "${OPENROSDE_TEST_EXIT_CODE} $(echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error')"
+OPENROSDE_TEST_FAILING_CALL="submodule update" openrosde-test-run bash ./SWITCH-ROBOT-PLATFORM.bash rover
+openrosde-test-check "fails a switch whose Git submodules do not update, and names the setup that is now selected" \
+  "1 Error: The setup is now 'rover', but the Git submodules are not up to date, as the messages above explain." \
+  "${OPENROSDE_TEST_EXIT_CODE} $(echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error: The setup')"
 
 ################################################################################
 

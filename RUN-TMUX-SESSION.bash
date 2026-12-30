@@ -62,14 +62,21 @@ function openrosde-open-session-dashboard () {
 }
 
 if tmux has-session -t "=${OPENROSDE_TMUX_SESSION_NAME}" 2>/dev/null; then
+  # Refuse a setup other than the one that the session runs, such as another unit of the same platform, whose launch files would drive another robot than the one selected now.
+  OPENROSDE_RUNNING_SESSION_SETUP="$(tmux show-options -v -t "=${OPENROSDE_TMUX_SESSION_NAME}:" @openrosde-setup 2>/dev/null)"
+  if [ -n "${OPENROSDE_RUNNING_SESSION_SETUP}" ] && [ "${OPENROSDE_ROBOT_SETUP}" != "${OPENROSDE_RUNNING_SESSION_SETUP}" ]; then
+    echo "Error: The 'tmux' session '${OPENROSDE_TMUX_SESSION_NAME}' already runs the setup '${OPENROSDE_RUNNING_SESSION_SETUP}', not '${OPENROSDE_ROBOT_SETUP}'." >&2
+    echo "Close it with './openrosde close --project ${OPENROSDE_DOCKER_PROJECT}' first, or select its setup again with 'bash ./SWITCH-ROBOT-SETUP.bash ${OPENROSDE_RUNNING_SESSION_SETUP}'." >&2
+    exit 1
+  fi
   # Refuse a layout other than the one that the session runs, since attaching would show, for example, the real robot to someone who asked for the simulation.
   OPENROSDE_RUNNING_SESSION_LAYOUT="$(tmux show-options -v -t "=${OPENROSDE_TMUX_SESSION_NAME}:" @openrosde-layout 2>/dev/null)"
   if [ -n "$2" ] && [ -n "${OPENROSDE_RUNNING_SESSION_LAYOUT}" ] && [ "$2" != "${OPENROSDE_RUNNING_SESSION_LAYOUT}" ]; then
     echo "Error: The 'tmux' session '${OPENROSDE_TMUX_SESSION_NAME}' already runs the layout '${OPENROSDE_RUNNING_SESSION_LAYOUT}', not '$2'." >&2
-    echo "Attach to it with 'bash ./RUN-TMUX-SESSION.bash ${OPENROSDE_DOCKER_PROJECT}', or close it with 'tmux kill-session -t ${OPENROSDE_TMUX_SESSION_NAME}' first." >&2
+    echo "Attach to it with 'bash ./RUN-TMUX-SESSION.bash ${OPENROSDE_DOCKER_PROJECT}', or close it with './openrosde close --project ${OPENROSDE_DOCKER_PROJECT}' first." >&2
     exit 1
   fi
-  echo "Attaching to the running 'tmux' session '${OPENROSDE_TMUX_SESSION_NAME}' (close it with 'tmux kill-session -t ${OPENROSDE_TMUX_SESSION_NAME}' to start it again)."
+  echo "Attaching to the running 'tmux' session '${OPENROSDE_TMUX_SESSION_NAME}' (close it with './openrosde close --project ${OPENROSDE_DOCKER_PROJECT}' to start it again)."
   openrosde-open-session-dashboard
   openrosde-attach-tmux-session
   exit 0
@@ -152,7 +159,11 @@ while IFS=$'\t' read -r OPENROSDE_PANE_NAME OPENROSDE_PANE_WINDOW OPENROSDE_PANE
   # Open the pane in a new session, a new window, or a split of its window.
   # The session starts large enough for the splits, and fits the terminal once attached.
   if ! tmux has-session -t "=${OPENROSDE_TMUX_SESSION_NAME}" 2>/dev/null; then
-    OPENROSDE_PANE_ID="$(tmux new-session -d -P -F '#{pane_id}' -s "${OPENROSDE_TMUX_SESSION_NAME}" -n "${OPENROSDE_PANE_WINDOW}" -c "${OPENROSDE_ROOT_DIR}" -x 240 -y 64 ${OPENROSDE_PANE_COMMAND:+"${OPENROSDE_PANE_COMMAND}"})"
+    # Leave the settings of this setup out of the environment of the 'tmux' server, which would hand them to every session that it opens later, such as the address of a device to the setup of another robot.
+    OPENROSDE_PANE_ID="$(for OPENROSDE_VARIABLE_NAME in $(compgen -e OPENROSDE_); do export -n "${OPENROSDE_VARIABLE_NAME}"; done; tmux new-session -d -P -F '#{pane_id}' -s "${OPENROSDE_TMUX_SESSION_NAME}" -n "${OPENROSDE_PANE_WINDOW}" -c "${OPENROSDE_ROOT_DIR}" -x 240 -y 64 ${OPENROSDE_PANE_COMMAND:+"${OPENROSDE_PANE_COMMAND}"})"
+    # Keep the setup and the layout in options of the session, which a later run compares with those that it asks for.
+    tmux set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" @openrosde-setup "${OPENROSDE_ROBOT_SETUP}" > /dev/null
+    tmux set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" @openrosde-layout "${OPENROSDE_TMUX_SESSION_LAYOUT}" > /dev/null
     # Number the windows of this session from 1, so that the tabs read from 1, and renumber its first window, which opened before.
     tmux set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" base-index 1 > /dev/null
     tmux move-window -r -t "=${OPENROSDE_TMUX_SESSION_NAME}:"
@@ -176,9 +187,6 @@ while IFS=$'\t' read -r OPENROSDE_PANE_NAME OPENROSDE_PANE_WINDOW OPENROSDE_PANE
 done < <(openrosde-list-session-panes "${OPENROSDE_TMUX_SESSION_LAYOUT}")
 
 ################################################################################
-
-# Keep the layout in an option of the session, which a later run compares with the layout that it asks for.
-tmux set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" @openrosde-layout "${OPENROSDE_TMUX_SESSION_LAYOUT}" > /dev/null
 
 # Turn the mouse on, so that a click selects a pane or a window and the wheel scrolls.
 tmux set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" mouse on > /dev/null

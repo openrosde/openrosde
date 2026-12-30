@@ -29,6 +29,14 @@ source ./scripts/load-openrosde-env.bash "$1"
 # The labels of Docker Compose match the project exactly, where the end of a name would take 'my-test' for 'test'.
 OPENROSDE_OTHER_CONTAINERS=$(docker ps -a --filter "label=com.docker.compose.project=${OPENROSDE_DOCKER_PROJECT}" --filter "label=com.docker.compose.service=openrosde" --format "{{.Names}}" | grep -vxF "${OPENROSDE_DOCKER_CONTAINER}")
 if [ -n "${OPENROSDE_OTHER_CONTAINERS}" ]; then
+  # Refuse while the 'tmux' session of such a container runs, whose launch files may drive a real robot and would all end with the container.
+  for OPENROSDE_OTHER_CONTAINER in ${OPENROSDE_OTHER_CONTAINERS}; do
+    if tmux has-session -t "=${OPENROSDE_OTHER_CONTAINER%-1}" > /dev/null 2>&1; then
+      echo "Error: The 'tmux' session '${OPENROSDE_OTHER_CONTAINER%-1}' of another platform still runs, and starting '${OPENROSDE_ROBOT_PLATFORM}' would stop its container '${OPENROSDE_OTHER_CONTAINER}'." >&2
+      echo "Select its platform again and close it with './openrosde close --project ${OPENROSDE_DOCKER_PROJECT}' first, or start this platform under another project name." >&2
+      exit 1
+    fi
+  done
   echo "Switching platform: stopping previous container(s)..."
   docker compose -p ${OPENROSDE_DOCKER_PROJECT} -f ./docker/docker-compose.yaml down 2>/dev/null
 fi
@@ -36,24 +44,24 @@ fi
 ################################################################################
 
 # Build the list of Docker Compose files.
-OPENROSDE_COMPOSE_FILES="-f ./docker/docker-compose.yaml"
+OPENROSDE_COMPOSE_FILES=(-f ./docker/docker-compose.yaml)
 
 # Add the overlay of the platform, then the overlays of the active extensions and the setup, in the order 'scripts/load-extension-paths.bash' lists them.
 # Relative paths in an overlay are resolved against './docker/' of the core, as Docker Compose resolves them against the first file.
 for OPENROSDE_COMPOSE_OVERLAY_FILE in "${OPENROSDE_COMPOSE_OVERLAY_FILES[@]}"; do
-  OPENROSDE_COMPOSE_FILES="${OPENROSDE_COMPOSE_FILES} -f ${OPENROSDE_COMPOSE_OVERLAY_FILE}"
+  OPENROSDE_COMPOSE_FILES+=(-f "${OPENROSDE_COMPOSE_OVERLAY_FILE}")
 done
 
 # Add the user overlay (always present, ships with OpenRoSDE).
-OPENROSDE_COMPOSE_FILES="${OPENROSDE_COMPOSE_FILES} -f ./docker/docker-compose-user.yaml"
+OPENROSDE_COMPOSE_FILES+=(-f ./docker/docker-compose-user.yaml)
 
 # Add the overlay of the GPU that the host has.
 if [ -e /proc/driver/nvidia/version ]; then
   # Native Nvidia GPU detected: enable GPU acceleration via Nvidia Container Toolkit.
-  OPENROSDE_COMPOSE_FILES="${OPENROSDE_COMPOSE_FILES} -f ./docker/docker-compose-nvidia.yaml"
+  OPENROSDE_COMPOSE_FILES+=(-f ./docker/docker-compose-nvidia.yaml)
 elif [ -e /dev/dxg ]; then
   # WSL 2 GPU detected: enable GPU-accelerated rendering via the WSLg D3D12 Mesa driver.
-  OPENROSDE_COMPOSE_FILES="${OPENROSDE_COMPOSE_FILES} -f ./docker/docker-compose-wsl.yaml"
+  OPENROSDE_COMPOSE_FILES+=(-f ./docker/docker-compose-wsl.yaml)
 fi
 
 # Run the Docker container in the background.
@@ -63,7 +71,7 @@ if tmux has-session -t "=openrosde-${OPENROSDE_ROBOT_PLATFORM}-${OPENROSDE_DOCKE
   echo "Entering the running container '${OPENROSDE_DOCKER_CONTAINER}' of the 'tmux' session, which takes changed settings once the session is closed and started again."
 else
   OPENROSDE_CONTAINER_EXIT_CODE=0
-  docker compose -p ${OPENROSDE_DOCKER_PROJECT} ${OPENROSDE_COMPOSE_FILES} up -d openrosde || OPENROSDE_CONTAINER_EXIT_CODE=$?
+  docker compose -p ${OPENROSDE_DOCKER_PROJECT} "${OPENROSDE_COMPOSE_FILES[@]}" up -d openrosde || OPENROSDE_CONTAINER_EXIT_CODE=$?
   if [ "${OPENROSDE_CONTAINER_EXIT_CODE}" -ne 0 ]; then
     echo "Error: The container '${OPENROSDE_DOCKER_CONTAINER}' did not start, and Docker Compose ended with the exit code ${OPENROSDE_CONTAINER_EXIT_CODE}." >&2
     exit "${OPENROSDE_CONTAINER_EXIT_CODE}"
@@ -78,11 +86,13 @@ if [ -n "${OPENROSDE_ROBOT_HOSTNAME}" ]; then
   OPENROSDE_ROBOT_RESOLVED_HOSTNAME=${OPENROSDE_ROBOT_HOSTNAME}
   echo "Now resolving local host name '${OPENROSDE_ROBOT_RESOLVED_HOSTNAME}'..."
   OPENROSDE_ROBOT_IP=$(avahi-resolve -4 --name ${OPENROSDE_ROBOT_RESOLVED_HOSTNAME} | cut -f 2)
-  if [ "$?" != "0" ]; then
+  if ! command -v avahi-resolve > /dev/null 2>&1; then
     echo "Failed to execute 'avahi-resolve'. You may need to install 'avahi-utils'."
   elif [ ! -z "${OPENROSDE_ROBOT_IP}" ]; then
     echo "Successfully resolved host name '${OPENROSDE_ROBOT_RESOLVED_HOSTNAME}' as '${OPENROSDE_ROBOT_IP}': '/etc/hosts' in the container is automatically updated."
+    # Leave the file alone when it already names the robot so, since every pane of a session runs this script at about the same time.
     docker exec -i ${OPENROSDE_DOCKER_CONTAINER} bash <<EOF
+grep -qxF '${OPENROSDE_ROBOT_IP} ${OPENROSDE_ROBOT_RESOLVED_HOSTNAME}' /etc/hosts && exit 0;
 sed -n -e '/^[^#[:space:]]*[[:space:]]\+${OPENROSDE_ROBOT_RESOLVED_HOSTNAME}\$/!p' /etc/hosts > /etc/hosts.tmp;
 echo '${OPENROSDE_ROBOT_IP} ${OPENROSDE_ROBOT_RESOLVED_HOSTNAME}' >> /etc/hosts.tmp
 cp /etc/hosts.tmp /etc/hosts;

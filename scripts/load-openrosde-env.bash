@@ -13,11 +13,16 @@
 # Resolve the repository root directory relative to this script.
 OPENROSDE_ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# Load the default environment variables from the '.env' file:
+# Load the default environment variables from the '.env' file, and keep the quiet mode of a caller that asks for it:
+OPENROSDE_CALLER_QUIET="${OPENROSDE_QUIET}"
 source "${OPENROSDE_ROOT_DIR}/.env"
 
 # Overwrite the default environment variables with the user's variables from the '.env.custom' file (if it exists):
 source "${OPENROSDE_ROOT_DIR}/scripts/load-env-custom.bash" "${OPENROSDE_ROOT_DIR}"
+if [ "${OPENROSDE_CALLER_QUIET}" = "true" ]; then
+  OPENROSDE_QUIET=true
+fi
+unset OPENROSDE_CALLER_QUIET
 
 # Stop when the settings name no ROS that OpenRoSDE runs, '1' for ROS 1 or '2' for ROS 2, which a platform on ROS 2 sets in its template with its distribution.
 if [ "${OPENROSDE_ROS_VERSION}" != "1" ] && [ "${OPENROSDE_ROS_VERSION}" != "2" ]; then
@@ -43,10 +48,10 @@ fi
 ################################################################################
 
 # Set the Docker container name from the [docker-project] argument.
-# If no [docker-project] is given, use the current user name as the Docker project name.
+# If no [docker-project] is given, use the current user name as the Docker project name, in lowercase and with a dash for every character that Docker refuses there, such as the dot of 'First.Last'.
 OPENROSDE_DOCKER_PROJECT=$1
 if [ -z "${OPENROSDE_DOCKER_PROJECT}" ]; then
-  OPENROSDE_DOCKER_PROJECT=${USER}
+  OPENROSDE_DOCKER_PROJECT="$(printf '%s' "${USER}" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_-' '-')"
 fi
 OPENROSDE_DOCKER_CONTAINER="openrosde-${OPENROSDE_ROBOT_PLATFORM}-${OPENROSDE_DOCKER_PROJECT}-1"
 
