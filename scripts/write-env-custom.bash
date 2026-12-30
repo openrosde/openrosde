@@ -54,10 +54,11 @@ function openrosde-print-setup-lines () {
 
 ################################################################################
 
-# Find the template of the previous setup, which '.env.custom' names, or its platform in a file from before the setups existed.
+# Find the template of the previous setup, which '.env.custom' names, or its platform in a file from before the setups existed, or else '.env', for a file that holds settings of the person alone.
 source "${OPENROSDE_ROOT_DIR}/scripts/translate-old-names.bash"
 source "${OPENROSDE_ROOT_DIR}/scripts/load-extension-paths.bash" "${OPENROSDE_ROOT_DIR}"
 OPENROSDE_OLD_SETUP_NAME="$(unset OPENROSDE_ROBOT_SETUP OPENROSDE_ROBOT_PLATFORM; source "${OPENROSDE_ROOT_DIR}/scripts/load-env-custom.bash" "${OPENROSDE_ROOT_DIR}" > /dev/null 2>&1; echo "${OPENROSDE_ROBOT_SETUP:-${OPENROSDE_ROBOT_PLATFORM}}")"
+OPENROSDE_OLD_SETUP_NAME="${OPENROSDE_OLD_SETUP_NAME:-$(unset OPENROSDE_ROBOT_SETUP; source "${OPENROSDE_ROOT_DIR}/.env" > /dev/null 2>&1; echo "${OPENROSDE_ROBOT_SETUP}")}"
 OPENROSDE_OLD_SETUP_NAME="$(openrosde-translate-platform-name "${OPENROSDE_OLD_SETUP_NAME}")"
 OPENROSDE_OLD_TEMPLATE_FILE="$(openrosde-find-extension-file "env/${OPENROSDE_OLD_SETUP_NAME}.env")"
 if [ ! -f "${OPENROSDE_OLD_TEMPLATE_FILE}" ]; then
@@ -78,7 +79,11 @@ for OPENROSDE_SETTING_NAME in $(openrosde-print-setting-names "${OPENROSDE_CUSTO
     && [[ "${OPENROSDE_OLD_TEMPLATE_NAMES}" != *" ${OPENROSDE_NEW_SETTING_NAME} "* ]] \
     && [[ "${OPENROSDE_NEW_TEMPLATE_NAMES}" != *" ${OPENROSDE_NEW_SETTING_NAME} "* ]] \
     && [[ "${OPENROSDE_SETTING_LINE}" != *\\ ]] && bash -n <<< "${OPENROSDE_SETTING_LINE}" 2>/dev/null; then
-    OPENROSDE_KEPT_SETTING_LINES+=("${OPENROSDE_NEW_SETTING_NAME}=${OPENROSDE_SETTING_LINE#*=}")
+    OPENROSDE_SETTING_PREFIX=""
+    if [[ "${OPENROSDE_SETTING_LINE}" == export[[:space:]]* ]]; then
+      OPENROSDE_SETTING_PREFIX="export "
+    fi
+    OPENROSDE_KEPT_SETTING_LINES+=("${OPENROSDE_SETTING_PREFIX}${OPENROSDE_NEW_SETTING_NAME}=${OPENROSDE_SETTING_LINE#*=}")
     OPENROSDE_KEPT_SETTING_NAMES="${OPENROSDE_KEPT_SETTING_NAMES}, '${OPENROSDE_NEW_SETTING_NAME}'"
   elif [ "${OPENROSDE_SETTING_LINE}" != "$(openrosde-print-setting-line "${OPENROSDE_OLD_TEMPLATE_FILE}" "${OPENROSDE_SETTING_NAME}")" ]; then
     OPENROSDE_LEFT_SETTING_NAMES="${OPENROSDE_LEFT_SETTING_NAMES}, '${OPENROSDE_SETTING_NAME}'"
@@ -87,8 +92,8 @@ done
 
 ################################################################################
 
-# Save the '.env.custom' of before when a person changed it, unless a file saved earlier already holds the same.
-if [ "$(openrosde-print-setup-lines "${OPENROSDE_CUSTOM_ENV_FILE}")" != "$(openrosde-print-setup-lines "${OPENROSDE_OLD_TEMPLATE_FILE}")" ]; then
+# Save the '.env.custom' of before when it holds a setting that the new one loses, or when a person changed it, unless a file saved earlier already holds the same.
+if [ -n "${OPENROSDE_LEFT_SETTING_NAMES}" ] || [ "$(openrosde-print-setup-lines "${OPENROSDE_CUSTOM_ENV_FILE}")" != "$(openrosde-print-setup-lines "${OPENROSDE_OLD_TEMPLATE_FILE}")" ]; then
   OPENROSDE_SAVED_ENV_FILE="${OPENROSDE_CUSTOM_ENV_FILE}.${OPENROSDE_OLD_SETUP_NAME:-unknown}"
   OPENROSDE_SAVED_FILE_NUMBER=1
   while [ -e "${OPENROSDE_SAVED_ENV_FILE}" ] && ! cmp -s "${OPENROSDE_CUSTOM_ENV_FILE}" "${OPENROSDE_SAVED_ENV_FILE}"; do

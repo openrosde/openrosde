@@ -67,13 +67,14 @@ function openrosde-translate-setting-name () {
   echo "${OPENROSDE_SETTING_NAME}"
 }
 
-# Copy the value of every old setting that a file sets to the setting of today, unless the file sets that one too.
+# Copy the value of every old setting that a file sets to the setting of today, unless the file sets that one too, whether its names start with 'OPENROSDE_' or still with 'SDE_', which 'scripts/load-env-custom.bash' reads first.
 function openrosde-translate-old-settings () {
   local OPENROSDE_NAME_PAIR OPENROSDE_OLD_NAME OPENROSDE_NEW_NAME
+  local OPENROSDE_SETTING_START='^(export[[:space:]]+)?(OPENROSDE|SDE)_'
   for OPENROSDE_NAME_PAIR in ${OPENROSDE_OLD_SETTING_PAIRS}; do
     OPENROSDE_OLD_NAME="${OPENROSDE_NAME_PAIR%%:*}"
     OPENROSDE_NEW_NAME="${OPENROSDE_NAME_PAIR#*:}"
-    if grep -q "^${OPENROSDE_OLD_NAME}=" "$1" && ! grep -q "^${OPENROSDE_NEW_NAME}=" "$1"; then
+    if grep -qE "${OPENROSDE_SETTING_START}${OPENROSDE_OLD_NAME#OPENROSDE_}=" "$1" && ! grep -qE "${OPENROSDE_SETTING_START}${OPENROSDE_NEW_NAME#OPENROSDE_}=" "$1"; then
       printf -v "${OPENROSDE_NEW_NAME}" '%s' "${!OPENROSDE_OLD_NAME}"
       echo "Warning: '$1' still sets '${OPENROSDE_OLD_NAME}', which is now named '${OPENROSDE_NEW_NAME}', so rename it before the next major release of OpenRoSDE." >&2
     fi

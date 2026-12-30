@@ -76,6 +76,11 @@ openrosde-test-run bash -c 'source ./scripts/load-openrosde-env.bash test 2> war
 openrosde-test-check "reads the old settings under their names of today, with one warning for each and one for the platform" \
   "$(printf '%s\n' "foo-ros1 foo-robot.local 192.0.2.10 30" "4")" \
   "${OPENROSDE_TEST_OUTPUT}"
+sed -i -e 's/^OPENROSDE_/SDE_/' -e 's/^SDE_ROS_CLIENT_IP/export &/' "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"
+openrosde-test-run bash -c 'source ./scripts/load-openrosde-env.bash test > /dev/null 2>&1; echo "${OPENROSDE_ROBOT_PLATFORM} ${OPENROSDE_ROS_REMOTE_HOSTNAME} ${OPENROSDE_ROS1_CLIENT_IP} ${OPENROSDE_ROS2_DOMAIN_ID}"'
+openrosde-test-check "reads them too when their names still start with 'SDE_', with 'export' or without" \
+  "foo-ros1 foo-robot.local 192.0.2.10 30" \
+  "${OPENROSDE_TEST_OUTPUT}"
 echo "OPENROSDE_ROS_REMOTE_HOSTNAME=localhost" >> "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"
 openrosde-test-run bash -c 'source ./scripts/load-openrosde-env.bash test > /dev/null 2>&1; echo "${OPENROSDE_ROS_REMOTE_HOSTNAME}"'
 openrosde-test-check "prefers the setting of today when a file sets both" \
