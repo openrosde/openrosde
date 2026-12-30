@@ -146,7 +146,7 @@ awk -F '\t' '{ count[$6 ~ /^ERROR/ ? "failed" : $6]++ } $6 ~ /^ERROR/ { print "W
 docker exec "${OPENROSDE_CI_CONTAINER_NAME}" bash -c "source ${OPENROSDE_CONTAINER_ROOT_DIR}/scripts/load-openrosde-settings.bash ${OPENROSDE_CONTAINER_ROOT_DIR} && bash ${OPENROSDE_CONTAINER_ROOT_DIR}/docker/openrosde-base/scripts/reset-ros-workspaces.bash"
 OPENROSDE_CI_EXIT_CODE=$?
 
-# Disconnect the container from every network, and stop if any network is left, then check the robot model that the file service serves, the goal watchdog on ROS 2, and the launch entry points, and run the checks of the extensions, each even when another fails.
+# Disconnect the container from every network, and stop if any network is left, then check the robot model that the file service serves, the goal watchdog and the FlexBE behaviors on ROS 2, and the launch entry points, and run the checks of the extensions, each even when another fails.
 if [ "${OPENROSDE_CI_EXIT_CODE}" -eq 0 ]; then
   for OPENROSDE_CI_NETWORK_NAME in $(docker inspect --format '{{ range $name, $network := .NetworkSettings.Networks }}{{ $name }} {{ end }}' "${OPENROSDE_CI_CONTAINER_NAME}"); do
     docker network disconnect "${OPENROSDE_CI_NETWORK_NAME}" "${OPENROSDE_CI_CONTAINER_NAME}"
@@ -158,6 +158,7 @@ if [ "${OPENROSDE_CI_EXIT_CODE}" -eq 0 ]; then
   echo "Disconnected the container '${OPENROSDE_CI_CONTAINER_NAME}' from every network before the checks."
   docker exec "${OPENROSDE_CI_CONTAINER_NAME}" bash ${OPENROSDE_CONTAINER_ROOT_DIR}/ci/check-robot-model.bash ${OPENROSDE_CI_ROBOT_MODEL_ARGS} || OPENROSDE_CI_EXIT_CODE=1
   docker exec "${OPENROSDE_CI_CONTAINER_NAME}" bash ${OPENROSDE_CONTAINER_ROOT_DIR}/ci/check-goal-watchdog.bash || OPENROSDE_CI_EXIT_CODE=1
+  docker exec "${OPENROSDE_CI_CONTAINER_NAME}" bash ${OPENROSDE_CONTAINER_ROOT_DIR}/ci/check-flexbe-behaviors.bash || OPENROSDE_CI_EXIT_CODE=1
   docker exec "${OPENROSDE_CI_CONTAINER_NAME}" bash ${OPENROSDE_CONTAINER_ROOT_DIR}/ci/check-launch-files.bash "$1" || OPENROSDE_CI_EXIT_CODE=1
   docker exec "${OPENROSDE_CI_CONTAINER_NAME}" bash ${OPENROSDE_CONTAINER_ROOT_DIR}/ci/run-extension-checks.bash "$1" || OPENROSDE_CI_EXIT_CODE=1
 fi

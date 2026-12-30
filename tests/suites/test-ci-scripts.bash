@@ -420,6 +420,7 @@ openrosde-test-check "selects the template of the setup, builds in the image of 
     "docker inspect --format {{ len .NetworkSettings.Networks }} openrosde-ci-ur5e" \
     "docker exec openrosde-ci-ur5e bash /root/OpenRoSDE/ci/check-robot-model.bash" \
     "docker exec openrosde-ci-ur5e bash /root/OpenRoSDE/ci/check-goal-watchdog.bash" \
+    "docker exec openrosde-ci-ur5e bash /root/OpenRoSDE/ci/check-flexbe-behaviors.bash" \
     "docker exec openrosde-ci-ur5e bash /root/OpenRoSDE/ci/check-launch-files.bash ur5e" \
     "docker exec openrosde-ci-ur5e bash /root/OpenRoSDE/ci/run-extension-checks.bash ur5e")" \
   "$(echo "status ${OPENROSDE_TEST_EXIT_CODE}"; head -n "$(grep -c '' "${OPENROSDE_TEST_ROOT_DIR}/env/ur5e.env")" "${OPENROSDE_TEST_ROOT_DIR}/.env.custom" | cmp -s - "${OPENROSDE_TEST_ROOT_DIR}/env/ur5e.env" && echo "same template"; openrosde-test-print-calls | grep '^docker ')"

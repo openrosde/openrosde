@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `README.md` lists the platforms `kachaka-ros2` and `reachy-mini-ros2`, the Preferred Robotics Kachaka and the Pollen Robotics Reachy Mini in simulation on ROS 2 (#24, #25).
 - A layout that ends with `-mujoco` or `-simulation` counts as a simulation beside those that end with `-gazebo`, and a session without a named layout opens the simulation that the platform has, such as `default-simulation` for a robot without Gazebo (#24).
 - `mcp/` holds `openrosde-mcp`, a server of the Model Context Protocol that lets an AI agent observe a robot and, only when a person starts it with `--allow-changes`, drive a simulation, as `docs/mcp-server.md` describes (#23).
+- The workspace of the core on ROS 2 holds the generic states of FlexBE, from the submodule `flexbe_generic_states`, and `ci/check-flexbe-behaviors.bash` checks in the CI that every behavior of a setup on ROS 2 loads (#18).
 - `goal_watchdog_default.launch.xml` cancels the goals of a client of `rosbridge` that goes silent while its robot moves, on ROS 2, since `rosbridge` keeps them running, and no session starts it by itself (#26).
 - `openrosde` is one command over the entry scripts, which shows what is selected and what runs, starts and stops a launch file in its pane, and answers in JSON with stable exit codes, as `docs/command-line.md` describes (#22).
   It refuses to start without a person what can reach a real robot.

@@ -92,7 +92,7 @@ The other interfaces of the products, such as the gripper action, the camera rel
   - `openrosde_catkin_ws/`: Shared workspace (FlexBE packages, `openrosde_launch/`).
   - `user_catkin_ws/`: User overlay workspace (`openrosde_user_launch/`, `openrosde_user_behaviors/`). Platform-agnostic.
 - `ros2/`: colcon workspaces of the platforms on ROS 2.
-  - `openrosde_colcon_ws/`: Shared workspace (the submodule `flexbe_webui`, `openrosde_flexbe_states/` with the FlexBE states that several platforms share, and `openrosde_launch/` with `flexbe_webui_default.launch.xml`, `rosbridge_server_default.launch.xml`, and `rqt_suite_default.launch.xml`).
+  - `openrosde_colcon_ws/`: Shared workspace (the submodules `flexbe_webui` and `flexbe_generic_states`, `openrosde_flexbe_states/` with the FlexBE states that several platforms share, and `openrosde_launch/` with `flexbe_webui_default.launch.xml`, `rosbridge_server_default.launch.xml`, and `rqt_suite_default.launch.xml`).
   - `user_colcon_ws/`: User overlay workspace (`openrosde_user_launch/` with `user_example_default.launch.xml`, and `openrosde_user_behaviors/`). Platform-agnostic.
 - `scripts/`: Shared shell scripts (`load-openrosde-env.bash`, `load-openrosde-settings.bash`, `load-env-custom.bash`, `load-extension-paths.bash`, `build-extension-layers.bash`, `list-robot-platforms.bash`, `list-robot-setups.bash`, `generate-mesh-glbs.bash`, `print-tmux-splash.bash`, `update-git-submodules.bash`, `write-env-custom.bash`, `apply-submodule-patches.bash`, `translate-old-names.bash`, `copy-shared-rules.bash`), and the optional scripts of each setup or platform in `scripts/<setup or platform>/`.
 - `patches/`: Patches of the Git submodules, mirroring the submodule paths.
@@ -507,7 +507,7 @@ All submodules use `ignore = dirty` in `.gitmodules`.
 
 Current submodules:
 - Shared (`openrosde_catkin_ws`): `flexbe_behavior_engine`, `flexbe_app`, `flexbe_generic_states`.
-- Shared on ROS 2 (`openrosde_colcon_ws`): `flexbe_webui`.
+- Shared on ROS 2 (`openrosde_colcon_ws`): `flexbe_webui` and `flexbe_generic_states`.
 - The platforms and devices in repositories of their own declare their submodules in their own `.gitmodules`: `fetch_gazebo` in `openrosde-platform-fetch`, `sciurus17_ros` and `sciurus17_description` in `openrosde-platform-sciurus17`, `denso_cobotta_ros` in `openrosde-platform-cobotta`, and `onrobot` and `roboticsgroup_upatras_gazebo_plugins` in `openrosde-device-onrobot`, at the commits that this repository pinned.
 - UR5e (`openrosde-platform-ur5e`): no submodules, since the plain robot needs only the packages of its image.
 - TurtleBot3 on ROS 2 (`openrosde-platform-turtlebot3`): `turtlebot3` of ROBOTIS in `ros2/turtlebot3_colcon_ws/src/`, at the tag `2.3.7`, with a patch for Lyrical, since no distribution releases it for Lyrical.
