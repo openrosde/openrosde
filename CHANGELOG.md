@@ -9,7 +9,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 ### Added
 
 - `docs/extensions.md` lists the interface of the core that an extension may rely on, which `tests/suites/test-extension-interface.bash` checks (#31).
-- The input `setups` of `.github/workflows/extension.yml` keeps the test jobs of the setups it names, so that a device of ROS 1 that `extra-extensions` adds to every setup is tested on `ur5e-ros1` alone rather than built on a setup of ROS 2 (#11).
 - `scripts/translate-old-names.bash` keeps the names of before `ros1` and `ros2` working on ROS 1 until the next major release, each with a warning that gives the name of today: the platforms and the setups, also as arguments of the two switch scripts, the settings of `.env.custom`, the shell commands of the container, and the folder `ros/` of an extension (#17).
 - `env/openrosde-ros1.env` holds the settings of ROS 1 beside `env/openrosde-ros2.env`, and the CI tests the core alone with each (#17).
 - `README.md` lists the platform `ur5e-ros2`, the UR5e on ROS 2 in Gazebo, on mock hardware, and on the real arm, which nobody has moved on ROS 2 yet (openrosde/openrosde-platform-ur5e#4).
@@ -56,12 +55,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `RUN-TMUX-SESSION.bash` refuses a layout that no pane file names, and another layout than the one of the running session, with the command that closes the session, where it attached to the running one without a word (#21).
 - `RUN-DOCKER-CONTAINER.bash` enters the container of a running `tmux` session as it is, where a changed setting recreated the container and closed every pane of the session (#21).
 - The base image of ROS 2 starts from the current `ros:lyrical-ros-base`, pinned by its digest (#29).
-- The documentation describes the CI on GitHub Actions, the workflow `test-with-openrosde.yml` that a platform or a device calls, and `ci/` as the scripts that the workflows run, in place of the GitLab pipeline and its trigger, and names the open issues by their numbers on GitHub (#14).
-- `docs/robot-models.md` explains why the meshes travel as GLB files, why the file service serves 12,000,000 bytes at most, and how a robot without OpenRoSDE serves its model the same way (#14).
-- `docs/basic-usage.md` ends with the `tmux` session and its standard tabs (#14).
-- The VS Code workspace recommends the extensions of GitHub Actions and of GitHub pull requests in place of the extension of GitLab (#14).
-- `README.md` lists the public devices beside the platforms, and its third-party software names ROS 2 Lyrical, the file service of ROS# on ROS 2, and the notices of the devices (#14).
-- `AGENTS.md` and `CONTRIBUTING.md` hold the rules that every repository of OpenRoSDE shares, between marker lines, with a `dev` and a `main` branch in every repository, and `scripts/copy-shared-rules.bash` compares the copies or updates them (#29).
 - The shared rules say which versions of the core, the platforms, the devices, and the adapters of OpenRoIS work together, what the stages of a version mean, and that working files belong in `_tmp/`, which Git ignores (#38).
 - `ci/extensions.repos` pins every platform at its merged commit, so the CI also builds, tests, and publishes the images `hsr-ros2-devel`, `sciurus17-ros2-devel`, and `cobotta-ros2-devel` (#16).
 
@@ -80,9 +73,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `SWITCH-ROBOT-PLATFORM.bash` and `SWITCH-ROBOT-SETUP.bash` keep the settings of `.env.custom` that no setup declares, apart from the address of a device, and save the file as `.env.custom.<setup>` when a person changed anything else in it, where they overwrote it (#28).
 - `BUILD-DOCKER-IMAGE.bash` and `RUN-DOCKER-CONTAINER.bash` match the containers of their project exactly, where the project `test` also stopped the container of `my-test` (#21).
 - `openrosde-kill-ros-nodes` stops the server of Gazebo on ROS 2, whose process is `gz-sim-main`, and the nodes that `ros2 run` starts with no option (#21).
-- The migration notes of 3.0.0 clone the platforms from `https://github.com/openrosde/`, where they live since the move, rather than from the GitLab namespace where they were staged before it, which is deleted (#15).
 - The check of the robot model waits up to 60 seconds for `rosapi` to know the type of the file service, rather than failing when the service registers late (#12).
-- `AGENTS.md` names `ci/publish-ci-images.bash` and the `main` image of the platform under the user overlay, in place of a removed script and of the `latest` tag that the registry no longer keeps (#14).
 - `RUN-DOCKER-CONTAINER.bash` and `BUILD-DOCKER-IMAGE.bash` stop at a `tmux` session or at a launch file that still runs in the container that they would remove, also one of another platform under the same project (#31).
 - `BUILD-DOCKER-IMAGE.bash` removes the container once the images are ready, where a failed build left the user without a container (#31).
 - `RUN-DOCKER-CONTAINER.bash` opens the display of the user to the `root` user of a container alone, where it opened it to every user of the computer (#31).
@@ -104,6 +95,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `openrosde-build-ros-workspaces` leaves the workspaces that the shell already sourced out of a build on ROS 2, where the shared workspace also sourced the platform built on top of it (#31).
 - `ci/check-no-motion.bash` refuses the bringup of a real robot with `openrosde bringup` or its scripts, and a command that a Python script gives as a list (#31).
 - The converter of robot meshes leaves the color profile of a texture out of its GLB, which glTF tells a client to ignore and its validator refuses, as in four models of the simulated apartment of the HSR (#39).
+
+## [3.1.0] - 2026-12-31
+
+OpenRoSDE 3.1.0 gathers the changes since the move to GitHub, and goes with the version 3.1 of each robot and device.
+
+### Added
+
+- The input `setups` of `.github/workflows/extension.yml` keeps the test jobs of the setups it names, so that a device of ROS 1 that `extra-extensions` adds to every setup is tested on `ur5e` alone rather than built on a setup of ROS 2 (#11).
+
+### Changed
+
+- The documentation describes the CI on GitHub Actions, the workflow `test-with-openrosde.yml` that a platform or a device calls, and `gitlab-ci/` as the scripts that the workflows run until #13 renames it, in place of the GitLab pipeline and its trigger, and names the open issues by their numbers on GitHub (#14).
+- `docs/robot-models.md` explains why the meshes travel as GLB files, why the file service serves 12,000,000 bytes at most, and how a robot without OpenRoSDE serves its model the same way (#14).
+- `docs/basic-usage.md` ends with the `tmux` session and its standard tabs, and every guide presents the `tmux` sessions first and the Terminator layouts as kept until #3 removes them (#14).
+- The VS Code workspace recommends the extensions of GitHub Actions and of GitHub pull requests in place of the extension of GitLab (#14).
+- `README.md` lists the public devices beside the platforms, and its third-party software names ROS 2 Lyrical, the file service of ROS# on ROS 2, and the notices of the devices (#14).
+- `AGENTS.md` and `CONTRIBUTING.md` hold the rules that every repository of OpenRoSDE shares, between marker lines, with a `dev` and a `main` branch in every repository, and `scripts/copy-shared-rules.bash` compares the copies or updates them.
+
+### Fixed
+
+- The migration notes of 3.0.0 clone the platforms from `https://github.com/openrosde/`, where they live since the move, rather than from the GitLab namespace where they were staged before it, which is deleted (#15).
+- `docs/user-overlay.md` names Number 12 (`terminal25`) of the Terminator layouts as the pane of the user overlay, as the layouts and `AGENTS.md` do, rather than Number 13 (#14).
+- `AGENTS.md` names `gitlab-ci/publish-ci-images.bash` and the `main` image of the platform under the user overlay, in place of a removed script and of the `latest` tag that the registry no longer keeps (#14).
 
 ## [3.0.0] - 2026-10-16
 
@@ -560,7 +574,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 - Initial public release of the SDE: Docker-based ROS Noetic development environment with Gazebo, RViz, and Terminator integration.
 
-[Unreleased]: https://github.com/openrosde/openrosde/compare/v3.0.0...dev
+[Unreleased]: https://github.com/openrosde/openrosde/compare/v3.1.0...dev
+[3.1.0]: https://github.com/openrosde/openrosde/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/openrosde/openrosde/compare/v2.12.0...v3.0.0
 [2.12.0]: https://github.com/openrosde/openrosde/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/openrosde/openrosde/compare/v2.10.0...v2.11.0
