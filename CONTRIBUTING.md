@@ -23,8 +23,8 @@ Another section of this file, or the guide of a repository, can add to this work
 - `main` is the default branch, and holds the released or published state of a repository, such as the releases of the core or the website.
 - `dev` is the integration branch, where every change lands first.
 - `dev` and `main` are protected: a change reaches them only through a pull request, and nobody pushes to them directly, including the maintainers, whose accounts GitHub does not stop.
-- In the core, `dev` reaches `main` at a release, as Releases of its `CONTRIBUTING.md` describes.
-- In a repository that makes no versioned release, `dev` reaches `main` through a pull request that a maintainer asks for.
+- In the core, a platform, a device, or an adapter, `dev` reaches `main` at a release, as Releases of `CONTRIBUTING.md` of the core describes.
+- In a repository that makes no versioned release, such as the website, `dev` reaches `main` through a pull request that a maintainer asks for.
 - A branch for a change is short-lived and named `<type>/<description>` after the type of a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/), with a lowercase, hyphenated description that opens with an imperative verb, as [Conventional Branch](https://conventionalbranch.org/) does, such as `feat/add-extension-parts`, `fix/allow-anonymous-pull`, or `docs/update-readme`.
 - A release branch is named `release/vX.Y.Z`, the one name without a verb.
 - Start a branch from the latest `dev`, and open its pull request into `dev`.
@@ -81,10 +81,20 @@ Another section of this file, or the guide of a repository, can add to this work
 
 ### Changelog & Versions
 
-- Keep `CHANGELOG.md`, in a repository that has one, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version releases with [Semantic Versioning](https://semver.org/).
-- Keep a section `## [Unreleased]` at the top of `CHANGELOG.md`, with the subsections `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, and `Security`, leaving out the empty ones.
+- Keep `CHANGELOG.md`, in a repository that has one, in the format of [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and version releases with [Semantic Versioning](https://semver.org/).
+- Keep a section `## [Unreleased]` at the top of `CHANGELOG.md`, with the subsections `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, and `Security`, each one at most once in a version and with no emoji, leaving out the empty ones.
 - Add one line per pull request to the matching subsection of `[Unreleased]`, with the number of the pull request, such as `- Add the setups of extensions (#23).`.
-- Rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD` at a release, and open an empty `[Unreleased]` above it.
+- Open the line of a change that breaks something with `**Breaking:**`.
+- Rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD` at a release, open an empty `[Unreleased]` above it, and update the links at the bottom of the file, where each version points to its exact changes.
+- Raise the first number of the core for a really big release or a change that breaks its extensions, the second for new features, and the third for fixes.
+- Give a platform or a device the first two numbers of the core that it was tested with, so that `v4.1.3` of a robot was tested with the core `v4.1`, and keep the third number for its own fixes and small additions.
+- Give an adapter of OpenRoIS the first two numbers of the OpenRoIS packages that it was tested with, since it belongs to that family by its name.
+- Release a platform, a device, or an adapter once it is ready and tested, since a new version of the core forces no release of the others, and skip the versions that it was never tested with.
+- Mark a version that may still change with `-alpha.1`, one that is complete but not proven on the real robot with `-beta.1`, and, where it helps, one that is final unless a last problem shows up with `-rc.1`, counting from 1.
+- Keep `-dev` and `-pre` for temporary work, and never release under them.
+- Write a version with a small `v` wherever people read it, as in `v1.2.0` for a tag, the title of a release, the documentation, and a message, and as the bare number in `CHANGELOG.md` and in the file of a package.
+- Title a release with its tag alone, copy its text from its section in `CHANGELOG.md`, and mark a release that carries a stage as a pre-release.
+- Never rename, move, or delete a tag, since links, packages, and downloads point to it.
 - Leave history to the commits and the pull requests in a repository without a `CHANGELOG.md`.
 
 <!-- shared-workflow:end -->
@@ -130,6 +140,10 @@ Release procedure (per release):
       --title "vX.Y.Z" \
       --notes-file <(awk '/^## \[X.Y.Z\]/{p=1;next} p&&/^## \[/{exit} p' CHANGELOG.md)
     ```
+
+    Add `--prerelease` for a version that carries a stage, such as `-beta.1`, so that GitHub does not present it as the latest one.
+
+A platform, a device, or an adapter follows the same steps in its own repository, where a tag publishes no image, and `ci/extensions.repos` of the core can then pin the tag of a platform.
 
 ## Reporting Issues
 
@@ -186,7 +200,8 @@ mkdir -p .github/workflows && cp ../openrosde-platform-cobotta/.github/workflows
 - `NOTICE`: the copyright line of the platform and the notices of the third-party software it fetches or its image installs.
 - `README.md`: what the platform holds, how to clone it, how the CI tests it, and its third-party software, in the structure that every platform repository shares.
 - `AGENTS.md`: the rules of the repository for people and AI agents, with the Shared Conventions between their two marker lines, which stay word for word, and the sections of the platform around them.
-- `.gitignore`: the files that `catkin build` creates in the workspace, which the `.gitignore` of the core does not reach.
+- `CHANGELOG.md`: the changes of the platform, which starts with one line under `### Added` of `## [Unreleased]`, in the format that the [Shared Workflow](#shared-workflow) describes.
+- `.gitignore`: the files that `catkin build` creates in the workspace, which the `.gitignore` of the core does not reach, and the folder `_tmp/` of working files.
 - `.github/workflows/test-with-openrosde.yml`: the workflow that tests the platform with the core on every push to `dev` or `main` and every pull request, through the reusable workflow `extension.yml` of the core, as [docs/extensions.md](docs/extensions.md#-testing-an-extension) describes.
 
 The commands of the steps below run in the folder of the platform repository.

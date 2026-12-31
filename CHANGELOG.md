@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
@@ -62,6 +62,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The VS Code workspace recommends the extensions of GitHub Actions and of GitHub pull requests in place of the extension of GitLab (#14).
 - `README.md` lists the public devices beside the platforms, and its third-party software names ROS 2 Lyrical, the file service of ROS# on ROS 2, and the notices of the devices (#14).
 - `AGENTS.md` and `CONTRIBUTING.md` hold the rules that every repository of OpenRoSDE shares, between marker lines, with a `dev` and a `main` branch in every repository, and `scripts/copy-shared-rules.bash` compares the copies or updates them (#29).
+- The shared rules say which versions of the core, the platforms, the devices, and the adapters of OpenRoIS work together, what the stages of a version mean, and that working files belong in `_tmp/`, which Git ignores (#38).
 
 ### Removed
 
@@ -103,12 +104,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `ci/check-no-motion.bash` refuses the bringup of a real robot with `openrosde bringup` or its scripts, and a command that a Python script gives as a list (#31).
 
 ## [3.0.0] - 2026-10-16
-
-### Changed
-
-- **Breaking:** OpenRoSDE moves from `https://gitlab.com/coarobo/SDE` to `https://github.com/openrosde/openrosde` under the Apache License 2.0, with a `NOTICE` that keeps the MIT notice of the earlier code, its platforms and devices move to `https://github.com/openrosde/openrosde-<extension>`, and its images to `ghcr.io/openrosde`, the default of `OPENROSDE_DOCKER_REGISTRY`, while the GitLab project stays as an archive.
-  Migration: clone the core again from `https://github.com/openrosde/openrosde.git`, since its history on GitHub starts at the public release `v0.0.0` and was rewritten once, then copy `.env.custom` and the clones of `extensions/` into it, run `git remote set-url origin https://github.com/openrosde/<repository>.git` in each clone of a platform or a device, whose history is unchanged, and remove `OPENROSDE_DOCKER_REGISTRY` from `.env.custom` if it names `registry.gitlab.com/coarobo/sde`.
-- `RUN-TMUX-SESSION.bash` opens the windows of every session as tabs numbered from 1 in the standard order `robot`, `extra`, `tools`, `user`, `host`, which `OPENROSDE_TMUX_STANDARD_WINDOWS` of `scripts/load-extension-paths.bash` names, whatever order the pane files declare them in, and leaves out a standard window with no pane, while a window outside them opens after them with a warning (#5).
 
 ### Added
 
@@ -163,6 +158,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **Breaking:** OpenRoSDE moves from `https://gitlab.com/coarobo/SDE` to `https://github.com/openrosde/openrosde` under the Apache License 2.0, with a `NOTICE` that keeps the MIT notice of the earlier code, its platforms and devices move to `https://github.com/openrosde/openrosde-<extension>`, and its images to `ghcr.io/openrosde`, the default of `OPENROSDE_DOCKER_REGISTRY`, while the GitLab project stays as an archive.
+  Migration: clone the core again from `https://github.com/openrosde/openrosde.git`, since its history on GitHub starts at the public release `v0.0.0` and was rewritten once, then copy `.env.custom` and the clones of `extensions/` into it, run `git remote set-url origin https://github.com/openrosde/<repository>.git` in each clone of a platform or a device, whose history is unchanged, and remove `OPENROSDE_DOCKER_REGISTRY` from `.env.custom` if it names `registry.gitlab.com/coarobo/sde`.
+- `RUN-TMUX-SESSION.bash` opens the windows of every session as tabs numbered from 1 in the standard order `robot`, `extra`, `tools`, `user`, `host`, which `OPENROSDE_TMUX_STANDARD_WINDOWS` of `scripts/load-extension-paths.bash` names, whatever order the pane files declare them in, and leaves out a standard window with no pane, while a window outside them opens after them with a warning (#5).
 - `gitlab-ci/extensions.repos` pins `openrosde-platform-turtlebot3` at the commit that adds `turtlebot3-ros2`, so the CI builds the image `turtlebot3-ros2-devel` on the base image of ROS 2 and tests the setup `turtlebot3-ros2` beside `turtlebot3`, with its check over `rosbridge` in Gazebo (#31).
 - The test job of a setup gives the meshes of its container their GLBs before its workspaces build, since a colcon workspace serves the copies of its install space, and `gitlab-ci/check-robot-model.py` reports, rather than fails, a GLB above `max_file_size` whose mesh lies in a Git submodule, third-party code that a platform pins and cannot simplify (#31).
 - `RUN-TERMINATOR-TERMINAL.bash` stops before starting the container, with the command of the `tmux` session, when neither the setup nor its platform has a Terminator layout, as for a platform on ROS 2 (#31).
