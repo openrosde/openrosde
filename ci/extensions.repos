@@ -26,7 +26,7 @@ repositories:
   openrosde-platform-hsr:
     type: git
     url: https://github.com/openrosde/openrosde-platform-hsr.git
-    version: 647a103f1974b6c0ea048242c64a14e93c80e4af
+    version: 25d189e70c337793dc610b7ff832017fbadb278c
   openrosde-platform-sciurus17:
     type: git
     url: https://github.com/openrosde/openrosde-platform-sciurus17.git
