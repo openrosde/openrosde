@@ -127,7 +127,7 @@ You have expertise in Docker, ROS, Bash scripting, and Linux system administrati
 OpenRoSDE supports multiple robot platforms through a single codebase controlled by the `OPENROSDE_ROBOT_PLATFORM` variable in `.env`:
 
 - A shared base Docker image contains common tools and dependencies: `openrosde-base-ros1` for the platforms on ROS 1, and `openrosde-base-ros2` for those on ROS 2, which `OPENROSDE_ROS_VERSION` of the template of the platform selects.
-- Platform-specific images (`turtlebot3-ros1-devel`, `turtlebot3-ros2-devel`, `ur5e-ros1-devel`, `ur5e-ros2-devel`, `fetch-ros1-devel`, `sciurus17-ros1-devel`, `cobotta-ros1-devel`, `hsr-ros1-devel`, `kachaka-ros2-devel`, `reachy-mini-ros2-devel`) extend the base with robot-specific packages, each built from the folder that holds its platform.
+- Platform-specific images (`turtlebot3-ros1-devel`, `turtlebot3-ros2-devel`, `ur5e-ros1-devel`, `ur5e-ros2-devel`, `fetch-ros1-devel`, `sciurus17-ros1-devel`, `sciurus17-ros2-devel`, `cobotta-ros1-devel`, `cobotta-ros2-devel`, `hsr-ros1-devel`, `hsr-ros2-devel`, `kachaka-ros2-devel`, `reachy-mini-ros2-devel`) extend the base with robot-specific packages, each built from the folder that holds its platform.
   The CI of the core publishes under `OPENROSDE_DOCKER_REGISTRY` those of the platforms that `ci/extensions.repos` pins, which leaves out `kachaka-ros2-devel` for now, and `reachy-mini-ros2-devel`, since the packages of its driver state no license that allows their distribution.
 - A user overlay image (`user-devel`) extends the selected platform image and is the actual runtime container. It is platform-agnostic and built locally only, as `openrosde-local/<setup>/user-devel:latest`, a name that no `docker push` can publish.
 - The active extensions may add Docker layers (`docker/<name>-devel/Dockerfile`, or `docker/<name>-ros1-devel/Dockerfile` and `docker/<name>-ros2-devel/Dockerfile` for one version of ROS each, `FROM ${OPENROSDE_PARENT_IMAGE}`) between the platform image and the user overlay, built locally only by `scripts/build-extension-layers.bash`, in the order of the active folders, as `openrosde-local/<setup>/<name>-devel:latest`, and `OPENROSDE_USER_PARENT_IMAGE` names the last one (see `docs/extensions.md`).
@@ -521,7 +521,10 @@ Current submodules:
 - UR5e (`openrosde-platform-ur5e`): no submodules, since the plain robot needs only the packages of its image.
 - TurtleBot3 on ROS 2 (`openrosde-platform-turtlebot3`): `turtlebot3` of ROBOTIS in `ros2/turtlebot3_colcon_ws/src/`, at the tag `2.3.7`, with a patch for Lyrical, since no distribution releases it for Lyrical.
 - Kachaka (`openrosde-platform-kachaka`): `kachaka-api` of Preferred Robotics in `ros2/kachaka_colcon_ws/src/`, at the tag `v3.18.1`.
-- HSR (`openrosde-platform-hsr`): no submodules, since its image copies the HSR stack of the Toyota binary image `ghcr.io/hsr-project/tmc_wrs_binary:noetic-latest`, as the documentation of that repository describes.
+- Sciurus17 on ROS 2 (`openrosde-platform-sciurus17`): the ROS 2 branches of `sciurus17_ros` and `sciurus17_description`, and `rt_manipulators_cpp`, of RT Corporation in `ros2/sciurus17_colcon_ws/src/`.
+- COBOTTA on ROS 2 (`openrosde-platform-cobotta`): `denso_robot_ros2` of DENSO WAVE in `ros2/cobotta_colcon_ws/src/`.
+- HSR on ROS 2 (`openrosde-platform-hsr`): the repositories `hsrb_*` and `tmc_*` of Toyota in `ros2/hsr_colcon_ws/src/`.
+- HSR on ROS 1 (`openrosde-platform-hsr`): no submodules, since its image copies the HSR stack of the Toyota binary image `ghcr.io/hsr-project/tmc_wrs_binary:noetic-latest`, as the documentation of that repository describes.
 
 Current patches:
 - `patches/ros1/openrosde_catkin_ws/src/flexbe_app/0001-fix-curl-redirect.patch`: Fixes a broken curl redirect in the FlexBE app.
