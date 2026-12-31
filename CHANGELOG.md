@@ -56,6 +56,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `RUN-DOCKER-CONTAINER.bash` enters the container of a running `tmux` session as it is, where a changed setting recreated the container and closed every pane of the session (#21).
 - The base image of ROS 2 starts from the current `ros:lyrical-ros-base`, pinned by its digest (#29).
 - The shared rules say which versions of the core, the platforms, the devices, and the adapters of OpenRoIS work together, what the stages of a version mean, and that working files belong in `_tmp/`, which Git ignores (#38).
+- The shared rules say that `main` and `dev` are permanent, that `main` holds only what is released or published, and that every change lands first on `dev` (#45).
 - `ci/extensions.repos` pins every platform at its merged commit, so the CI also builds, tests, and publishes the images `hsr-ros2-devel`, `sciurus17-ros2-devel`, and `cobotta-ros2-devel` (#16).
 
 ### Removed
