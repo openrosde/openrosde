@@ -3,9 +3,8 @@
 # https://docs.github.com/en/actions/sharing-automations/reusing-workflows
 
 # This workflow runs the light checks of OpenRoSDE, which need no secret and no image of the registry, for every pull request, including those of forks.
-# It checks the shell scripts with ShellCheck and the workflows with actionlint, runs the test suites of 'tests/' with every outside command stubbed, checks that no script of the CI can move a robot, and generates the pipeline of the platforms and setups found by name.
+# It checks the shell scripts with ShellCheck and the workflows with actionlint, runs the test suites of 'tests/' with every outside command stubbed and the tests of the MCP server, checks that no script of the CI can move a robot, and lists the jobs of the platforms and setups found by name.
 # The workflow 'ci.yml' calls it first on every push to 'dev', 'main', or a release tag, and builds its image jobs and test jobs from the matrices that 'generate-pipeline-job' prints.
-# The jobs keep the names of the jobs of the GitLab pipeline that they mirror, beside which they run until the move to GitHub is complete.
 
 name: Checks
 
@@ -14,10 +13,10 @@ on:
   workflow_call:
     outputs:
       platforms:
-        description: JSON array of the image jobs of the platforms, from 'gitlab-ci/generate-ci-pipeline.bash'.
+        description: JSON array of the image jobs of the platforms, from '.github/scripts/print-ci-matrices.bash'.
         value: ${{ jobs.generate-pipeline.outputs.platforms }}
       tests:
-        description: JSON array of the test jobs of the setups and of the core alone, from 'gitlab-ci/generate-ci-pipeline.bash'.
+        description: JSON array of the test jobs of the setups and of the core alone, from '.github/scripts/print-ci-matrices.bash'.
         value: ${{ jobs.generate-pipeline.outputs.tests }}
       platform-images:
         description: Names of the platform images to publish, separated by spaces.
@@ -79,7 +78,7 @@ jobs:
 
   ##############################################################################
 
-  # Run the test suites of the scripts, each on scratch copies of the repository with every outside command stubbed, in a Debian container with no network.
+  # Run the test suites of the scripts, each on scratch copies of the repository and of the pinned platforms with every outside command stubbed, in a Debian container with no network.
 
   test-scripts:
     name: test-scripts-job
@@ -91,12 +90,39 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Clone the pinned extensions
+        uses: ./.github/actions/clone-extensions
+
+      # Fail when a pinned platform is missing, rather than skip it.
       - name: Run the test suites
+        env:
+          OPENROSDE_TEST_REQUIRE_PLATFORMS: "true"
         run: bash ./tests/run.bash
 
   ##############################################################################
 
-  # Check that no script that the CI runs can move a robot, in 'gitlab-ci/' and '.github/' of the core and in 'ci/' of the extensions, before any test job runs one.
+  # Run the tests of the MCP server in 'mcp/', with stand-ins of 'openrosde' and of 'rosbridge', in a virtual environment that holds its dependencies.
+
+  test-mcp-server:
+    name: test-mcp-server-job
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the tests of the MCP server
+        run: |
+          python3 -m venv "${RUNNER_TEMP}/openrosde-mcp"
+          "${RUNNER_TEMP}/openrosde-mcp/bin/pip" install ./mcp
+          "${RUNNER_TEMP}/openrosde-mcp/bin/python" -m unittest discover --start-directory mcp/tests
+
+  ##############################################################################
+
+  # Check that no script that the CI runs can move a robot, in 'ci/' and '.github/' of the core and in 'ci/' of the extensions, before any test job runs one, and that 'mcp/' names no such command either.
+  # The check reads text only, so what the tools of the MCP server ask of 'openrosde' and send to 'rosbridge' is left to 'test-mcp-server-job'.
 
   check-scripts:
     name: check-scripts-job
@@ -112,12 +138,11 @@ jobs:
         uses: ./.github/actions/clone-extensions
 
       - name: Check that no script can move a robot
-        run: bash ./gitlab-ci/check-no-motion.bash gitlab-ci .github extensions/*/ci extensions/*/parts/*/ci
+        run: bash ./ci/check-no-motion.bash ci .github mcp extensions/*/ci extensions/*/parts/*/ci
 
   ##############################################################################
 
-  # Generate the child pipeline of GitLab, with one image job per platform and one test job per setup found by name in the core and in the extensions, and print the matrices of 'ci.yml' from it.
-  # Keep the generated pipeline for a day.
+  # Print the matrices of 'ci.yml', with one image job per platform and one test job per setup found by name in the core and in the extensions.
 
   generate-pipeline:
     name: generate-pipeline-job
@@ -136,19 +161,6 @@ jobs:
       - name: Clone the extensions
         uses: ./.github/actions/clone-extensions
 
-      - name: Generate the pipeline and its matrices
+      - name: Print the matrices
         id: matrices
-        env:
-          OPENROSDE_CI_RUNNER_TAG: ubuntu-24.04
-          OPENROSDE_CI_GENERATED_PIPELINE: ${{ runner.temp }}/openrosde-pipeline-generated.yml
-        run: |
-          bash ./gitlab-ci/generate-ci-pipeline.bash > "${OPENROSDE_CI_GENERATED_PIPELINE}"
-          cat "${OPENROSDE_CI_GENERATED_PIPELINE}"
-          bash ./.github/scripts/print-ci-matrices.bash "${OPENROSDE_CI_GENERATED_PIPELINE}" | tee -a "${GITHUB_OUTPUT}"
-
-      - name: Keep the generated pipeline
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: openrosde-pipeline-generated
-          path: ${{ runner.temp }}/openrosde-pipeline-generated.yml
-          retention-days: 1
+        run: bash ./.github/scripts/print-ci-matrices.bash | tee -a "${GITHUB_OUTPUT}"

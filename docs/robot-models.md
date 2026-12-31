@@ -25,10 +25,10 @@ The client first checks that the file service exists, then reads the robot descr
 
 A robot describes itself in `robot_description`, a URDF whose links name their meshes by `package://` addresses, such as `package://ur_description/meshes/ur5e/visual/base.dae`.
 Those files exist only on the robot, in the ROS packages of its image and its workspaces, so a client in a browser or on a headset cannot read them, while `rosbridge` carries topics, services, and parameters but has no file transfer of its own.
-The robot therefore runs a file service next to `rosbridge`, which is the one transport that the core of OpenRoSDE provides to web and Unity clients since the Unity ROS TCP Endpoint left it.
+The robot therefore runs a file service next to `rosbridge`, which is the one transport that the core of OpenRoSDE provides to web and Unity clients.
 `foxglove_bridge` resolves `package://` assets by itself, but the clients of this contract speak `rosbridge`.
 
-`rosbridge_server_default.launch` of `openrosde_launch` starts `rosbridge` on port `9090` and, beside it, the node `file_server` of [ROS#](https://github.com/siemens/ros-sharp) `2.3.1` (Apache 2.0), which the base image builds from source with the patches of `docker/openrosde-base/patches/ros-sharp/`.
+`rosbridge_server_default.launch` of `openrosde_launch` starts `rosbridge` on port `9090` and, beside it, the node `file_server` of [ROS#](https://github.com/siemens/ros-sharp) `2.3.1` (Apache 2.0), which the base image builds from source with the patches of `docker/openrosde-base-ros1/patches/ros-sharp/`.
 On ROS 2, `rosbridge_server_default.launch.xml` of `openrosde_launch` in `ros2/openrosde_colcon_ws/` starts both the same way, from the package `file_server2` of ROS#, which the base image of ROS 2 builds with the same three patches adapted in `docker/openrosde-base-ros2/patches/ros-sharp/`, as [ROS 2](ros2.md) describes.
 
 | Item | Value |
@@ -98,12 +98,14 @@ The GLB of a mesh sits beside it, named by appending `.glb` to its full file nam
 
 ## 🔄 Generating GLB Files
 
-The converter is the image `openrosde-mesh2glb`, which the CI publishes beside the base image, with [`trimesh`](https://github.com/mikedh/trimesh) `5.1.1` (MIT) and [`pycollada`](https://github.com/pycollada/pycollada) `0.9.3` (BSD), their dependencies pinned by version and the Python image pinned by digest, so that the same mesh gives the same bytes on every machine of the same architecture.
-It runs apart from the ROS images, since it needs a newer Python than Ubuntu 20.04 has.
+The converter comes with both base images, `openrosde-base-ros1` and `openrosde-base-ros2`, in `/opt/mesh2glb`, from `docker/openrosde-base/mesh2glb/`.
+It uses [`trimesh`](https://github.com/mikedh/trimesh) `5.1.1` (MIT) and [`pycollada`](https://github.com/pycollada/pycollada) `0.9.3` (BSD).
+It has a Python and libraries of its own, apart from those of ROS, since it needs a newer Python than Ubuntu 20.04 has.
+[uv](https://docs.astral.sh/uv/) installs them as `pyproject.toml` and `uv.lock` pin them, by version and hash, so that the same mesh gives the same bytes on every machine of the same architecture.
 
-- The meshes installed in the images, under `/opt/ros/<distribution>/share`, get their GLBs when `BUILD-DOCKER-IMAGE.bash` builds the user overlay, in a stage of `docker/user-devel/Dockerfile`.
+- The meshes installed in the images, under `/opt/ros/<distribution>/share`, get their GLBs when `BUILD-DOCKER-IMAGE.bash` builds the user overlay, in `docker/user-devel/Dockerfile`.
 - The meshes of the Catkin and colcon workspaces of the core and of the extensions get theirs from `scripts/generate-mesh-glbs.bash`, which `BUILD-DOCKER-IMAGE.bash` runs once the images are ready.
-- A colcon workspace serves the copy of a mesh in its install space, so on ROS 2 build the workspaces again after the script, with `openrosde-build-catkin-workspaces`, to install the new GLBs.
+- A colcon workspace serves the copy of a mesh in its install space, so on ROS 2 build the workspaces again after the script, with `openrosde-build-ros-workspaces`, to install the new GLBs.
 
 Run the script again after editing or adding a mesh in a workspace:
 
@@ -118,15 +120,14 @@ A mesh that cannot be converted is reported and skipped, and clients then fall b
 
 A robot that runs without OpenRoSDE can serve its model the same way.
 
-- It runs the `file_server` of ROS# next to its `rosbridge`, and converts its meshes ahead of time into GLBs named by appending `.glb`, such as with the published converter image `ghcr.io/openrosde/openrosde-mesh2glb`.
+- It runs the `file_server` of ROS# next to its `rosbridge`, and converts its meshes ahead of time into GLBs named by appending `.glb`, such as with the converter of the base image `ghcr.io/openrosde/openrosde-base-ros2`.
 - The `file_server` of ROS# as published serves any file whatever its size, so a robot that runs it unpatched keeps every file of its model under 12,000,000 bytes itself.
 
 ## ✅ Checks in the CI
 
 - `check-mesh-glbs-job` converts the meshes of the base image and of the workspaces twice, fails unless both runs give the same bytes, and checks every GLB with the [Khronos glTF-Validator](https://github.com/KhronosGroup/glTF-Validator).
-- Every test job of a setup gives the meshes of its container their GLBs with `gitlab-ci/generate-ci-mesh-glbs.bash`, before its workspaces build, then `gitlab-ci/check-robot-model.bash` starts `rosbridge_server_default.launch`, or `rosbridge_server_default.launch.xml` on ROS 2, with the network cut and checks the file service through `rosbridge` the way a client calls it.
+- Every test job of a setup gives the meshes of its container their GLBs with the converter of its image, before its workspaces build, then `ci/check-robot-model.bash` starts `rosbridge_server_default.launch`, or `rosbridge_server_default.launch.xml` on ROS 2, with the network cut and checks the file service through `rosbridge` the way a client calls it.
 - That check fetches every GLB of the workspaces and up to 20 of each installed package with its mesh, byte for byte, fails when a GLB of a workspace exceeds `max_file_size`, checks what the service refuses, and checks that a client sees the service gone once it stops.
 - A GLB above `max_file_size` whose mesh lies in a Git submodule, third-party code that a platform pins and cannot simplify, such as `waffle_base.stl` of the TurtleBot3, is reported rather than failed, since clients fall back to the collision mesh of its link.
 - `robot-model-fragments-job` runs the same check on the core alone on ROS 2 through a `rosbridge` with `max_message_size:=1000000`, as a stock `rosbridge` may split messages, with GLBs of 3,000,000, 11,990,000, and 12,000,001 bytes added, and checks that a client reassembles the `fragment` messages by `id`, `num`, and `total` into the same bytes.
 - The CI generates GLBs only inside the containers of its jobs, and never publishes them, in an image or as an artifact, whose reports list the meshes and the hashes of their GLBs alone.
-- A test job that is given its image without `OPENROSDE_CI_IMAGE_REGISTRY` and `OPENROSDE_CI_IMAGE_TAG` names no converter, and skips the check of the robot model with a warning.

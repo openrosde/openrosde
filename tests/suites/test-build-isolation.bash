@@ -2,6 +2,7 @@
 
 # This suite checks how the images are pulled and built, and what the entry scripts and the container shell print.
 # It covers the images that 'OPENROSDE_DOCKER_BUILD_FALLBACK' lets 'BUILD-DOCKER-IMAGE.bash' build when a pull fails, the tag that 'auto' derives from the checkout, the local names of a setup, the values that the loader never prints, the version of the core that a setup pins, and the version check of the container shell.
+# It also covers the address that the container shell gives to ROS 1, and the environment in which the container builds the workspaces of ROS 2.
 #
 # Usage: bash ./tests/run.bash test-build-isolation
 
@@ -31,21 +32,17 @@ function openrosde-test-print-builds () {
 # Check the images that a failed pull lets 'BUILD-DOCKER-IMAGE.bash' build.
 openrosde-test-select-fallback true
 OPENROSDE_TEST_FAILING_CALL=" pull " openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash test
-openrosde-test-check "builds the base, converter, and platform images when their pulls fail, by default" \
-  "$(printf '%s\n' "pull openrosde-base" "build openrosde-base" "pull openrosde-mesh2glb" "build openrosde-mesh2glb" "pull openrosde-platform" "build openrosde-platform" "build openrosde" "status 0")" \
+openrosde-test-check "builds the base and platform images when their pulls fail, by default" \
+  "$(printf '%s\n' "pull openrosde-base" "build openrosde-base" "pull openrosde-platform" "build openrosde-platform" "build openrosde" "status 0")" \
   "$(openrosde-test-print-builds)"
 openrosde-test-select-fallback false
 OPENROSDE_TEST_FAILING_CALL="pull openrosde-base" openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash test
 openrosde-test-check "fails without building anything when the pull of the base fails with 'false'" \
-  "$(printf '%s\n' "pull openrosde-base" "status 1" "Error: The pull of 'ghcr.io/openrosde/openrosde-base:dev' failed, and 'OPENROSDE_DOCKER_BUILD_FALLBACK=false' does not build it locally.")" \
+  "$(printf '%s\n' "pull openrosde-base" "status 1" "Error: The pull of 'ghcr.io/openrosde/openrosde-base-ros1:dev' failed, and 'OPENROSDE_DOCKER_BUILD_FALLBACK=false' does not build it locally.")" \
   "$(openrosde-test-print-builds; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error:')"
 OPENROSDE_TEST_FAILING_CALL="pull openrosde-platform" openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash test
 openrosde-test-check "fails without building anything when the pull of the platform fails with 'false'" \
-  "$(printf '%s\n' "pull openrosde-base" "pull openrosde-mesh2glb" "pull openrosde-platform" "status 1")" \
-  "$(openrosde-test-print-builds)"
-OPENROSDE_TEST_FAILING_CALL="pull openrosde-mesh2glb" openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash test
-openrosde-test-check "fails without building anything when the pull of the converter fails with 'false'" \
-  "$(printf '%s\n' "pull openrosde-base" "pull openrosde-mesh2glb" "status 1")" \
+  "$(printf '%s\n' "pull openrosde-base" "pull openrosde-platform" "status 1")" \
   "$(openrosde-test-print-builds)"
 openrosde-test-select-fallback platform
 OPENROSDE_TEST_FAILING_CALL="pull openrosde-base" openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash test
@@ -54,7 +51,7 @@ openrosde-test-check "fails without building the base when its pull fails with '
   "$(openrosde-test-print-builds)"
 OPENROSDE_TEST_FAILING_CALL="pull openrosde-platform" openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash test
 openrosde-test-check "builds the platform image alone when its pull fails with 'platform'" \
-  "$(printf '%s\n' "pull openrosde-base" "pull openrosde-mesh2glb" "pull openrosde-platform" "build openrosde-platform" "build openrosde" "status 0")" \
+  "$(printf '%s\n' "pull openrosde-base" "pull openrosde-platform" "build openrosde-platform" "build openrosde" "status 0")" \
   "$(openrosde-test-print-builds)"
 openrosde-test-select-fallback yes
 openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash test
@@ -64,10 +61,10 @@ openrosde-test-check "refuses another fallback mode before calling Docker" \
 openrosde-test-select-fallback false
 openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash local
 openrosde-test-check "builds every image in the 'local' mode, whatever the fallback mode" \
-  "$(printf '%s\n' "build openrosde-base" "build openrosde-mesh2glb" "build openrosde-platform" "build openrosde" "status 0")" \
+  "$(printf '%s\n' "build openrosde-base" "build openrosde-platform" "build openrosde" "status 0")" \
   "$(openrosde-test-print-builds)"
-openrosde-test-check "then gives the meshes of the workspaces their GLBs with the converter of the same tag, with no network" \
-  "docker run --rm --network none --user $(id -u):$(id -g) --volume .:. ghcr.io/openrosde/openrosde-mesh2glb:dev python3 -I /opt/mesh2glb/generate-mesh-glbs.py --jobs $(nproc) ./ros ./ros2 ./extensions" \
+openrosde-test-check "then gives the meshes of the workspaces their GLBs with the converter of the base image, with no network" \
+  "docker run --rm --network none --user $(id -u):$(id -g) --volume .:. ghcr.io/openrosde/openrosde-base-ros1:dev /opt/mesh2glb/.venv/bin/python -I /opt/mesh2glb/generate-mesh-glbs.py --jobs $(nproc) ./ros1 ./ros2 ./extensions" \
   "$(openrosde-test-print-calls | grep '^docker run ')"
 
 ################################################################################
@@ -137,6 +134,7 @@ openrosde-test-check "warns about no version of the core when the setup pins non
   "0 " \
   "${OPENROSDE_TEST_EXIT_CODE} $(echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Warning:')"
 echo "OPENROSDE_CORE_VERSION=v3.0.0" >> "${OPENROSDE_TEST_ROOT_DIR}/extensions/my-lab/env/my-lab-ur5e-bench.env"
+openrosde-test-select-template env/ur5e.env
 OPENROSDE_TEST_GIT_BRANCH=HEAD OPENROSDE_TEST_GIT_TAG=v3.0.0 openrosde-test-run bash ./SWITCH-ROBOT-SETUP.bash my-lab-ur5e-bench
 openrosde-test-check "warns about nothing when the core is checked out at the pinned tag" \
   "0 " \
@@ -160,11 +158,16 @@ openrosde-test-write-core-platform corebot
 openrosde-test-select-template env/corebot.env
 for OPENROSDE_TEST_COMMIT_MISSING in false true; do
   OPENROSDE_TEST_GIT_COMMIT_MISSING="${OPENROSDE_TEST_COMMIT_MISSING}" openrosde-test-run bash -c 'export OPENROSDE_CONTAINER_ROOT_DIR="${PWD}" OPENROSDE_DOCKER_IMAGE_VERSION=def5678; source ./docker/openrosde-base/scripts/initialize-bash-shell.bash'
-  OPENROSDE_TEST_SHELL_REPORT="${OPENROSDE_TEST_SHELL_REPORT}missing ${OPENROSDE_TEST_COMMIT_MISSING}: $(echo "${OPENROSDE_TEST_OUTPUT}" | grep -E '^(Container version|Newer image available):' | tr '\n' '|')"$'\n'
+  OPENROSDE_TEST_SHELL_REPORT="${OPENROSDE_TEST_SHELL_REPORT}missing ${OPENROSDE_TEST_COMMIT_MISSING}: $(echo "${OPENROSDE_TEST_OUTPUT}" | grep -E '^ (Container version|Newer image available):' | sed 's/^ //' | tr '\n' '|')"$'\n'
 done
 openrosde-test-check "compares the image with the latest Dockerfile only when the repository of the platform holds its commit" \
   "$(printf '%s\n' "missing false: Container version: corebot-devel:def5678 from Mon Oct 12 09:00:00 2026 +0900|Newer image available: corebot-devel:abc1234 from abc1234|" "missing true: Container version: corebot-devel:def5678|")" \
   "${OPENROSDE_TEST_SHELL_REPORT%$'\n'}"
+
+# Check that the user overlay, which the container runs, leaves that version to the platform image below it.
+openrosde-test-check "sets no version of the image in the user overlay, which keeps the one of the platform image" \
+  "0" \
+  "$(grep -c '^ENV OPENROSDE_DOCKER_IMAGE_VERSION' "${OPENROSDE_TEST_ROOT_DIR}/docker/user-devel/Dockerfile")"
 
 # Check that the shell of the container exports the settings to the scripts it runs, as the CI does, but keeps the functions of the loader to itself.
 openrosde-test-select-template env/ur5e.env
@@ -172,6 +175,42 @@ openrosde-test-run bash -c 'export OPENROSDE_CONTAINER_ROOT_DIR="${PWD}" OPENROS
 openrosde-test-check "exports the settings of the setup from the shell of the container, and no function of the loader" \
   "$(printf '%s\n' "settings: ur5e ur5e ${OPENROSDE_TEST_ROOT_DIR}" "exported functions: 0" "own functions: function")" \
   "${OPENROSDE_TEST_OUTPUT}"
+
+################################################################################
+
+# Check the address of this machine that the shell of the container gives to ROS 1, with the routes that a stubbed 'ip' prints as Linux does, with a metric, without one, of a VPN, by default, and without an address.
+cat > "${OPENROSDE_TEST_STUB_DIR}/ip" <<'EOF'
+#!/bin/bash
+printf '%s \n' "default dev ppp0 proto static src 10.9.0.2" \
+  "10.8.0.0/24 dev tun0 proto kernel src 10.8.0.6" \
+  "169.254.0.0/16 dev eth0 metric 1000" \
+  "172.17.0.0/16 dev docker0 proto kernel src 172.17.0.1 linkdown" \
+  "192.168.1.0/24 dev eth0 proto kernel src 192.168.1.5" \
+  "192.168.2.0/24 dev eth1 proto kernel src 192.168.2.5 metric 100"
+EOF
+chmod +x "${OPENROSDE_TEST_STUB_DIR}/ip"
+OPENROSDE_TEST_ADDRESS_REPORT=""
+for OPENROSDE_TEST_ADDRESS in 192.168.2.10 192.168.1.10 10.8.0.1 192.168.3.10; do
+  openrosde-test-run python3 ./docker/openrosde-base/scripts/print-interface-ip.py "${OPENROSDE_TEST_ADDRESS}"
+  OPENROSDE_TEST_ADDRESS_REPORT="${OPENROSDE_TEST_ADDRESS_REPORT}${OPENROSDE_TEST_ADDRESS}: ${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT}"$'\n'
+done
+openrosde-test-check "finds the address of this machine that reaches a robot, whether the route has a metric or not" \
+  "$(printf '%s\n' "192.168.2.10: 0 192.168.2.5" "192.168.1.10: 0 192.168.1.5" "10.8.0.1: 0 10.8.0.6" "192.168.3.10: 1 ")" \
+  "${OPENROSDE_TEST_ADDRESS_REPORT%$'\n'}"
+
+################################################################################
+
+# Check that a build of the colcon workspaces on ROS 2 leaves out the workspaces that the shell already sourced, which 'colcon build' would write into the install space of the shared one.
+printf '%s\n' "OPENROSDE_ROS_VERSION=2" "OPENROSDE_ROS_DISTRO=lyrical" >> "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"
+cat > "${OPENROSDE_TEST_STUB_DIR}/colcon" <<'EOF'
+#!/bin/bash
+echo "colcon $* in $(basename "${PWD}") on '${AMENT_PREFIX_PATH}${COLCON_PREFIX_PATH}${CMAKE_PREFIX_PATH}'" >> "${OPENROSDE_TEST_COMMAND_LOG}"
+EOF
+openrosde-test-run env AMENT_PREFIX_PATH=/old/foo_pkg COLCON_PREFIX_PATH=/old CMAKE_PREFIX_PATH=/old/foo_pkg \
+  bash -c 'set -a; source ./.env; source ./.env.custom; set +a; export OPENROSDE_CONTAINER_ROOT_DIR="${PWD}"; bash ./docker/openrosde-base/scripts/build-ros-workspaces.bash'
+openrosde-test-check "builds the colcon workspaces without those that the shell already sourced" \
+  "colcon build in openrosde_colcon_ws on ''" \
+  "$(openrosde-test-print-calls | grep '^colcon ' | head -n 1)"
 
 ################################################################################
 

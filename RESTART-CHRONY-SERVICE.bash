@@ -20,7 +20,10 @@ source ./scripts/load-openrosde-env.bash "$1"
 
 echo "Restarting the Chrony service on the host machine (password required)..."
 
-sudo service chrony restart
+if ! sudo service chrony restart; then
+  echo "Error: The Chrony service did not restart on the host machine." >&2
+  exit 1
+fi
 echo "Waiting for 5 seconds to ensure the Chrony service restarts..."
 sleep 5
 echo "Checking Chrony service status..."

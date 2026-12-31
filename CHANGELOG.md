@@ -2,29 +2,103 @@
 
 All notable changes to this project are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
 ### Added
 
-- The input `setups` of `.github/workflows/extension.yml` keeps the test jobs of the setups it names, so that a device of ROS 1 that `extra-extensions` adds to every setup is tested on `ur5e` alone rather than built on a setup of ROS 2 (#11).
+- `docs/extensions.md` lists the interface of the core that an extension may rely on, which `tests/suites/test-extension-interface.bash` checks (#31).
+- The input `setups` of `.github/workflows/extension.yml` keeps the test jobs of the setups it names, so that a device of ROS 1 that `extra-extensions` adds to every setup is tested on `ur5e-ros1` alone rather than built on a setup of ROS 2 (#11).
+- `scripts/translate-old-names.bash` keeps the names of before `ros1` and `ros2` working on ROS 1 until the next major release, each with a warning that gives the name of today: the platforms and the setups, also as arguments of the two switch scripts, the settings of `.env.custom`, the shell commands of the container, and the folder `ros/` of an extension (#17).
+- `env/openrosde-ros1.env` holds the settings of ROS 1 beside `env/openrosde-ros2.env`, and the CI tests the core alone with each (#17).
+- `README.md` lists the platform `ur5e-ros2`, the UR5e on ROS 2 in Gazebo, on mock hardware, and on the real arm, which nobody has run on ROS 2 yet (openrosde/openrosde-platform-ur5e#4).
+- A device holds a Docker layer for each version of ROS side by side, `docker/<name>-ros1-devel/` and `docker/<name>-ros2-devel/`, as the SpaceMouse, the RealSense cameras, and the OnRobot RG grippers do now (openrosde/openrosde-device-spacenav#3, openrosde/openrosde-device-realsense#4, openrosde/openrosde-device-onrobot#4).
+- `openrosde_flexbe_states` gives FlexBE on ROS 2 the two states that its packages lack, `NavigateToPoseState`, which sends a mobile robot to a waypoint with Nav2, and `SrdfStateToMoveit`, which moves an arm to a pose that its SRDF names, at the part of its top speed that `speed_scaling` sets, and the user overlay of ROS 2 holds the starter `User Example Behavior` (#18).
+- `README.md` lists the platforms `kachaka-ros2` and `reachy-mini-ros2`, the Preferred Robotics Kachaka and the Pollen Robotics Reachy Mini in simulation on ROS 2 (#24, #25).
+- A layout that ends with `-mujoco` or `-simulation` counts as a simulation beside those that end with `-gazebo`, and a session without a named layout opens the simulation that the platform has, such as `default-simulation` for a robot without Gazebo (#24).
+- `mcp/` holds `openrosde-mcp`, a server of the Model Context Protocol that lets an AI agent observe a robot and, only when a person starts it with `--allow-changes`, drive a simulation, as `docs/mcp-server.md` describes (#23).
+- The workspace of the core on ROS 2 holds the generic states of FlexBE, from the submodule `flexbe_generic_states`, and `ci/check-flexbe-behaviors.bash` checks in the CI that every behavior of a setup on ROS 2 loads (#18).
+- `ActionGoal` of `openrosde_flexbe_states` sends the goal of a FlexBE state on ROS 2, follows it, cancels it, and gives it up when the action server died, where the client of FlexBE waits for ever and then refuses every later goal, and `ci/check-flexbe-goals.py` checks it in the CI (#31).
+- `goal_watchdog_default.launch.xml` cancels the goals of a client of `rosbridge` that goes silent while its robot moves, on ROS 2, since `rosbridge` keeps them running, and no session starts it by itself (#26).
+- `openrosde` is one command over the entry scripts, which shows what is selected and what runs, starts and stops a launch file in its pane, and answers in JSON with stable exit codes, as `docs/command-line.md` describes (#22).
+  It refuses to start without a person what can reach a real robot.
+- The tab `Dashboard` opens first in every `tmux` session, shows the logo of OpenRoSDE, the setup, the container, and the state of every launch file on one screen, and starts, stops, and restarts them with one key (#20).
+- Every pane has a number, that of its tab and its own, such as `1.2`, which its title, the dashboard, and the messages show and the commands take, and every label of a session starts with a capital letter (#20).
+- The purple accent marks what is current or selected in a session, from the current pane to an entry of a menu of `tmux`, and an empty row keeps the text of a pane off the titles above and below it (#20).
+- Every pane of a session records the state of its launch file in `.openrosde/sessions/`, with the log of the current run and of the previous one, which the title bars of the panes and the tabs show (#19).
+- `OPENROSDE_GZ_PARTITION` names the partition of Gazebo on ROS 2, by default one for each Docker project of each machine, so that two simulations on one network never mix their clocks and their robots (#21).
+- `README.md` shows a silhouette of each robot and device, drawn for OpenRoSDE in the colors of its logo (#31).
 
 ### Changed
 
-- The documentation describes the CI on GitHub Actions, the workflow `test-with-openrosde.yml` that a platform or a device calls, and `gitlab-ci/` as the scripts that the workflows run until #13 renames it, in place of the GitLab pipeline and its trigger, and names the open issues by their numbers on GitHub (#14).
+- **Breaking:** What belongs to one version of ROS ends with `ros1` or `ros2`, and what serves both keeps plain `ros`, so that both versions read alike side by side (#17).
+  The Catkin workspaces move from `ros/` to `ros1/`, the base image `openrosde-base` becomes `openrosde-base-ros1`, `tmux/openrosde.panes` becomes `tmux/openrosde-ros1.panes`, and a platform on ROS 1 takes the name `<robot>-ros1`, with its image `<robot>-ros1-devel`, while its workspace and its packages keep the name of the robot.
+  The settings become `OPENROSDE_ROS_REMOTE_HOSTNAME`, `OPENROSDE_ROS1_CLIENT_IP`, and `OPENROSDE_ROS2_DOMAIN_ID`, and the shell commands `openrosde-source-ros-workspaces`, `openrosde-build-ros-workspaces`, and `openrosde-reset-ros-workspaces`.
+  Migration: run `bash ./SWITCH-ROBOT-PLATFORM.bash <robot>-ros1` once the platform is updated, copy your own values into the new `.env.custom`, move a user workspace of your own from `ros/user_catkin_ws/` to `ros1/user_catkin_ws/`, and build a Dockerfile of your own on `openrosde-base-ros1`, while the images published so far keep their names.
+  Before the update, stop every launch file with `Ctrl+C` and end the session with `tmux kill-session`, since `./openrosde close` does not know a session of before.
+  Update the clones in `extensions/` together with the core with `vcs pull extensions`, since the image of an older platform lacks `/opt/mesh2glb/` and the build then ends with the exit code 127.
+  A workspace that the update leaves in `ros/` is not used any more, and a warning names it until it is deleted.
+  Migration of an extension: name its platform `<robot>-ros1` with every file that holds that name, move `ros/` to `ros1/`, build its image again, since the workspaces need `/opt/mesh2glb/` of the base image, and call the helper scripts of `docker/openrosde-base/scripts/` by their names of today, such as `build-ros-workspaces.bash`, or rather the shell commands.
+  Until the next major release, a file of a device named after `<robot>` counts for `<robot>-ros1`, and the old names of the settings hold the values of today.
+- **Breaking:** The scripts of the CI move from `gitlab-ci/` to `ci/`, the folder where an extension keeps its own checks, and `test-catkin-workspaces.bash` becomes `test-ros-workspaces.bash` (#13).
+  Migration: replace `gitlab-ci/` with `ci/` in a pipeline that calls the scripts of the core.
+  A pipeline that calls `build-ci-image.bash` or `publish-ci-images.bash` sets `OPENROSDE_CI_REGISTRY_IMAGE`, `OPENROSDE_CI_RUN_ID`, and the other `OPENROSDE_CI_*` variables that they read, in place of the ones of GitLab.
+  `check-no-motion.bash` refuses `rosbag play` and more commands of ROS 2 in the checks of an extension, as the head of the script lists.
+- `Ctrl+C` in a pane stops its launch file and returns to its prompt, which says how the run ended, where it closed the pane, and a pane whose container stops stays open with its last lines (#19).
+- `Ctrl+Z` does nothing while a launch file runs, where it used to suspend `roslaunch` without a way to stop its nodes (#31).
+- The example behavior of the TurtleBot3 drives between (4.0, 1.0) and (0.0, 0.0) of the map, in place of (2.0, 0.5) and (-2.0, -0.5), so look at the map before you start it on a real robot (#31).
+- `openrosde-kill-ros-nodes` stops what runs in its own container alone, and names the nodes of ROS 1 that it leaves running, where it stopped every node that the ROS master knows, those of a real robot included (#21).
+- `SWITCH-ROBOT-SETUP.bash` refuses a setup that names another ROS than its platform, where it selected ROS 1 for a setup of ROS 2 whose template names none (#31).
+- Pane files that name no layout have the one layout `default`, which counts as no simulation, where any name opened them (#31).
+- `RUN-TMUX-SESSION.bash` refuses a layout that no pane file names, and another layout than the one of the running session, with the command that closes the session, where it attached to the running one without a word (#21).
+- `RUN-DOCKER-CONTAINER.bash` enters the container of a running `tmux` session as it is, where a changed setting recreated the container and closed every pane of the session (#21).
+- The base image of ROS 2 starts from the current `ros:lyrical-ros-base`, pinned by its digest (#29).
+- The documentation describes the CI on GitHub Actions, the workflow `test-with-openrosde.yml` that a platform or a device calls, and `ci/` as the scripts that the workflows run, in place of the GitLab pipeline and its trigger, and names the open issues by their numbers on GitHub (#14).
 - `docs/robot-models.md` explains why the meshes travel as GLB files, why the file service serves 12,000,000 bytes at most, and how a robot without OpenRoSDE serves its model the same way (#14).
-- `docs/basic-usage.md` ends with the `tmux` session and its standard tabs, and every guide presents the `tmux` sessions first and the Terminator layouts as kept until #3 removes them (#14).
+- `docs/basic-usage.md` ends with the `tmux` session and its standard tabs (#14).
 - The VS Code workspace recommends the extensions of GitHub Actions and of GitHub pull requests in place of the extension of GitLab (#14).
 - `README.md` lists the public devices beside the platforms, and its third-party software names ROS 2 Lyrical, the file service of ROS# on ROS 2, and the notices of the devices (#14).
-- `AGENTS.md` and `CONTRIBUTING.md` hold the rules that every repository of OpenRoSDE shares, between marker lines, with a `dev` and a `main` branch in every repository, and `scripts/copy-shared-rules.bash` compares the copies or updates them.
+- `AGENTS.md` and `CONTRIBUTING.md` hold the rules that every repository of OpenRoSDE shares, between marker lines, with a `dev` and a `main` branch in every repository, and `scripts/copy-shared-rules.bash` compares the copies or updates them (#29).
+
+### Removed
+
+- **Breaking:** `RUN-TERMINATOR-TERMINAL.bash` and the Terminator layouts are gone, since a `tmux` session opens the same panes from the pane files (#3).
+  Migration: run `bash ./RUN-TMUX-SESSION.bash` with the same layout, and move the commands of a Terminator layout of your own to `tmux/<setup>.panes`, as `docs/extensions.md` describes.
+- The image `openrosde-mesh2glb` is gone, since both base images now hold the converter of robot meshes in `/opt/mesh2glb/`, with a Python environment of its own (#27).
+- `SETUP-DEVEL-MACHINE.bash` no longer removes the retired `nvidia-docker` with every container that used it, since the Nvidia Container Toolkit replaced it long ago.
+- The files that only GitLab CI used are gone, the two pipelines and the script that generated them, since `.github/scripts/print-ci-matrices.bash` lists the jobs of the platforms and the setups itself (#13).
 
 ### Fixed
 
+- A robot whose name holds a `-`, such as `reachy-mini`, takes `_` in the names of its workspace and of its launch package, since a ROS package cannot hold a `-`, where its panes named a package that cannot exist (#25).
+- `BUILD-DOCKER-IMAGE.bash`, `RUN-DOCKER-CONTAINER.bash`, and `RUN-TMUX-SESSION.bash` stop at the first image that does not build and at a container that does not start, with the exit code and the name of the step, where they went on and could end with success (#28).
+- `SWITCH-ROBOT-PLATFORM.bash` and `SWITCH-ROBOT-SETUP.bash` keep the settings of `.env.custom` that no setup declares, apart from the address of a device, and save the file as `.env.custom.<setup>` when a person changed anything else in it, where they overwrote it (#28).
+- `BUILD-DOCKER-IMAGE.bash` and `RUN-DOCKER-CONTAINER.bash` match the containers of their project exactly, where the project `test` also stopped the container of `my-test` (#21).
+- `openrosde-kill-ros-nodes` stops the server of Gazebo on ROS 2, whose process is `gz-sim-main`, and the nodes that `ros2 run` starts with no option (#21).
 - The migration notes of 3.0.0 clone the platforms from `https://github.com/openrosde/`, where they live since the move, rather than from the GitLab namespace where they were staged before it, which is deleted (#15).
-- `docs/user-overlay.md` names Number 12 (`terminal25`) of the Terminator layouts as the pane of the user overlay, as the layouts and `AGENTS.md` do, rather than Number 13 (#14).
-- `AGENTS.md` names `gitlab-ci/publish-ci-images.bash` and the `main` image of the platform under the user overlay, in place of a removed script and of the `latest` tag that the registry no longer keeps (#14).
+- The check of the robot model waits up to 60 seconds for `rosapi` to know the type of the file service, rather than failing when the service registers late (#12).
+- `AGENTS.md` names `ci/publish-ci-images.bash` and the `main` image of the platform under the user overlay, in place of a removed script and of the `latest` tag that the registry no longer keeps (#14).
+- `RUN-DOCKER-CONTAINER.bash` and `BUILD-DOCKER-IMAGE.bash` stop at a `tmux` session or at a launch file that still runs in the container that they would remove, also one of another platform under the same project (#31).
+- `BUILD-DOCKER-IMAGE.bash` removes the container once the images are ready, where a failed build left the user without a container (#31).
+- `RUN-DOCKER-CONTAINER.bash` opens the display of the user to the `root` user of a container alone, where it opened it to every user of the computer (#31).
+- `ci/check-launch-files.bash` finds a missing include, a missing program, and an argument that a launch file does not declare on ROS 2 too, where it read the arguments of the launch file alone (#31).
+- `scripts/update-git-submodules.bash` names the files that Git still hides although no patch covers them any more (#31).
+- `RUN-TMUX-SESSION.bash` opens one session out of two runs at the same time, where the second one added its panes to the session of the first, such as those of a real robot to a simulation, and ends with an error without `tmux` (#31).
+- `RUN-TMUX-SESSION.bash` refuses to attach to the session of another setup of the same platform, and keeps the settings of a setup out of the sessions that the same `tmux` server opens later (#31).
+- `SWITCH-ROBOT-PLATFORM.bash` and `SWITCH-ROBOT-SETUP.bash` save `.env.custom` whenever a setting of it would be lost, and end with an error when a Git submodule does not update (#31).
+- `scripts/apply-submodule-patches.bash` fails on a patch that no longer fits its submodule, and names a patched file that differs, where it skipped both as already applied (#31).
+- `SETUP-DEVEL-MACHINE.bash`, `RESTART-CHRONY-SERVICE.bash`, `BRINGUP-ROS-ROBOT.bash`, and `openrosde-build-ros-workspaces` end with an error when a step of theirs fails, where they ended with success (#31).
+- A key pressed in a pane while its launch file runs no longer starts the launch file again once it ends (#31).
+- A name that Docker refuses as a project, such as one with a dot or a capital, gives a valid project name, whether it comes from the user of the machine or from an argument (#31).
+- The shell of the container reads the repository of the platform, whose owner is the user of the machine, where Git refused it with an error at every start of a shell (#31).
+- The CI fails when a platform that it pins is missing, where some test suites skipped it and passed (#31).
+- A launch argument whose value holds spaces or quotes, such as `names:="['left', 'right']"`, reaches its launch file in one piece from a pane file and from `RUN-DOCKER-CONTAINER.bash`, where the shell of the container split it again, and `ci/check-launch-files.bash` reads it the same way (#31).
+- `RUN-DOCKER-CONTAINER.bash` refuses to enter the container of a session that runs another setup, whose new shell took the address of the robot selected now (#31).
+- The shell of the container finds the address for `ROS_IP` on a network whose route has no metric, such as a VPN, where it announced the address of `docker0` (#31).
+- The shell of the container names the version of the platform image and tells when a newer one is available, where it compared the commit of the user overlay (#31).
+- `openrosde-build-ros-workspaces` leaves the workspaces that the shell already sourced out of a build on ROS 2, where the shared workspace also sourced the platform built on top of it (#31).
+- `ci/check-no-motion.bash` refuses the bringup of a real robot with `openrosde bringup` or its scripts, and a command that a Python script gives as a list (#31).
 
 ## [3.0.0] - 2026-10-16
 

@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openrosde-mcp"
+version = "0.0.0"
+description = "MCP server of OpenRoSDE, which lets an AI agent observe a robot and drive a simulation"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+authors = [{ name = "Coarobo GK" }]
+dependencies = ["mcp>=2.4,<3", "websockets>=15,<17"]
+
+[project.scripts]
+openrosde-mcp = "openrosde_mcp.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/openrosde/openrosde"
+
+[tool.setuptools]
+packages = ["openrosde_mcp"]
+
+# Build the server again once a file of it changes, since 'uvx' otherwise keeps its first build of a local folder until this file changes.
+# https://docs.astral.sh/uv/concepts/cache/#dynamic-metadata
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "openrosde_mcp/**/*.py" }]

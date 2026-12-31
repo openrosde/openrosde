@@ -5,7 +5,7 @@ This guide describes how to contribute to the project, with a focus on the most 
 
 ## General Contribution Guidelines
 
-- Follow the [Shared Workflow](#shared-workflow) below, which every repository of OpenRoSDE carries, from the first branch to the changelog.
+- Follow the [Shared Workflow](#shared-workflow) below, which holds for every repository of OpenRoSDE, from the first branch to the changelog.
 - Read [`AGENTS.md`](AGENTS.md) for coding conventions, code style rules, and architecture details: these apply to both human contributors and AI agents.
 
 ## Shared Workflow
@@ -55,6 +55,12 @@ Another section of this file, or the guide of a repository, can add to this work
 
 - Title an issue with a plain descriptive sentence, never in the format of a commit, since an issue describes a problem or a request and a commit describes a change.
 - Title an issue `Gripper does not respond on UR5e realworld bringup`, for example, rather than `fix(ur5e): gripper does not respond`.
+- Describe an issue with the sections below, leaving out those that do not apply:
+  1. Context, what happens today and why it matters.
+  2. Decisions, the questions that someone has to answer before the work can end, each with its answer once it has one.
+  3. Tasks, a list of the steps of the work.
+  4. Outcome, what holds once the issue is closed.
+  5. Related, the issues, the pull requests, and the pages that it refers to.
 - Report an issue of a platform or a device in its own repository, and an issue of the scripts, the images, or the CI in the core.
 - Categorize an issue with the labels of the repository rather than a prefix in its title, such as `bug`, `enhancement`, `documentation`, `question`, and `good first issue`.
 - Refer to an issue from the section Related of a pull request, with `Closes #N` for one that it resolves and `Refs #N` to link one without closing it.
@@ -70,6 +76,7 @@ Another section of this file, or the guide of a repository, can add to this work
 
 - Name a milestone as a long-lived epic, with a descriptive title that opens with a verb, such as `Port OpenRoSDE to ROS 2 on Ubuntu 26.04 LTS`, and never after the version of a release.
 - Link an issue, a pull request, or a release to the epic milestone that contains its work, where one exists, and leave the creation of a milestone to the maintainers.
+- Describe a milestone with the sections Purpose, Scope, Decisions, Goals, Outcome, Releases, and Related, leaving out those that do not apply.
 - Keep a milestone open until its epic is complete, whatever releases come out meanwhile.
 
 ### Changelog & Versions
@@ -93,7 +100,7 @@ The project is hosted at [https://github.com/openrosde/openrosde](https://github
 
 ### Shared Rule Copies
 
-The core is the source of the two blocks that every repository of OpenRoSDE carries: the Shared Conventions of [`AGENTS.md`](AGENTS.md#shared-conventions) and the [Shared Workflow](#shared-workflow) above, each between its two marker lines.
+The core is the source of the two shared blocks of OpenRoSDE, each between its two marker lines: the Shared Conventions of [`AGENTS.md`](AGENTS.md#shared-conventions), which every repository carries, and the [Shared Workflow](#shared-workflow) above, which `.github` and `openrosde-docs` carry.
 
 - Change a shared rule in the core, in a pull request into `dev`, and never in a copy.
 - Compare every copy with the core, in the clones of the OpenRoSDE repositories beside the core and in `extensions/`, with `bash ./scripts/copy-shared-rules.bash`, which writes nothing and fails on a copy that differs or lacks its markers.
@@ -135,16 +142,20 @@ Report a security vulnerability privately, with **Report a vulnerability** in th
 > [!NOTE]
 > If you only need to add your own ROS packages, system dependencies, or environment variables, **do not add a new platform**.
 > Use the [User Overlay](docs/user-overlay.md) (Layer 3) instead.
-> It lives in [`docker/user-devel/Dockerfile`](docker/user-devel/Dockerfile), [`ros/user_catkin_ws/`](ros/user_catkin_ws/), and [`docker/docker-compose-user.yaml`](docker/docker-compose-user.yaml), and works on top of any selected `OPENROSDE_ROBOT_PLATFORM` without any of the steps below.
+> It lives in [`docker/user-devel/Dockerfile`](docker/user-devel/Dockerfile), [`ros1/user_catkin_ws/`](ros1/user_catkin_ws/) or [`ros2/user_colcon_ws/`](ros2/user_colcon_ws/), and [`docker/docker-compose-user.yaml`](docker/docker-compose-user.yaml), and works on top of any selected `OPENROSDE_ROBOT_PLATFORM` without any of the steps below.
 
 OpenRoSDE is designed to make adding a new platform straightforward.
-A platform lives in an extension repository of its own, `openrosde-platform-<platform>`, cloned into `extensions/`, with the files of the platform at the same places as in the core (see [docs/extensions.md](docs/extensions.md)).
+A platform lives in an extension repository of its own, `openrosde-platform-<robot>`, cloned into `extensions/`, with the files of the platform at the same places as in the core (see [docs/extensions.md](docs/extensions.md)).
 The core needs no change at all to find it, so a platform suits a robot that is private as well as a public one.
 All platform-specific behavior is controlled by the `OPENROSDE_ROBOT_PLATFORM` variable.
-Adding a new platform named `<platform>` (e.g., `myrobot`) requires creating a small set of files in its repository, which OpenRoSDE finds by that name.
+Adding a new platform named `<platform>` (e.g., `myrobot-ros1`) requires creating a small set of files in its repository, which OpenRoSDE finds by that name.
 
-The steps below use `<platform>` as a placeholder.
-Replace it with your actual platform name (lowercase kebab-case, e.g., `myrobot`).
+The steps below use two placeholders, as [Names of ROS 1 & ROS 2](AGENTS.md#names-of-ros-1--ros-2) describes:
+
+- `<robot>` is the name of your robot in lowercase, without its maker (e.g., `myrobot`), and names the repository, the workspace, the packages, and the launch files.
+  A `-` in it becomes `_` in the names of the workspace and the packages, such as `openrosde_reachy_mini_launch` for `reachy-mini`.
+- `<platform>` is that name followed by the version of ROS that it runs, `-ros1` or `-ros2` (e.g., `myrobot-ros1`), and names the template, the image, the overlay, the panes, and the scripts.
+
 They copy the files of the canonical platform closest to your robot, such as the COBOTTA for an arm, cloned beside it:
 
 ```shell
@@ -153,15 +164,15 @@ git clone https://github.com/openrosde/openrosde-platform-cobotta.git extensions
 
 > [!TIP]
 > The steps below describe a platform on ROS 1.
-> A platform on ROS 2 follows them with the differences that [docs/ros2.md](docs/ros2.md#-adding-a-platform-on-ros-2) lists: two more lines in its template, an image on `openrosde-base-ros2`, colcon workspaces in `ros2/`, and launch files of ROS 2, as `turtlebot3-ros2` of `openrosde-platform-turtlebot3` shows.
+> A platform on ROS 2 follows them with the differences that [docs/ros2.md](docs/ros2.md#-adding-a-platform-on-ros-2) lists: the two lines of ROS 2 in its template, an image on `openrosde-base-ros2`, colcon workspaces in `ros2/`, and launch files of ROS 2, as `turtlebot3-ros2` of `openrosde-platform-turtlebot3` shows.
 
 ### Step 1: Create the Platform Repository
 
-Create an empty repository named `openrosde-platform-<platform>` and clone it into `extensions/`:
+Create an empty repository named `openrosde-platform-<robot>` and clone it into `extensions/`:
 
 ```shell
-git clone <repository-url> extensions/openrosde-platform-<platform>
-cd extensions/openrosde-platform-<platform>
+git clone <repository-url> extensions/openrosde-platform-<robot>
+cd extensions/openrosde-platform-<robot>
 ```
 
 Copy the repository files of the closest platform, then adapt them to your platform:
@@ -185,7 +196,7 @@ The commands of the steps below run in the folder of the platform repository.
 Create `env/<platform>.env` by copying the template of the closest platform:
 
 ```shell
-mkdir -p env && cp ../openrosde-platform-cobotta/env/cobotta.env env/<platform>.env
+mkdir -p env && cp ../openrosde-platform-cobotta/env/cobotta-ros1.env env/<platform>.env
 ```
 
 Edit the file to set:
@@ -193,6 +204,8 @@ Edit the file to set:
 ```shell
 OPENROSDE_ROBOT_PLATFORM=<platform>
 OPENROSDE_ROBOT_SETUP=<platform>
+OPENROSDE_ROS_VERSION=1
+OPENROSDE_ROS_DISTRO=noetic
 ```
 
 The template of a platform is its default setup, so it declares its own name as the setup too.
@@ -203,11 +216,11 @@ Leave all defaults in this file: do not add `${VAR:-default}` fallback syntax in
 
 ### Step 3: Create the Docker Image
 
-Create `docker/<platform>-devel/Dockerfile`, using the Dockerfile of the closest platform as a template, such as `docker/cobotta-devel/Dockerfile` of `openrosde-platform-cobotta`.
+Create `docker/<platform>-devel/Dockerfile`, using the Dockerfile of the closest platform as a template, such as `docker/cobotta-ros1-devel/Dockerfile` of `openrosde-platform-cobotta`.
 The image is built from the folder of the platform repository, so its `COPY` instructions read from there.
 Follow the Dockerfile code style of [`AGENTS.md`](AGENTS.md#dockerfiles):
 
-- Start from the `openrosde-base` image via `ARG OPENROSDE_BASE_IMAGE`.
+- Start from the `openrosde-base-ros1` image via `ARG OPENROSDE_BASE_IMAGE`.
 - Install platform-specific ROS packages with `apt-get install`.
 - Set `OPENROSDE_ROBOT_PLATFORM` via `ARG` and `ENV`.
 - Pass `OPENROSDE_DOCKERFILE_COMMIT_SHORT_SHA` via `ARG` and `ENV OPENROSDE_DOCKER_IMAGE_VERSION`.
@@ -215,7 +228,7 @@ Follow the Dockerfile code style of [`AGENTS.md`](AGENTS.md#dockerfiles):
 ### Step 4: Create the Docker Compose Overlay
 
 Create `docker/docker-compose-<platform>.yaml`.
-If no extra environment variables are needed beyond what `docker-compose.yaml` of the core already provides, use the minimal pattern of `docker/docker-compose-cobotta.yaml` of `openrosde-platform-cobotta`.
+If no extra environment variables are needed beyond what `docker-compose.yaml` of the core already provides, use the minimal pattern of `docker/docker-compose-cobotta-ros1.yaml` of `openrosde-platform-cobotta`.
 Docker Compose resolves the relative paths of the overlay against `docker/` of the core.
 
 ### Step 5: Create the Catkin Workspace and Launch Package
@@ -223,25 +236,26 @@ Docker Compose resolves the relative paths of the overlay against `docker/` of t
 Create the platform Catkin workspace and launch package skeleton:
 
 ```shell
-mkdir -p ros/<platform>_catkin_ws/src/openrosde_<platform>_launch/launch
-touch ros/<platform>_catkin_ws/src/openrosde_<platform>_launch/.gitignore
+mkdir -p ros1/<robot>_catkin_ws/src/openrosde_<robot>_launch/launch
+touch ros1/<robot>_catkin_ws/src/openrosde_<robot>_launch/.gitignore
 ```
 
 Create the following files following the conventions of [`AGENTS.md`](AGENTS.md#ros-packages):
 
-- `ros/<platform>_catkin_ws/src/openrosde_<platform>_launch/package.xml`: use format 2, with the license and the URLs of the platform repository.
-- `ros/<platform>_catkin_ws/src/openrosde_<platform>_launch/CMakeLists.txt`: minimal launch-only template.
-- `ros/<platform>_catkin_ws/src/openrosde_<platform>_launch/README.md`: package README.
+- `ros1/<robot>_catkin_ws/src/openrosde_<robot>_launch/package.xml`: use format 2, with the license and the URLs of the platform repository.
+- `ros1/<robot>_catkin_ws/src/openrosde_<robot>_launch/CMakeLists.txt`: minimal launch-only template.
+- `ros1/<robot>_catkin_ws/src/openrosde_<robot>_launch/README.md`: package README.
 
 Create launch files following the naming convention `<component>_<variant>_<environment>.launch`:
 
-- `<platform>_bringup_default_gazebo.launch`: simulation bringup (no MoveIt, no RViz).
-- `<platform>_bringup_default_realworld.launch`: real robot bringup (no MoveIt, no RViz).
-- `<platform>_moveit_default_gazebo.launch`: MoveIt for Gazebo.
-- `<platform>_moveit_default_realworld.launch`: MoveIt for the real robot.
-- `<platform>_rviz_default.launch`: RViz (environment-agnostic).
+- `<robot>_bringup_default_gazebo.launch`: simulation bringup (no MoveIt, no RViz).
+- `<robot>_bringup_default_realworld.launch`: real robot bringup (no MoveIt, no RViz).
+- `<robot>_moveit_default_gazebo.launch`: MoveIt for Gazebo.
+- `<robot>_moveit_default_realworld.launch`: MoveIt for the real robot.
+- `<robot>_rviz_default.launch`: RViz (environment-agnostic).
 
 Each launch file must wrap the upstream official launch files as closely as possible.
+Use the packages of the maker of the robot as they are, and patch them only where they do not build or run on the version of ROS of the platform.
 See [`AGENTS.md`](AGENTS.md#ros-launch-files) for formatting conventions.
 
 ### Step 6: Add Git Submodules (if needed)
@@ -249,41 +263,33 @@ See [`AGENTS.md`](AGENTS.md#ros-launch-files) for formatting conventions.
 If the platform requires third-party ROS packages not available as Noetic Debian packages, add them as Git submodules of the platform repository:
 
 ```shell
-git submodule add <upstream-url> ros/<platform>_catkin_ws/src/<package>
+git submodule add <upstream-url> ros1/<robot>_catkin_ws/src/<package>
 ```
 
 Then in `.gitmodules` of the platform repository, set `branch` and `ignore = dirty` for the new submodule.
 
-If the upstream packages need source-level fixes (e.g., broken XML, missing PID configs), create patch files under `patches/ros/<platform>_catkin_ws/src/<package>/` of the platform repository following the naming convention `NNNN-verb-noun-noun.patch`.
+If the upstream packages need source-level fixes (e.g., broken XML, missing PID configs), create patch files under `patches/ros1/<robot>_catkin_ws/src/<package>/` of the platform repository following the naming convention `NNNN-verb-noun-noun.patch`.
 `bash ./scripts/update-git-submodules.bash` of the core updates the submodules of every clone and applies its patches.
 Name in `NOTICE` the license of each submodule, and of each patch that modifies files under a license such as the GPL.
 See [`AGENTS.md`](AGENTS.md#submodule-patches) for the patch workflow.
 
-### Step 7: Create the Tmux Panes and the Terminator Layout
+### Step 7: Create the Tmux Panes
 
-Create `tmux/<platform>.panes` with the panes of the platform in its `tmux` session, one per line, following `tmux/cobotta.panes` of `openrosde-platform-cobotta`:
+Create `tmux/<platform>.panes` with the panes of the platform in its `tmux` session, one per line, following `tmux/cobotta-ros1.panes` of `openrosde-platform-cobotta`:
 
 ```shell
-default-gazebo     robot  <platform>_bringup_default_gazebo.launch
-default-gazebo     robot  <platform>_rviz_default.launch
-default-realworld  robot  <platform>_bringup_default_realworld.launch
+default-gazebo     robot  <robot>_bringup_default_gazebo.launch
+default-gazebo     robot  <robot>_rviz_default.launch
+default-realworld  robot  <robot>_bringup_default_realworld.launch
 ```
 
 Put every pane of the platform in the standard window `robot`, which holds its bringup, visualization, planning, and drivers, and leave the standard window `extra` to the optional processes of a setup or an extension, such as cameras or a demo.
-The core adds its own windows `tools`, `user`, and `host` from `tmux/openrosde.panes`, and every session opens the standard windows in the order `robot`, `extra`, `tools`, `user`, `host`, whatever order the pane files declare them in, as [Advanced Usage](docs/advanced-usage.md) describes.
-`gitlab-ci/check-launch-files.bash` fails on a pane in any other window.
-Until [#3](https://github.com/openrosde/openrosde/issues/3) removes Terminator, also create the matching Terminator layout, `terminator/<platform>.config`, by copying the closest existing config:
-
-```shell
-mkdir -p terminator && cp ../openrosde-platform-cobotta/terminator/cobotta.config terminator/<platform>.config
-```
-
-Update the layout name pattern to `openrosde-<platform>-term-11-<variant>-<environment>` and update the `roslaunch` commands in each terminal pane.
-`tests/suites/test-terminator-parity.bash` of the core checks that each layout of a platform cloned into `extensions/` runs the same launch files and arguments as the panes of that layout.
+The core adds its own windows `tools`, `user`, and `host` from `tmux/openrosde-ros1.panes`, and every session opens the standard windows in the order `robot`, `extra`, `tools`, `user`, `host`, whatever order the pane files declare them in, as [Advanced Usage](docs/advanced-usage.md) describes.
+`ci/check-launch-files.bash` fails on a pane in any other window.
 
 ### Step 8: Create the Platform Documentation
 
-Create `docs/robot-platforms/<platform>.md` following the structure of an existing platform doc (e.g., `docs/robot-platforms/cobotta.md` of `openrosde-platform-cobotta`).
+Create `docs/robot-platforms/<platform>.md` following the structure of an existing platform doc (e.g., `docs/robot-platforms/cobotta-ros1.md` of `openrosde-platform-cobotta`).
 Required sections:
 
 - External Resources
@@ -293,7 +299,11 @@ Required sections:
 - Gazebo Simulation
 - Real Robot Operation
 - Launch Files Reference
+- FlexBE Behavior, where the platform has one
 - Third-Party Software and Licensing, where it applies
+
+Open the document, and the `README.md` of the repository, with a `> [!WARNING]` that says what was never tested on the real robot, and why, such as "This platform was only ever tested in simulation, since its maintainers have no access to the robot."
+Remove it only once a person has run the platform on the real robot, and name in the pull request what that person ran.
 
 ### Step 9: Add the Platform Scripts and Checks (if needed)
 
@@ -301,13 +311,13 @@ The core scripts run the optional scripts of a platform from `scripts/<platform>
 
 | Script | Run by | Purpose |
 | --- | --- | --- |
-| `scripts/<platform>/initialize-bash-shell.bash` | `docker/openrosde-base/scripts/initialize-bash-shell.bash`, inside the container | Shell configuration of the platform, such as `TURTLEBOT3_MODEL` in `scripts/turtlebot3/` of `openrosde-platform-turtlebot3` |
+| `scripts/<platform>/initialize-bash-shell.bash` | `docker/openrosde-base/scripts/initialize-bash-shell.bash`, inside the container | Shell configuration of the platform, such as `TURTLEBOT3_MODEL` in `scripts/turtlebot3-ros1/` of `openrosde-platform-turtlebot3` |
 | `scripts/<platform>/bringup-ros-robot.bash` | `BRINGUP-ROS-ROBOT.bash`, with the ROS master host name | Bringup of the real robot by SSH |
 | `scripts/<platform>/restart-chrony-service.bash` | `RESTART-CHRONY-SERVICE.bash` | Chrony restart on the robot computer |
 | `ci/check-in-container.bash` | The CI of the core, in the container of every setup of the platform, with no network | Checks of the platform beyond the build and the launch entry points, such as `ci/check-rosbridge.bash` of `openrosde-platform-fetch` |
 
 Each script runs with every `OPENROSDE_*` variable that `scripts/load-openrosde-env.bash` exports.
-The launch package of the platform is `openrosde_<platform>_launch`, unless `scripts/<platform>/initialize-bash-shell.bash` sets another `OPENROSDE_LAUNCH_PACKAGE`, so it needs no registration.
+The launch package of the platform is `openrosde_<robot>_launch`, unless `scripts/<platform>/initialize-bash-shell.bash` sets another `OPENROSDE_LAUNCH_PACKAGE`, so it needs no registration.
 
 ### Step 10: List a Public Platform in the Core
 
@@ -316,8 +326,10 @@ A public platform is listed in the core, in a pull request of the core, so that 
 
 | File | What to add |
 | --- | --- |
-| `gitlab-ci/extensions.repos` | The repository, with an anonymous HTTPS URL, pinned at a commit or a tag of its `main`, which the workflows of GitHub Actions clone |
-| `README.md` | The platform table, with the URL of the repository, and the third-party table, with its `NOTICE` |
+| `ci/extensions.repos` | The repository, with an anonymous HTTPS URL, pinned at a commit or a tag of its `main`, or of its branch under review until that branch is merged, which the workflows of GitHub Actions clone |
+| `README.md` | The platform table, with the silhouette of the robot and the URL of the repository, and the third-party table, with its `NOTICE` |
+
+The silhouette is drawn in [https://github.com/openrosde/.github](https://github.com/openrosde/.github#-robot-silhouettes) first, whose README says how, and opens the README of the platform too.
 
 ### Step 11: Test
 
@@ -332,17 +344,17 @@ bash ./BUILD-DOCKER-IMAGE.bash
 bash ./RUN-DOCKER-CONTAINER.bash
 
 # 4. Build the Catkin workspaces inside the container:
-openrosde-reset-catkin-workspaces
+openrosde-reset-ros-workspaces
 
 # 5. Launch Gazebo simulation (in three terminals inside the container):
-roslaunch openrosde_<platform>_launch <platform>_bringup_default_gazebo.launch
-roslaunch openrosde_<platform>_launch <platform>_moveit_default_gazebo.launch
-roslaunch openrosde_<platform>_launch <platform>_rviz_default.launch
+roslaunch openrosde_<robot>_launch <robot>_bringup_default_gazebo.launch
+roslaunch openrosde_<robot>_launch <robot>_moveit_default_gazebo.launch
+roslaunch openrosde_<robot>_launch <robot>_rviz_default.launch
 
 # 6. Check for hardcoded paths:
-grep -rn '/root/OpenRoSDE' --include='*.bash' --include='*.yaml' --include='*.yml' --include='Dockerfile' extensions/openrosde-platform-<platform>
+grep -rn '/root/OpenRoSDE' --include='*.bash' --include='*.yaml' --include='*.yml' --include='Dockerfile' extensions/openrosde-platform-<robot>
 
-# 7. Run the test suites of the core on the host, which also check that the 'tmux' panes of the clones match their Terminator layouts:
+# 7. Run the test suites of the core on the host, which also check the platforms of the clones:
 bash ./tests/run.bash
 ```
 

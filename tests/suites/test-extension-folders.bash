@@ -23,20 +23,19 @@ openrosde-test-write-file "${OPENROSDE_TEST_FOO_DIR}/docker/foo-devel/Dockerfile
 openrosde-test-write-file "${OPENROSDE_TEST_FOO_DIR}/docker/docker-compose-foo.yaml" "services: {}"
 openrosde-test-write-file "${OPENROSDE_TEST_FOO_DIR}/scripts/foo/bringup-ros-robot.bash" 'ssh foo-robot "roslaunch foo_bringup robot.launch master:=$1"'
 openrosde-test-write-file "${OPENROSDE_TEST_FOO_DIR}/scripts/foo/initialize-bash-shell.bash" "export FOO_MODEL=standard"
-openrosde-test-write-file "${OPENROSDE_TEST_FOO_DIR}/terminator/foo.config" "[layouts]"
 openrosde-test-write-file "${OPENROSDE_TEST_FOO_DIR}/tmux/foo.panes" "*  robot  foo_bringup_default_gazebo.launch"
-openrosde-test-write-file "${OPENROSDE_TEST_FOO_DIR}/patches/ros/foo_catkin_ws/src/foo_driver/0001-fix-foo-driver.patch" "--- a/README" "+++ b/README"
-mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros/foo_catkin_ws/src/foo_driver"
+openrosde-test-write-file "${OPENROSDE_TEST_FOO_DIR}/patches/ros1/foo_catkin_ws/src/foo_driver/0001-fix-foo-driver.patch" "--- a/README" "+++ b/README"
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros1/foo_catkin_ws/src/foo_driver"
 
 # Create the device 'bar', with a workspace, an overlay, and a layer.
 openrosde-test-create-extension openrosde-device-bar
-mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_BAR_DIR}/ros/bar_catkin_ws/src"
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_BAR_DIR}/ros1/bar_catkin_ws/src"
 openrosde-test-write-file "${OPENROSDE_TEST_BAR_DIR}/docker/docker-compose-bar.yaml" "services: {}"
 openrosde-test-write-file "${OPENROSDE_TEST_BAR_DIR}/docker/bar-devel/Dockerfile" "ARG OPENROSDE_PARENT_IMAGE" 'FROM ${OPENROSDE_PARENT_IMAGE}'
 
 # Create the extension 'baz', which no setting activates.
 openrosde-test-create-extension baz
-mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_BAZ_DIR}/ros/baz_catkin_ws/src"
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_BAZ_DIR}/ros1/baz_catkin_ws/src"
 openrosde-test-write-file "${OPENROSDE_TEST_BAZ_DIR}/docker/docker-compose-baz.yaml" "services: {}"
 openrosde-test-write-file "${OPENROSDE_TEST_BAZ_DIR}/tmux/baz.panes" "*  baz  baz_default.launch"
 
@@ -65,7 +64,7 @@ openrosde-test-check "activates the core, the platform, and the device, but not 
   ". ./${OPENROSDE_TEST_FOO_DIR} ./${OPENROSDE_TEST_BAR_DIR}" \
   "$(openrosde-test-print-path active)"
 openrosde-test-check "builds the workspaces of the core, the platform, the device, then the user" \
-  "./ros/openrosde_catkin_ws ./${OPENROSDE_TEST_FOO_DIR}/ros/foo_catkin_ws ./${OPENROSDE_TEST_BAR_DIR}/ros/bar_catkin_ws ./ros/user_catkin_ws" \
+  "./ros1/openrosde_catkin_ws ./${OPENROSDE_TEST_FOO_DIR}/ros1/foo_catkin_ws ./${OPENROSDE_TEST_BAR_DIR}/ros1/bar_catkin_ws ./ros1/user_catkin_ws" \
   "$(openrosde-test-print-path workspaces)"
 openrosde-test-check "finds the Dockerfile of the platform in the extension, relative to the extension" \
   "$(printf '%s\n' "platform-root: ./${OPENROSDE_TEST_FOO_DIR}" "platform-dockerfile: docker/foo-devel/Dockerfile")" \
@@ -85,19 +84,15 @@ openrosde-test-run bash ./BRINGUP-ROS-ROBOT.bash rosmaster-host test
 openrosde-test-check "runs the bringup script of the platform" \
   "ssh foo-robot roslaunch foo_bringup robot.launch master:=rosmaster-host" \
   "$(openrosde-test-print-calls | grep '^ssh ')"
-openrosde-test-run bash ./RUN-TERMINATOR-TERMINAL.bash test
-openrosde-test-check "opens the Terminator layout of the platform" \
-  "terminator --maximise --config ./terminator/foo.config.tmp --layout openrosde-foo-term-11-default-gazebo" \
-  "$(openrosde-test-print-calls | grep '^terminator ')"
 openrosde-test-run bash ./BUILD-DOCKER-IMAGE.bash local
 openrosde-test-check "builds the layer of the device on the platform image, and none for the platform" \
   "docker build --build-arg OPENROSDE_PARENT_IMAGE=${OPENROSDE_TEST_REGISTRY}/foo-devel:dev --build-arg OPENROSDE_DOCKERFILE_COMMIT_SHORT_SHA=abc1234 -f ./${OPENROSDE_TEST_BAR_DIR}/docker/bar-devel/Dockerfile -t openrosde-local/foo/bar-devel:latest ./${OPENROSDE_TEST_BAR_DIR}" \
   "$(openrosde-test-print-calls | grep '^docker build')"
 
 # Check the reset of the workspaces, as inside the container.
-openrosde-test-run bash -c 'set -a; source ./.env; source ./.env.custom; set +a; OPENROSDE_CONTAINER_ROOT_DIR="${PWD}" bash ./docker/openrosde-base/scripts/reset-catkin-workspaces.bash'
+openrosde-test-run bash -c 'set -a; source ./.env; source ./.env.custom; set +a; OPENROSDE_CONTAINER_ROOT_DIR="${PWD}" bash ./docker/openrosde-base/scripts/reset-ros-workspaces.bash'
 openrosde-test-check "initializes the workspaces in order when it resets them" \
-  "$(printf '%s\n' "catkin_init_workspace in ./ros/openrosde_catkin_ws/src" "catkin_init_workspace in ./${OPENROSDE_TEST_FOO_DIR}/ros/foo_catkin_ws/src" "catkin_init_workspace in ./${OPENROSDE_TEST_BAR_DIR}/ros/bar_catkin_ws/src" "catkin_init_workspace in ./ros/user_catkin_ws/src")" \
+  "$(printf '%s\n' "catkin_init_workspace in ./ros1/openrosde_catkin_ws/src" "catkin_init_workspace in ./${OPENROSDE_TEST_FOO_DIR}/ros1/foo_catkin_ws/src" "catkin_init_workspace in ./${OPENROSDE_TEST_BAR_DIR}/ros1/bar_catkin_ws/src" "catkin_init_workspace in ./ros1/user_catkin_ws/src")" \
   "$(openrosde-test-print-calls | grep '^catkin_init_workspace ')"
 
 # Check the parallel jobs of 'catkin build': its defaults, the number that '.env.custom' sets in 'OPENROSDE_BUILD_JOBS', and its defaults with a warning for a value that is not a positive number.
@@ -105,7 +100,7 @@ OPENROSDE_TEST_BUILD_JOBS_REPORT="$(openrosde-test-print-calls | grep '^catkin b
 cp "${OPENROSDE_TEST_ROOT_DIR}/.env.custom" "${OPENROSDE_TEST_WORK_DIR}/env.custom.before"
 for OPENROSDE_TEST_BUILD_JOBS in 8 0; do
   echo "OPENROSDE_BUILD_JOBS=${OPENROSDE_TEST_BUILD_JOBS}" >> "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"
-  openrosde-test-run bash -c 'set -a; source ./.env; source ./.env.custom; set +a; OPENROSDE_CONTAINER_ROOT_DIR="${PWD}" bash ./docker/openrosde-base/scripts/reset-catkin-workspaces.bash'
+  openrosde-test-run bash -c 'set -a; source ./.env; source ./.env.custom; set +a; OPENROSDE_CONTAINER_ROOT_DIR="${PWD}" bash ./docker/openrosde-base/scripts/reset-ros-workspaces.bash'
   OPENROSDE_TEST_BUILD_JOBS_REPORT="${OPENROSDE_TEST_BUILD_JOBS_REPORT}"$'\n'"$(openrosde-test-print-calls | grep '^catkin build' | sort | uniq -c; echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Warning: .OPENROSDE_BUILD_JOBS')"
 done
 cp "${OPENROSDE_TEST_WORK_DIR}/env.custom.before" "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"
@@ -116,8 +111,8 @@ openrosde-test-check "builds every workspace with the jobs of 'OPENROSDE_BUILD_J
 # Check the submodules of every clone and the patches of the platform extension.
 openrosde-test-run bash ./scripts/update-git-submodules.bash
 openrosde-test-check "updates the submodules of every clone and applies the patches of each" \
-  "$(printf '%s\n' "git -C . submodule update --init --recursive" "git -C ./${OPENROSDE_TEST_BAZ_DIR} submodule update --init --recursive" "git -C ./${OPENROSDE_TEST_BAR_DIR} submodule update --init --recursive" "git -C ./${OPENROSDE_TEST_FOO_DIR} submodule update --init --recursive" "git -C ./${OPENROSDE_TEST_FOO_DIR}/ros/foo_catkin_ws/src/foo_driver apply --check ./${OPENROSDE_TEST_FOO_DIR}/patches/ros/foo_catkin_ws/src/foo_driver/0001-fix-foo-driver.patch")" \
-  "$(openrosde-test-print-calls | grep -E '^git -C [^ ]+ (submodule|apply --check)')"
+  "$(printf '%s\n' "git -C . submodule update --init --recursive" "git -C ./${OPENROSDE_TEST_BAZ_DIR} submodule update --init --recursive" "git -C ./${OPENROSDE_TEST_BAR_DIR} submodule update --init --recursive" "git -C ./${OPENROSDE_TEST_FOO_DIR} submodule update --init --recursive" "git -C ./${OPENROSDE_TEST_FOO_DIR}/ros1/foo_catkin_ws/src/foo_driver apply --check ./${OPENROSDE_TEST_FOO_DIR}/patches/ros1/foo_catkin_ws/src/foo_driver/0001-fix-foo-driver.patch")" \
+  "$(openrosde-test-print-calls | grep -E '^git -C [^ ]+ (submodule update|apply --check)')"
 
 ################################################################################
 

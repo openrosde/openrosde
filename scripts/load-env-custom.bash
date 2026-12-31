@@ -10,17 +10,29 @@
 
 ################################################################################
 
+# Load the names of before 'ros1' and 'ros2'.
+source "$1/scripts/translate-old-names.bash"
+
 if [ -f "$1/.env.custom" ]; then
+  openrosde-forget-old-settings
   source "$1/.env.custom"
 
   # Copy the value of every old 'SDE_*' variable to its 'OPENROSDE_*' name.
-  OPENROSDE_OLD_VARIABLES="$(grep -o '^SDE_[A-Za-z0-9_]*' "$1/.env.custom")"
+  OPENROSDE_OLD_VARIABLES="$(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?(SDE_[A-Za-z0-9_]*)=.*/\2/p' "$1/.env.custom")"
   if [ -n "${OPENROSDE_OLD_VARIABLES}" ]; then
     for OPENROSDE_OLD_VARIABLE in ${OPENROSDE_OLD_VARIABLES}; do
-      printf -v "OPENROSDE_${OPENROSDE_OLD_VARIABLE#SDE_}" '%s' "${!OPENROSDE_OLD_VARIABLE}"
+      if [ -n "${!OPENROSDE_OLD_VARIABLE+set}" ]; then
+        printf -v "OPENROSDE_${OPENROSDE_OLD_VARIABLE#SDE_}" '%s' "${!OPENROSDE_OLD_VARIABLE}"
+      fi
     done
     echo "Warning: '.env.custom' still names its variables 'SDE_*', which OpenRoSDE now reads as 'OPENROSDE_*'." >&2
-    echo "Rename them for good with: sed -i 's/^SDE_/OPENROSDE_/' '$1/.env.custom'" >&2
+    echo "Rename them for good with: sed -i -E 's/^([[:space:]]*(export +)?)SDE_/\\1OPENROSDE_/' '$1/.env.custom'" >&2
   fi
   unset OPENROSDE_OLD_VARIABLES OPENROSDE_OLD_VARIABLE
+
+  # Read the settings that still have their name of before 'ros1' and 'ros2'.
+  openrosde-translate-old-settings "$1/.env.custom"
 fi
+
+# Keep the old names of these settings readable, whether '.env.custom' exists or not.
+openrosde-fill-old-settings

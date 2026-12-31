@@ -1,7 +1,7 @@
 # General guidelines and recommendations for writing 'Dockerfile':
 # https://docs.docker.com/engine/userguide/eng-image/dockerfile_best-practices/
 
-# This is the base image of the platforms on ROS 2, beside 'docker/openrosde-base/Dockerfile' of the platforms on ROS 1, which stays.
+# This is the base image of the platforms on ROS 2, beside 'docker/openrosde-base-ros1/Dockerfile' of the platforms on ROS 1, which stays.
 # A platform declares the ROS it runs with 'OPENROSDE_ROS_VERSION' and 'OPENROSDE_ROS_DISTRO' in its template, as 'docs/ros2.md' describes.
 
 ################################################################################
@@ -9,7 +9,7 @@
 # Pull the official ROS 2 Lyrical Luth (LTS) image on Ubuntu 26.04 LTS (Resolute Raccoon), pinned by the digest of its index of architectures, so that it builds the same on AMD64 and ARM64.
 # https://hub.docker.com/_/ros
 # The GPU of an Nvidia host reaches the container through the Nvidia Container Toolkit, which 'docker/docker-compose-nvidia.yaml' requests, so the image needs no CUDA of its own.
-FROM ros:lyrical-ros-base@sha256:f79cd486fa218596747c45d00ca42101b0303fc6d94ed5adb72145cd6f54b86c
+FROM ros:lyrical-ros-base@sha256:fcc6bb91c41241d25100fd7129cc3d290de08d43befef14f6fa091c7ff4bfed5
 
 ################################################################################
 
@@ -105,6 +105,16 @@ RUN git clone --quiet --depth 1 --filter=blob:none --no-checkout --branch ${OPEN
   && make -j"$(nproc)" && make install \
   && cp /tmp/ros-sharp/LICENSE.md /opt/ros/lyrical/share/file_server2/LICENSE.md \
   && cd / && rm -rf /tmp/ros-sharp /tmp/file_server2 /tmp/ros-sharp-patches
+
+################################################################################
+
+# Install the converter of robot meshes, which gives every mesh its GLB for the file service above, as 'docs/robot-models.md' describes.
+# Both base images hold the same one in '/opt/mesh2glb', with a Python and libraries of its own, since it needs a newer Python than the one of Ubuntu 20.04, all pinned by 'pyproject.toml' and 'uv.lock'.
+# uv only serves this step, so it is mounted from its own image, pinned by digest, and stays out of this one.
+# https://docs.astral.sh/uv/guides/integration/docker/
+COPY ./docker/openrosde-base/mesh2glb/. /opt/mesh2glb/
+RUN --mount=from=ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f,source=/uv,target=/usr/local/bin/uv \
+  UV_PYTHON_INSTALL_DIR=/opt/mesh2glb/python UV_NO_CACHE=1 uv sync --project /opt/mesh2glb --locked --managed-python
 
 ################################################################################
 

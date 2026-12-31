@@ -15,12 +15,12 @@ OPENROSDE_TEST_FAILED_COUNT=0
 
 # Name the outside commands that every suite replaces with a stub, which logs its call and succeeds.
 # 'vcs' is left out, so that a suite adds it only when it needs 'vcstool', and 'tmux' too, since the 'tmux' suite runs the real one.
-OPENROSDE_TEST_STUB_NAMES="docker git ssh sudo xhost avahi-resolve terminator roslaunch catkin catkin_init_workspace rosdep apt-get chronyc sleep clear ros2 colcon pkill"
+OPENROSDE_TEST_STUB_NAMES="docker git ssh sudo xhost avahi-resolve roslaunch catkin catkin_init_workspace rosdep apt-get chronyc sleep clear ros2 colcon"
 
 ################################################################################
 
 # Create a scratch copy of the repository under test in a new temporary folder, with stubs of the outside commands first in 'PATH'.
-# The copy leaves out the Git metadata, the cloned extensions, the local settings, and the content of the Catkin and colcon workspaces, whose folders are enough for the scripts.
+# The copy leaves out the Git metadata, the cloned extensions, the local settings, and the content of the Catkin and colcon workspaces, whose folders are enough for the scripts, with the patches of their submodules.
 function openrosde-test-create-copy () {
   local OPENROSDE_TEST_CATKIN_WS OPENROSDE_TEST_STUB_NAME
   OPENROSDE_TEST_WORK_DIR="$(mktemp -d)"
@@ -28,8 +28,8 @@ function openrosde-test-create-copy () {
   OPENROSDE_TEST_STUB_DIR="${OPENROSDE_TEST_WORK_DIR}/stubs"
   OPENROSDE_TEST_COMMAND_LOG="${OPENROSDE_TEST_WORK_DIR}/commands.log"
   mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/extensions" "${OPENROSDE_TEST_STUB_DIR}"
-  tar -C "${OPENROSDE_TEST_SOURCE_DIR}" --exclude=./.git --exclude=./extensions --exclude=./.env.custom --exclude=./ros --exclude=./ros2 -cf - . | tar -C "${OPENROSDE_TEST_ROOT_DIR}" -xf -
-  for OPENROSDE_TEST_CATKIN_WS in "${OPENROSDE_TEST_SOURCE_DIR}"/ros/*_catkin_ws "${OPENROSDE_TEST_SOURCE_DIR}"/ros2/*_colcon_ws; do
+  tar -C "${OPENROSDE_TEST_SOURCE_DIR}" --exclude=./.git --exclude=./extensions --exclude='./.env.custom*' --exclude=./ros1 --exclude=./ros2 --exclude=./patches -cf - . | tar -C "${OPENROSDE_TEST_ROOT_DIR}" -xf -
+  for OPENROSDE_TEST_CATKIN_WS in "${OPENROSDE_TEST_SOURCE_DIR}"/ros1/*_catkin_ws "${OPENROSDE_TEST_SOURCE_DIR}"/ros2/*_colcon_ws; do
     if [ -d "${OPENROSDE_TEST_CATKIN_WS}" ]; then
       mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/$(basename "$(dirname "${OPENROSDE_TEST_CATKIN_WS}")")/$(basename "${OPENROSDE_TEST_CATKIN_WS}")/src"
     fi
@@ -42,6 +42,8 @@ function openrosde-test-create-copy () {
   export PATH="${OPENROSDE_TEST_STUB_DIR}:${PATH}"
   export HOME="${OPENROSDE_TEST_WORK_DIR}"
   export USER="tester"
+  # 'RUN-TMUX-SESSION.bash' keeps every 'OPENROSDE_*' variable out of the environment of the 'tmux' server, so give the stubs of its panes their log again.
+  echo "set-environment -g OPENROSDE_TEST_COMMAND_LOG '${OPENROSDE_TEST_COMMAND_LOG}'" > "${HOME}/.tmux.conf"
 }
 
 # Add the stub of one outside command, which logs its call to 'OPENROSDE_TEST_COMMAND_LOG' and succeeds.
@@ -114,15 +116,15 @@ function openrosde-test-write-platform-template () {
     "OPENROSDE_ROBOT_SETUP=$2" \
     "OPENROSDE_CONTAINER_ROOT_DIR=/root/OpenRoSDE" \
     "OPENROSDE_ROBOT_EXTENSIONS=" \
-    "OPENROSDE_ROS_MASTER_HOSTNAME=localhost" \
+    "OPENROSDE_ROS_REMOTE_HOSTNAME=localhost" \
     "OPENROSDE_ROBOT_HOSTNAME="
 }
 
-# Write a platform held by the core of the scratch copy, as a platform of the core may still be: its template, its workspace, its Docker Compose overlay, its panes in two layouts, its Terminator layouts, and its bringup and shell scripts.
+# Write a platform held by the core of the scratch copy, as a platform of the core may still be: its template, its workspace, its Docker Compose overlay, its panes in two layouts, and its bringup and shell scripts.
 # The suites use it rather than a platform of the repository under test, since the canonical platforms live in repositories of their own.
 function openrosde-test-write-core-platform () {
   openrosde-test-write-platform-template . "$1"
-  mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/ros/$1_catkin_ws/src"
+  mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/ros1/$1_catkin_ws/src"
   openrosde-test-write-file "docker/$1-devel/Dockerfile" "FROM scratch"
   openrosde-test-write-file "docker/docker-compose-$1.yaml" "services: {}"
   openrosde-test-write-file "tmux/$1.panes" \
@@ -130,7 +132,6 @@ function openrosde-test-write-core-platform () {
     "default-gazebo     robot  $1_bringup_default_gazebo.launch" \
     "default-realworld  robot  $1_bringup_default_realworld.launch" \
     "*                  robot  $1_rviz_default.launch"
-  openrosde-test-write-file "terminator/$1.config" "[layouts]"
   openrosde-test-write-file "scripts/$1/bringup-ros-robot.bash" "ssh -f -t -l $1 $1.local \"export ROS_MASTER_URI=http://\$1:11311\""
   openrosde-test-write-file "scripts/$1/initialize-bash-shell.bash" "export OPENROSDE_TEST_SHELL_PLATFORM=$1"
 }
@@ -154,12 +155,28 @@ function openrosde-test-copy-cloned-extension () {
     return 1
   fi
   openrosde-test-create-extension "$1"
-  tar -C "${OPENROSDE_TEST_SOURCE_DIR}/extensions/$1" --exclude=./.git --exclude=./ros --exclude=./ros2 -cf - . | tar -C "${OPENROSDE_TEST_ROOT_DIR}/extensions/$1" -xf -
-  for OPENROSDE_TEST_CATKIN_WS in "${OPENROSDE_TEST_SOURCE_DIR}/extensions/$1"/ros/*_catkin_ws "${OPENROSDE_TEST_SOURCE_DIR}/extensions/$1"/ros2/*_colcon_ws; do
+  tar -C "${OPENROSDE_TEST_SOURCE_DIR}/extensions/$1" --exclude=./.git --exclude=./ros1 --exclude=./ros2 -cf - . | tar -C "${OPENROSDE_TEST_ROOT_DIR}/extensions/$1" -xf -
+  for OPENROSDE_TEST_CATKIN_WS in "${OPENROSDE_TEST_SOURCE_DIR}/extensions/$1"/ros1/*_catkin_ws "${OPENROSDE_TEST_SOURCE_DIR}/extensions/$1"/ros2/*_colcon_ws; do
     if [ -d "${OPENROSDE_TEST_CATKIN_WS}" ]; then
       mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/extensions/$1/$(basename "$(dirname "${OPENROSDE_TEST_CATKIN_WS}")")/$(basename "${OPENROSDE_TEST_CATKIN_WS}")/src"
     fi
   done
+}
+
+# Print the name of each canonical platform, '<name>' of 'openrosde-platform-<name>', that 'ci/extensions.repos' pins or that the repository under test holds in 'extensions/'.
+function openrosde-test-list-canonical-platforms () {
+  {
+    sed -n 's/^  openrosde-platform-\(.*\):$/\1/p' "${OPENROSDE_TEST_SOURCE_DIR}/ci/extensions.repos"
+    find "${OPENROSDE_TEST_SOURCE_DIR}/extensions" -mindepth 1 -maxdepth 1 -name 'openrosde-platform-*' | sed 's|.*/openrosde-platform-||'
+  } | sort -u
+}
+
+# Report a canonical platform that is not cloned, and fail when 'OPENROSDE_TEST_REQUIRE_PLATFORMS' asks for every one that 'ci/extensions.repos' pins.
+function openrosde-test-skip-canonical-platform () {
+  echo "Skipping the platform '$1', which is not cloned into 'extensions/openrosde-platform-$1/'."
+  if [ "${OPENROSDE_TEST_REQUIRE_PLATFORMS}" = "true" ]; then
+    openrosde-test-check "holds a clone of the platform '$1', which the CI requires" "cloned" "missing"
+  fi
 }
 
 # Write the environment template of a setup, with its platform and extensions, into a folder of the scratch copy.
@@ -170,7 +187,7 @@ function openrosde-test-write-setup-template () {
     "OPENROSDE_ROBOT_SETUP=$2" \
     "OPENROSDE_CONTAINER_ROOT_DIR=/root/OpenRoSDE" \
     "OPENROSDE_ROBOT_EXTENSIONS=\"$4\"" \
-    "OPENROSDE_ROS_MASTER_HOSTNAME=localhost" \
+    "OPENROSDE_ROS_REMOTE_HOSTNAME=localhost" \
     "OPENROSDE_ROBOT_HOSTNAME="
 }
 
@@ -190,8 +207,9 @@ function openrosde-test-run () {
 }
 
 # Print the calls of the stubs during the last run, with the paths of the scratch copy written from its root directory as '.'.
+# The overlay of the GPU is left out, since 'RUN-DOCKER-CONTAINER.bash' adds it on a host with an Nvidia driver, which a container shares through '/proc'.
 function openrosde-test-print-calls () {
-  sed "s#${OPENROSDE_TEST_ROOT_DIR}#.#g" "${OPENROSDE_TEST_COMMAND_LOG}"
+  sed -e "s#${OPENROSDE_TEST_ROOT_DIR}#.#g" -e 's# -f ./docker/docker-compose-nvidia.yaml##' "${OPENROSDE_TEST_COMMAND_LOG}"
 }
 
 # Print what 'scripts/load-openrosde-env.bash' resolves for the selected setup, one line per item, with the paths of the scratch copy written from its root directory as '.'.
@@ -205,7 +223,7 @@ function openrosde-test-print-paths () {
     echo "setup: ${OPENROSDE_ROBOT_SETUP}"
     echo "setup-root: ${OPENROSDE_ROBOT_SETUP_ROOT_DIR}"
     echo "active: ${OPENROSDE_ACTIVE_ROOT_DIRS[*]}"
-    echo "workspaces: ${OPENROSDE_CATKIN_WORKSPACE_DIRS[*]}"
+    echo "workspaces: ${OPENROSDE_ROS_WORKSPACE_DIRS[*]}"
     echo "layers: ${OPENROSDE_EXTENSION_DOCKERFILES[*]}"
     echo "overlays: ${OPENROSDE_COMPOSE_OVERLAY_FILES[*]}"
     echo "panes: ${OPENROSDE_TMUX_PANES_FILES[*]}"
@@ -213,7 +231,7 @@ function openrosde-test-print-paths () {
     echo "platform-dockerfile: ${OPENROSDE_ROBOT_PLATFORM_DOCKERFILE}"
     echo "image-tag: ${OPENROSDE_DOCKER_IMAGE_TAG}"
     echo "local-prefix: ${OPENROSDE_LOCAL_IMAGE_PREFIX}"
-    for OPENROSDE_TEST_SETUP_FILE in "scripts/%s/bringup-ros-robot.bash" "scripts/%s/restart-chrony-service.bash" "scripts/%s/initialize-bash-shell.bash" "terminator/%s.config" "tmux/%s.panes"; do
+    for OPENROSDE_TEST_SETUP_FILE in "scripts/%s/bringup-ros-robot.bash" "scripts/%s/restart-chrony-service.bash" "scripts/%s/initialize-bash-shell.bash" "tmux/%s.panes"; do
       echo "setup-file ${OPENROSDE_TEST_SETUP_FILE}: $(openrosde-find-setup-file "${OPENROSDE_TEST_SETUP_FILE}")"
     done
   ) | sed "s#${OPENROSDE_TEST_ROOT_DIR}#.#g"

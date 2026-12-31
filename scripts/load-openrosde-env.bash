@@ -13,11 +13,16 @@
 # Resolve the repository root directory relative to this script.
 OPENROSDE_ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# Load the default environment variables from the '.env' file:
+# Load the default environment variables from the '.env' file, and keep the quiet mode of a caller that asks for it:
+OPENROSDE_CALLER_QUIET="${OPENROSDE_QUIET}"
 source "${OPENROSDE_ROOT_DIR}/.env"
 
 # Overwrite the default environment variables with the user's variables from the '.env.custom' file (if it exists):
 source "${OPENROSDE_ROOT_DIR}/scripts/load-env-custom.bash" "${OPENROSDE_ROOT_DIR}"
+if [ "${OPENROSDE_CALLER_QUIET}" = "true" ]; then
+  OPENROSDE_QUIET=true
+fi
+unset OPENROSDE_CALLER_QUIET
 
 # Stop when the settings name no ROS that OpenRoSDE runs, '1' for ROS 1 or '2' for ROS 2, which a platform on ROS 2 sets in its template with its distribution.
 if [ "${OPENROSDE_ROS_VERSION}" != "1" ] && [ "${OPENROSDE_ROS_VERSION}" != "2" ]; then
@@ -29,9 +34,9 @@ fi
 source "${OPENROSDE_ROOT_DIR}/scripts/load-extension-paths.bash" "${OPENROSDE_ROOT_DIR}"
 
 # Stop with a hint when no template declares the selected platform, as in a fresh clone of the core, which holds no platform, since each platform lives in a repository of its own cloned into 'extensions/'.
-# The hint names the repository of a public platform from 'OPENROSDE_PLATFORM_REPOSITORY_URL', where '%s' stands for the platform.
+# The hint names the repository of a public platform from 'OPENROSDE_PLATFORM_REPOSITORY_URL', where '%s' stands for the robot, the platform without '-ros1' or '-ros2'.
 if [[ "${OPENROSDE_DECLARED_PLATFORM_NAMES}" != *" ${OPENROSDE_ROBOT_PLATFORM} "* ]] || [ -z "${OPENROSDE_ROBOT_PLATFORM}" ]; then
-  printf -v OPENROSDE_PLATFORM_CLONE_URL "${OPENROSDE_PLATFORM_REPOSITORY_URL}" "${OPENROSDE_ROBOT_PLATFORM}"
+  printf -v OPENROSDE_PLATFORM_CLONE_URL "${OPENROSDE_PLATFORM_REPOSITORY_URL}" "${OPENROSDE_ROBOT_NAME}"
   echo "Error: The platform '${OPENROSDE_ROBOT_PLATFORM}' that '.env' or '.env.custom' selects is found neither in the core nor in a repository cloned into 'extensions/'." >&2
   echo "Each platform lives in a repository of its own, so clone it into 'extensions/' first, such as for a public platform of OpenRoSDE:" >&2
   echo "  git clone ${OPENROSDE_PLATFORM_CLONE_URL} extensions/$(basename "${OPENROSDE_PLATFORM_CLONE_URL}" .git)" >&2
@@ -44,11 +49,14 @@ fi
 
 # Set the Docker container name from the [docker-project] argument.
 # If no [docker-project] is given, use the current user name as the Docker project name.
-OPENROSDE_DOCKER_PROJECT=$1
-if [ -z "${OPENROSDE_DOCKER_PROJECT}" ]; then
-  OPENROSDE_DOCKER_PROJECT=${USER}
-fi
+# Either one gets lowercase letters and a dash for every character that Docker refuses there, such as the dot of 'First.Last'.
+OPENROSDE_DOCKER_PROJECT="$(printf '%s' "${1:-${USER}}" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_-' '-')"
 OPENROSDE_DOCKER_CONTAINER="openrosde-${OPENROSDE_ROBOT_PLATFORM}-${OPENROSDE_DOCKER_PROJECT}-1"
+
+# Give the simulations of Gazebo on ROS 2 a partition of this machine and this Docker project alone, unless 'OPENROSDE_GZ_PARTITION' names one, since two simulations of one partition on the same network mix their clocks and their robots.
+if [ -z "${OPENROSDE_GZ_PARTITION}" ]; then
+  OPENROSDE_GZ_PARTITION="$(uname -n)-${OPENROSDE_DOCKER_PROJECT}"
+fi
 
 ################################################################################
 
@@ -63,12 +71,11 @@ if [ "${OPENROSDE_DOCKER_IMAGE_TAG}" = "auto" ]; then
 fi
 
 # Derive the user and group IDs and the Dockerfiles and commit hashes that 'docker-compose.yaml' passes to the images.
-# The base image is the one of the ROS of the platform, 'docker/openrosde-base/Dockerfile' on ROS 1 or 'docker/openrosde-base-ros2/Dockerfile' on ROS 2, as 'scripts/load-extension-paths.bash' names it.
+# The base image is the one of the ROS of the platform, 'docker/openrosde-base-ros1/Dockerfile' on ROS 1 or 'docker/openrosde-base-ros2/Dockerfile' on ROS 2, as 'scripts/load-extension-paths.bash' names it.
 OPENROSDE_USER_ID="$(id -u)"
 OPENROSDE_GROUP_ID="$(id -g)"
 OPENROSDE_BASE_DOCKERFILE_COMMIT_SHORT_SHA="$(git -C "${OPENROSDE_ROOT_DIR}" log -n 1 --pretty=format:%h ./docker/${OPENROSDE_BASE_IMAGE_NAME}/Dockerfile)"
 OPENROSDE_USER_DEVEL_DOCKERFILE_COMMIT_SHORT_SHA="$(git -C "${OPENROSDE_ROOT_DIR}" log -n 1 --pretty=format:%h ./docker/user-devel/Dockerfile)"
-OPENROSDE_MESH2GLB_DOCKERFILE_COMMIT_SHORT_SHA="$(git -C "${OPENROSDE_ROOT_DIR}" log -n 1 --pretty=format:%h ./docker/openrosde-mesh2glb/Dockerfile)"
 
 # Derive the Dockerfile of a platform, relative to the root directory that holds the platform, the core, an extension, or a part, and its commit hash in the repository that holds it.
 # 'docker-compose.yaml' builds the platform image from that root directory, so that its 'COPY' instructions read from there, as the Docker layers do.
@@ -90,13 +97,14 @@ if ! [[ "${OPENROSDE_LOCAL_IMAGE_PREFIX#openrosde-local/}" =~ ^[a-z0-9]+((\.|_|_
 fi
 
 # List the Docker layers of the active extensions: every 'docker/<name>-devel/Dockerfile' of an active folder other than the core, unless '<name>' is a platform.
+# A layer whose name ends in '-ros1' or '-ros2' is only taken on that version of ROS, and a layer without either serves both.
 # They stack between the platform image and the user overlay, in the order of the active folders, and are always built locally, like the user overlay.
 # A platform is any name that a template declares as its own platform, as 'scripts/load-extension-paths.bash' reads them.
 OPENROSDE_EXTENSION_DOCKERFILES=()
 for OPENROSDE_EXTENSION_ROOT_DIR in "${OPENROSDE_ACTIVE_ROOT_DIRS[@]:1}"; do
   for OPENROSDE_EXTENSION_DOCKERFILE in "${OPENROSDE_EXTENSION_ROOT_DIR}"/docker/*-devel/Dockerfile; do
     OPENROSDE_EXTENSION_IMAGE_NAME="$(basename "$(dirname "${OPENROSDE_EXTENSION_DOCKERFILE}")")"
-    if [ -f "${OPENROSDE_EXTENSION_DOCKERFILE}" ] && [[ "${OPENROSDE_DECLARED_PLATFORM_NAMES}" != *" ${OPENROSDE_EXTENSION_IMAGE_NAME%-devel} "* ]]; then
+    if [ -f "${OPENROSDE_EXTENSION_DOCKERFILE}" ] && [[ "${OPENROSDE_DECLARED_PLATFORM_NAMES}" != *" ${OPENROSDE_EXTENSION_IMAGE_NAME%-devel} "* ]] && { [[ "${OPENROSDE_EXTENSION_IMAGE_NAME}" != *-ros[12]-devel ]] || [[ "${OPENROSDE_EXTENSION_IMAGE_NAME}" = *"-ros${OPENROSDE_ROS_VERSION}-devel" ]]; }; then
       OPENROSDE_EXTENSION_DOCKERFILES+=("${OPENROSDE_EXTENSION_DOCKERFILE}")
     fi
   done

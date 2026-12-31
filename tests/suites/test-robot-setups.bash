@@ -22,15 +22,14 @@ OPENROSDE_TEST_SETUP_NAME="my-lab-foo-bench"
 # Create the platform extension 'foo', with a bringup and a Chrony script.
 openrosde-test-create-extension openrosde-platform-foo
 openrosde-test-write-platform-template "${OPENROSDE_TEST_FOO_DIR}" foo
-mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros/foo_catkin_ws/src"
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/ros1/foo_catkin_ws/src"
 openrosde-test-write-file "${OPENROSDE_TEST_FOO_DIR}/docker/docker-compose-foo.yaml" "services: {}"
 openrosde-test-write-file "${OPENROSDE_TEST_FOO_DIR}/scripts/foo/bringup-ros-robot.bash" 'ssh foo-robot "roslaunch foo_bringup robot.launch"'
 openrosde-test-write-file "${OPENROSDE_TEST_FOO_DIR}/scripts/foo/restart-chrony-service.bash" 'ssh foo-robot "sudo service chrony restart"'
-openrosde-test-write-file "${OPENROSDE_TEST_FOO_DIR}/terminator/foo.config" "[layouts]"
 
 # Create the device 'bar'.
 openrosde-test-create-extension openrosde-device-bar
-mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_BAR_DIR}/ros/bar_catkin_ws/src"
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_BAR_DIR}/ros1/bar_catkin_ws/src"
 openrosde-test-write-file "${OPENROSDE_TEST_BAR_DIR}/docker/docker-compose-bar.yaml" "services: {}"
 
 # Create the extension 'my-lab' with the setup, its '.repos' file, workspace, overlay, bringup, and layout.
@@ -46,10 +45,9 @@ openrosde-test-write-file "${OPENROSDE_TEST_LAB_DIR}/env/${OPENROSDE_TEST_SETUP_
   "    type: git" \
   "    url: https://gitlab.example.com/acme/openrosde-device-bar.git" \
   "    version: v1.0.0"
-mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_LAB_DIR}/ros/my_lab_catkin_ws/src"
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_LAB_DIR}/ros1/my_lab_catkin_ws/src"
 openrosde-test-write-file "${OPENROSDE_TEST_LAB_DIR}/docker/docker-compose-${OPENROSDE_TEST_SETUP_NAME}.yaml" "services: {}"
 openrosde-test-write-file "${OPENROSDE_TEST_LAB_DIR}/scripts/${OPENROSDE_TEST_SETUP_NAME}/bringup-ros-robot.bash" 'ssh my-lab-robot "roslaunch my_lab_bringup bench.launch"'
-openrosde-test-write-file "${OPENROSDE_TEST_LAB_DIR}/terminator/${OPENROSDE_TEST_SETUP_NAME}.config" "[layouts]"
 
 ################################################################################
 
@@ -82,6 +80,13 @@ openrosde-test-check "clones the repositories of the setup with 'vcs import'" \
 openrosde-test-check "switches to the setup" \
   "0 same" \
   "${OPENROSDE_TEST_EXIT_CODE} $(cmp -s "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_LAB_DIR}/env/${OPENROSDE_TEST_SETUP_NAME}.env" "${OPENROSDE_TEST_ROOT_DIR}/.env.custom" && echo same)"
+openrosde-test-write-setup-template "${OPENROSDE_TEST_LAB_DIR}" my-lab-foo-other foo ""
+printf '%s\n' "OPENROSDE_ROS_VERSION=2" "OPENROSDE_ROS_DISTRO=lyrical" >> "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_LAB_DIR}/env/my-lab-foo-other.env"
+openrosde-test-run bash ./SWITCH-ROBOT-SETUP.bash my-lab-foo-other
+openrosde-test-check "refuses a setup that names another ROS than its platform, and leaves '.env.custom' alone" \
+  "1 Error: Setup 'my-lab-foo-other' selects ROS 2 'lyrical', but its platform 'foo' runs ROS 1 'noetic', so the setup stays unchanged. same" \
+  "${OPENROSDE_TEST_EXIT_CODE} $(echo "${OPENROSDE_TEST_OUTPUT}" | grep -m 1 '^Error:') $(cmp -s "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_LAB_DIR}/env/${OPENROSDE_TEST_SETUP_NAME}.env" "${OPENROSDE_TEST_ROOT_DIR}/.env.custom" && echo same)"
+rm "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_LAB_DIR}/env/my-lab-foo-other.env"
 
 ################################################################################
 
@@ -90,7 +95,7 @@ openrosde-test-check "activates the core, the platform, the device, then the set
   ". ./${OPENROSDE_TEST_FOO_DIR} ./${OPENROSDE_TEST_BAR_DIR} ./${OPENROSDE_TEST_LAB_DIR}" \
   "$(openrosde-test-print-path active)"
 openrosde-test-check "builds the workspace of the setup last, before the user" \
-  "./ros/openrosde_catkin_ws ./${OPENROSDE_TEST_FOO_DIR}/ros/foo_catkin_ws ./${OPENROSDE_TEST_BAR_DIR}/ros/bar_catkin_ws ./${OPENROSDE_TEST_LAB_DIR}/ros/my_lab_catkin_ws ./ros/user_catkin_ws" \
+  "./ros1/openrosde_catkin_ws ./${OPENROSDE_TEST_FOO_DIR}/ros1/foo_catkin_ws ./${OPENROSDE_TEST_BAR_DIR}/ros1/bar_catkin_ws ./${OPENROSDE_TEST_LAB_DIR}/ros1/my_lab_catkin_ws ./ros1/user_catkin_ws" \
   "$(openrosde-test-print-path workspaces)"
 openrosde-test-run bash ./BRINGUP-ROS-ROBOT.bash rosmaster-host test
 openrosde-test-check "runs the bringup of the setup over that of the platform" \
@@ -100,10 +105,6 @@ openrosde-test-run bash ./RESTART-CHRONY-SERVICE.bash test
 openrosde-test-check "runs the Chrony script of the platform when the setup has none" \
   "ssh foo-robot sudo service chrony restart" \
   "$(openrosde-test-print-calls | grep '^ssh ')"
-openrosde-test-run bash ./RUN-TERMINATOR-TERMINAL.bash test
-openrosde-test-check "opens the Terminator layout of the setup, named after the platform" \
-  "$(printf '%s\n' "setup-file terminator/%s.config: ./${OPENROSDE_TEST_LAB_DIR}/terminator/${OPENROSDE_TEST_SETUP_NAME}.config" "terminator --maximise --config ./terminator/foo.config.tmp --layout openrosde-foo-term-11-default-gazebo")" \
-  "$(openrosde-test-print-paths | grep '^setup-file terminator/'; openrosde-test-print-calls | grep '^terminator ')"
 openrosde-test-run bash ./RUN-DOCKER-CONTAINER.bash test --no-exec
 openrosde-test-check "runs the container with the overlays of the platform, the device, then the setup" \
   "docker compose -p test -f ./docker/docker-compose.yaml -f ./${OPENROSDE_TEST_FOO_DIR}/docker/docker-compose-foo.yaml -f ./${OPENROSDE_TEST_BAR_DIR}/docker/docker-compose-bar.yaml -f ./${OPENROSDE_TEST_LAB_DIR}/docker/docker-compose-${OPENROSDE_TEST_SETUP_NAME}.yaml -f ./docker/docker-compose-user.yaml up -d openrosde" \
@@ -117,13 +118,13 @@ openrosde-test-check "switches back to the default setup of the platform" \
   "0 same" \
   "${OPENROSDE_TEST_EXIT_CODE} $(cmp -s "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_FOO_DIR}/env/foo.env" "${OPENROSDE_TEST_ROOT_DIR}/.env.custom" && echo same)"
 openrosde-test-check "leaves the device and the setup inactive on the default setup" \
-  "$(printf '%s\n' "active: . ./${OPENROSDE_TEST_FOO_DIR}" "workspaces: ./ros/openrosde_catkin_ws ./${OPENROSDE_TEST_FOO_DIR}/ros/foo_catkin_ws ./ros/user_catkin_ws")" \
+  "$(printf '%s\n' "active: . ./${OPENROSDE_TEST_FOO_DIR}" "workspaces: ./ros1/openrosde_catkin_ws ./${OPENROSDE_TEST_FOO_DIR}/ros1/foo_catkin_ws ./ros1/user_catkin_ws")" \
   "$(openrosde-test-print-paths | grep -E '^(active|workspaces):')"
 
 ################################################################################
 
 # Check an old '.env.custom' of the UR5e, written before setups existed, while '.env' names the TurtleBot3 setup.
-openrosde-test-write-file .env.custom "OPENROSDE_ROBOT_PLATFORM=ur5e" "OPENROSDE_ROS_MASTER_HOSTNAME=localhost" "OPENROSDE_ROBOT_HOSTNAME="
+openrosde-test-write-file .env.custom "OPENROSDE_ROBOT_PLATFORM=ur5e" "OPENROSDE_ROS_REMOTE_HOSTNAME=localhost" "OPENROSDE_ROBOT_HOSTNAME="
 openrosde-test-check "uses the platform of an old '.env.custom' as its setup" \
   "$(printf '%s\n' "setup: ur5e" "setup-root: .")" \
   "$(openrosde-test-print-paths | grep -E '^(setup|setup-root):')"
@@ -131,10 +132,6 @@ openrosde-test-run bash ./BRINGUP-ROS-ROBOT.bash rosmaster-host test
 openrosde-test-check "runs no TurtleBot3 script for an old '.env.custom' of the UR5e" \
   "No robot bringup is configured for the 'ur5e' platform. Please start the robot manually." \
   "$(echo "${OPENROSDE_TEST_OUTPUT}" | grep '^No robot bringup'; openrosde-test-print-calls | grep '^ssh ')"
-openrosde-test-run bash ./RUN-TERMINATOR-TERMINAL.bash test
-openrosde-test-check "keeps the Terminator layout of the UR5e for an old '.env.custom'" \
-  "$(printf '%s\n' "setup-file terminator/%s.config: ./terminator/ur5e.config" "terminator --maximise --config ./terminator/ur5e.config.tmp --layout openrosde-ur5e-term-11-default-gazebo")" \
-  "$(openrosde-test-print-paths | grep '^setup-file terminator/'; openrosde-test-print-calls | grep '^terminator ')"
 
 ################################################################################
 

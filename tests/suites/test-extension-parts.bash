@@ -36,16 +36,15 @@ openrosde-test-write-file "${OPENROSDE_TEST_BENCH_DIR}/env/acme-ur5e-lab.repos" 
   "    type: git" \
   "    url: https://gitlab.example.com/acme/openrosde-device-gripper.git" \
   "    version: v1.0.0"
-mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_BENCH_DIR}/ros/acme_bench_catkin_ws/src/acme_driver"
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_BENCH_DIR}/ros1/acme_bench_catkin_ws/src/acme_driver"
 openrosde-test-write-file "${OPENROSDE_TEST_BENCH_DIR}/docker/acme-ur5e-lab-devel/Dockerfile" "ARG OPENROSDE_PARENT_IMAGE" 'FROM ${OPENROSDE_PARENT_IMAGE}'
 openrosde-test-write-file "${OPENROSDE_TEST_BENCH_DIR}/docker/docker-compose-acme-ur5e-lab.yaml" "services: {}"
 openrosde-test-write-file "${OPENROSDE_TEST_BENCH_DIR}/tmux/acme-ur5e-lab.panes" "*  robot  ur5e_bringup_default_gazebo.launch" "lab-demo  lab  acme_bench_launch:demo.launch"
 openrosde-test-write-file "${OPENROSDE_TEST_BENCH_DIR}/scripts/acme-ur5e-lab/bringup-ros-robot.bash" 'ssh acme-ur5e "roslaunch ur_robot_driver ur5e_bringup.launch"'
-openrosde-test-write-file "${OPENROSDE_TEST_BENCH_DIR}/terminator/acme-ur5e-lab.config" "[layouts]"
-openrosde-test-write-file "${OPENROSDE_TEST_BENCH_DIR}/patches/ros/acme_bench_catkin_ws/src/acme_driver/0001-fix-acme-driver.patch" "--- a/README" "+++ b/README"
+openrosde-test-write-file "${OPENROSDE_TEST_BENCH_DIR}/patches/ros1/acme_bench_catkin_ws/src/acme_driver/0001-fix-acme-driver.patch" "--- a/README" "+++ b/README"
 
 # Create the part 'acme-binding' with packages, a layer, an overlay, panes, and panes for the UR5e.
-mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_BINDING_DIR}/ros/acme_binding_catkin_ws/src"
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_BINDING_DIR}/ros1/acme_binding_catkin_ws/src"
 openrosde-test-write-file "${OPENROSDE_TEST_BINDING_DIR}/docker/acme-binding-devel/Dockerfile" "ARG OPENROSDE_PARENT_IMAGE" 'FROM ${OPENROSDE_PARENT_IMAGE}'
 openrosde-test-write-file "${OPENROSDE_TEST_BINDING_DIR}/docker/docker-compose-acme-binding.yaml" "services: {}"
 openrosde-test-write-file "${OPENROSDE_TEST_BINDING_DIR}/tmux/acme-binding.panes" "*  binding  acme_binding_launch:bridge.launch"
@@ -54,7 +53,7 @@ openrosde-test-write-file "${OPENROSDE_TEST_BINDING_DIR}/tmux/ur5e.panes" "*  bi
 # Create the part 'client-robot' with the private platform 'crobot', its setup 'client-crobot-sim', two workspaces, and a layer.
 openrosde-test-write-platform-template "${OPENROSDE_TEST_ROBOT_DIR}" crobot
 openrosde-test-write-setup-template "${OPENROSDE_TEST_ROBOT_DIR}" client-crobot-sim crobot ""
-mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_ROBOT_DIR}/ros/crobot_catkin_ws/src" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_ROBOT_DIR}/ros/client_sim_catkin_ws/src"
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_ROBOT_DIR}/ros1/crobot_catkin_ws/src" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_ROBOT_DIR}/ros1/client_sim_catkin_ws/src"
 openrosde-test-write-file "${OPENROSDE_TEST_ROBOT_DIR}/docker/crobot-devel/Dockerfile" "FROM scratch"
 openrosde-test-write-file "${OPENROSDE_TEST_ROBOT_DIR}/docker/client-sim-devel/Dockerfile" "ARG OPENROSDE_PARENT_IMAGE" 'FROM ${OPENROSDE_PARENT_IMAGE}'
 openrosde-test-write-file "${OPENROSDE_TEST_ROBOT_DIR}/docker/docker-compose-crobot.yaml" "services: {}"
@@ -62,33 +61,30 @@ openrosde-test-write-file "${OPENROSDE_TEST_ROBOT_DIR}/docker/docker-compose-cli
 openrosde-test-write-file "${OPENROSDE_TEST_ROBOT_DIR}/tmux/crobot.panes" "*  robot  crobot_bringup_default_gazebo.launch"
 openrosde-test-write-file "${OPENROSDE_TEST_ROBOT_DIR}/tmux/client-crobot-sim.panes" "*  robot  crobot_bringup_default_gazebo.launch world:=warehouse"
 openrosde-test-write-file "${OPENROSDE_TEST_ROBOT_DIR}/scripts/crobot/bringup-ros-robot.bash" 'ssh crobot "roslaunch crobot_bringup robot.launch"'
-openrosde-test-write-file "${OPENROSDE_TEST_ROBOT_DIR}/terminator/crobot.config" "[layouts]"
 
 # Create the device, cloned from another URL than the one the setup lists, with a workspace, an overlay for the UR5e, and no pane file.
 openrosde-test-create-extension openrosde-device-gripper
 echo "https://gitlab.example.com/old-group/openrosde-device-gripper.git" > "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_GRIPPER_DIR}/.git/test-origin-url"
-mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_GRIPPER_DIR}/ros/gripper_catkin_ws/src"
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_GRIPPER_DIR}/ros1/gripper_catkin_ws/src"
 openrosde-test-write-file "${OPENROSDE_TEST_GRIPPER_DIR}/docker/docker-compose-ur5e.yaml" "services: {}"
 
 # Create the inactive clone, sorted before 'acme', with files named after the platforms and the setups.
 openrosde-test-create-extension aaa-stale-clone
-mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_STALE_DIR}/ros/stale_catkin_ws/src"
+mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_STALE_DIR}/ros1/stale_catkin_ws/src"
 openrosde-test-write-file "${OPENROSDE_TEST_STALE_DIR}/docker/stale-devel/Dockerfile" "FROM scratch"
 for OPENROSDE_TEST_STALE_NAME in ur5e crobot acme-ur5e-lab client-crobot-sim corebot; do
   openrosde-test-write-file "${OPENROSDE_TEST_STALE_DIR}/tmux/${OPENROSDE_TEST_STALE_NAME}.panes" "*  stale  stale.launch"
   openrosde-test-write-file "${OPENROSDE_TEST_STALE_DIR}/docker/docker-compose-${OPENROSDE_TEST_STALE_NAME}.yaml" "services: {}"
   openrosde-test-write-file "${OPENROSDE_TEST_STALE_DIR}/scripts/${OPENROSDE_TEST_STALE_NAME}/bringup-ros-robot.bash" 'ssh stale-robot "killall -9 roscore"'
   openrosde-test-write-file "${OPENROSDE_TEST_STALE_DIR}/scripts/${OPENROSDE_TEST_STALE_NAME}/restart-chrony-service.bash" 'ssh stale-robot "sudo service chrony restart"'
-  openrosde-test-write-file "${OPENROSDE_TEST_STALE_DIR}/terminator/${OPENROSDE_TEST_STALE_NAME}.config" "[layouts]"
 done
 
-# Print the scripts and layouts that a setup resolves, in the form of 'openrosde-test-print-paths', from the five paths given in its order.
+# Print the scripts and layouts that a setup resolves, in the form of 'openrosde-test-print-paths', from the four paths given in its order.
 function openrosde-test-print-setup-files () {
   printf 'setup-file scripts/%%s/bringup-ros-robot.bash: %s\n' "$1"
   printf 'setup-file scripts/%%s/restart-chrony-service.bash: %s\n' "$2"
   printf 'setup-file scripts/%%s/initialize-bash-shell.bash: %s\n' "$3"
-  printf 'setup-file terminator/%%s.config: %s\n' "$4"
-  printf 'setup-file tmux/%%s.panes: %s\n' "$5"
+  printf 'setup-file tmux/%%s.panes: %s\n' "$4"
 }
 
 # Check the folders, workspaces, layers, overlays, panes, and scripts that the selected setup resolves, from the expected values given in that order.
@@ -148,11 +144,11 @@ openrosde-test-check "takes a clone over SSH or without '.git' as a clone of the
 # Their files named after the active platform come after those of the platform, while the panes of the setup replace those of the platform.
 openrosde-test-check-setup acme-ur5e-lab \
   "$(printf '%s\n' "platform-root: ." "setup: acme-ur5e-lab" "setup-root: ./${OPENROSDE_TEST_BENCH_DIR}" "active: . ./${OPENROSDE_TEST_GRIPPER_DIR} ./${OPENROSDE_TEST_BINDING_DIR} ./${OPENROSDE_TEST_BENCH_DIR}")" \
-  "./ros/openrosde_catkin_ws ./ros/ur5e_catkin_ws ./${OPENROSDE_TEST_GRIPPER_DIR}/ros/gripper_catkin_ws ./${OPENROSDE_TEST_BINDING_DIR}/ros/acme_binding_catkin_ws ./${OPENROSDE_TEST_BENCH_DIR}/ros/acme_bench_catkin_ws ./ros/user_catkin_ws" \
+  "./ros1/openrosde_catkin_ws ./ros1/ur5e_catkin_ws ./${OPENROSDE_TEST_GRIPPER_DIR}/ros1/gripper_catkin_ws ./${OPENROSDE_TEST_BINDING_DIR}/ros1/acme_binding_catkin_ws ./${OPENROSDE_TEST_BENCH_DIR}/ros1/acme_bench_catkin_ws ./ros1/user_catkin_ws" \
   "./${OPENROSDE_TEST_BINDING_DIR}/docker/acme-binding-devel/Dockerfile ./${OPENROSDE_TEST_BENCH_DIR}/docker/acme-ur5e-lab-devel/Dockerfile" \
   "./docker/docker-compose-ur5e.yaml ./${OPENROSDE_TEST_GRIPPER_DIR}/docker/docker-compose-ur5e.yaml ./${OPENROSDE_TEST_BINDING_DIR}/docker/docker-compose-acme-binding.yaml ./${OPENROSDE_TEST_BENCH_DIR}/docker/docker-compose-acme-ur5e-lab.yaml" \
-  "./${OPENROSDE_TEST_BENCH_DIR}/tmux/acme-ur5e-lab.panes ./${OPENROSDE_TEST_BINDING_DIR}/tmux/acme-binding.panes ./${OPENROSDE_TEST_BINDING_DIR}/tmux/ur5e.panes ./tmux/openrosde.panes" \
-  "$(openrosde-test-print-setup-files "./${OPENROSDE_TEST_BENCH_DIR}/scripts/acme-ur5e-lab/bringup-ros-robot.bash" "" "" "./${OPENROSDE_TEST_BENCH_DIR}/terminator/acme-ur5e-lab.config" "./${OPENROSDE_TEST_BENCH_DIR}/tmux/acme-ur5e-lab.panes")"
+  "./${OPENROSDE_TEST_BENCH_DIR}/tmux/acme-ur5e-lab.panes ./${OPENROSDE_TEST_BINDING_DIR}/tmux/acme-binding.panes ./${OPENROSDE_TEST_BINDING_DIR}/tmux/ur5e.panes ./tmux/openrosde-ros1.panes" \
+  "$(openrosde-test-print-setup-files "./${OPENROSDE_TEST_BENCH_DIR}/scripts/acme-ur5e-lab/bringup-ros-robot.bash" "" "" "./${OPENROSDE_TEST_BENCH_DIR}/tmux/acme-ur5e-lab.panes")"
 openrosde-test-run bash ./RUN-DOCKER-CONTAINER.bash test --no-exec
 openrosde-test-check "runs the container of 'acme-ur5e-lab' with the overlays of its folders" \
   "docker compose -p test -f ./docker/docker-compose.yaml -f ./docker/docker-compose-ur5e.yaml -f ./${OPENROSDE_TEST_GRIPPER_DIR}/docker/docker-compose-ur5e.yaml -f ./${OPENROSDE_TEST_BINDING_DIR}/docker/docker-compose-acme-binding.yaml -f ./${OPENROSDE_TEST_BENCH_DIR}/docker/docker-compose-acme-ur5e-lab.yaml -f ./docker/docker-compose-user.yaml up -d openrosde" \
@@ -166,43 +162,43 @@ openrosde-test-check "runs no Chrony script of the inactive clone for 'acme-ur5e
 openrosde-test-select-template "${OPENROSDE_TEST_ROBOT_DIR}/env/client-crobot-sim.env"
 openrosde-test-check-setup client-crobot-sim \
   "$(printf '%s\n' "platform-root: ./${OPENROSDE_TEST_ROBOT_DIR}" "setup: client-crobot-sim" "setup-root: ./${OPENROSDE_TEST_ROBOT_DIR}" "active: . ./${OPENROSDE_TEST_ROBOT_DIR}")" \
-  "./ros/openrosde_catkin_ws ./${OPENROSDE_TEST_ROBOT_DIR}/ros/crobot_catkin_ws ./${OPENROSDE_TEST_ROBOT_DIR}/ros/client_sim_catkin_ws ./ros/user_catkin_ws" \
+  "./ros1/openrosde_catkin_ws ./${OPENROSDE_TEST_ROBOT_DIR}/ros1/crobot_catkin_ws ./${OPENROSDE_TEST_ROBOT_DIR}/ros1/client_sim_catkin_ws ./ros1/user_catkin_ws" \
   "./${OPENROSDE_TEST_ROBOT_DIR}/docker/client-sim-devel/Dockerfile" \
   "./${OPENROSDE_TEST_ROBOT_DIR}/docker/docker-compose-crobot.yaml ./${OPENROSDE_TEST_ROBOT_DIR}/docker/docker-compose-client-crobot-sim.yaml" \
-  "./${OPENROSDE_TEST_ROBOT_DIR}/tmux/client-crobot-sim.panes ./tmux/openrosde.panes" \
-  "$(openrosde-test-print-setup-files "./${OPENROSDE_TEST_ROBOT_DIR}/scripts/crobot/bringup-ros-robot.bash" "" "" "./${OPENROSDE_TEST_ROBOT_DIR}/terminator/crobot.config" "./${OPENROSDE_TEST_ROBOT_DIR}/tmux/client-crobot-sim.panes")"
+  "./${OPENROSDE_TEST_ROBOT_DIR}/tmux/client-crobot-sim.panes ./tmux/openrosde-ros1.panes" \
+  "$(openrosde-test-print-setup-files "./${OPENROSDE_TEST_ROBOT_DIR}/scripts/crobot/bringup-ros-robot.bash" "" "" "./${OPENROSDE_TEST_ROBOT_DIR}/tmux/client-crobot-sim.panes")"
 openrosde-test-select-template "${OPENROSDE_TEST_ROBOT_DIR}/env/crobot.env"
 openrosde-test-check-setup crobot \
   "$(printf '%s\n' "platform-root: ./${OPENROSDE_TEST_ROBOT_DIR}" "setup: crobot" "setup-root: ./${OPENROSDE_TEST_ROBOT_DIR}" "active: . ./${OPENROSDE_TEST_ROBOT_DIR}")" \
-  "./ros/openrosde_catkin_ws ./${OPENROSDE_TEST_ROBOT_DIR}/ros/crobot_catkin_ws ./${OPENROSDE_TEST_ROBOT_DIR}/ros/client_sim_catkin_ws ./ros/user_catkin_ws" \
+  "./ros1/openrosde_catkin_ws ./${OPENROSDE_TEST_ROBOT_DIR}/ros1/crobot_catkin_ws ./${OPENROSDE_TEST_ROBOT_DIR}/ros1/client_sim_catkin_ws ./ros1/user_catkin_ws" \
   "./${OPENROSDE_TEST_ROBOT_DIR}/docker/client-sim-devel/Dockerfile" \
   "./${OPENROSDE_TEST_ROBOT_DIR}/docker/docker-compose-crobot.yaml" \
-  "./${OPENROSDE_TEST_ROBOT_DIR}/tmux/crobot.panes ./tmux/openrosde.panes" \
-  "$(openrosde-test-print-setup-files "./${OPENROSDE_TEST_ROBOT_DIR}/scripts/crobot/bringup-ros-robot.bash" "" "" "./${OPENROSDE_TEST_ROBOT_DIR}/terminator/crobot.config" "./${OPENROSDE_TEST_ROBOT_DIR}/tmux/crobot.panes")"
+  "./${OPENROSDE_TEST_ROBOT_DIR}/tmux/crobot.panes ./tmux/openrosde-ros1.panes" \
+  "$(openrosde-test-print-setup-files "./${OPENROSDE_TEST_ROBOT_DIR}/scripts/crobot/bringup-ros-robot.bash" "" "" "./${OPENROSDE_TEST_ROBOT_DIR}/tmux/crobot.panes")"
 
 # Check the default setups 'corebot' and 'ur5e' of the core, which no part changes.
 openrosde-test-select-template env/corebot.env
 openrosde-test-check-setup corebot \
   "$(printf '%s\n' "platform-root: ." "setup: corebot" "setup-root: ." "active: .")" \
-  "./ros/openrosde_catkin_ws ./ros/corebot_catkin_ws ./ros/user_catkin_ws" \
+  "./ros1/openrosde_catkin_ws ./ros1/corebot_catkin_ws ./ros1/user_catkin_ws" \
   "" \
   "./docker/docker-compose-corebot.yaml" \
-  "./tmux/corebot.panes ./tmux/openrosde.panes" \
-  "$(openrosde-test-print-setup-files ./scripts/corebot/bringup-ros-robot.bash "" ./scripts/corebot/initialize-bash-shell.bash ./terminator/corebot.config ./tmux/corebot.panes)"
+  "./tmux/corebot.panes ./tmux/openrosde-ros1.panes" \
+  "$(openrosde-test-print-setup-files ./scripts/corebot/bringup-ros-robot.bash "" ./scripts/corebot/initialize-bash-shell.bash ./tmux/corebot.panes)"
 openrosde-test-select-template env/ur5e.env
 openrosde-test-check-setup ur5e \
   "$(printf '%s\n' "platform-root: ." "setup: ur5e" "setup-root: ." "active: .")" \
-  "./ros/openrosde_catkin_ws ./ros/ur5e_catkin_ws ./ros/user_catkin_ws" \
+  "./ros1/openrosde_catkin_ws ./ros1/ur5e_catkin_ws ./ros1/user_catkin_ws" \
   "" \
   "./docker/docker-compose-ur5e.yaml" \
-  "./tmux/ur5e.panes ./tmux/openrosde.panes" \
-  "$(openrosde-test-print-setup-files "" "" "" ./terminator/ur5e.config ./tmux/ur5e.panes)"
+  "./tmux/ur5e.panes ./tmux/openrosde-ros1.panes" \
+  "$(openrosde-test-print-setup-files "" "" "" ./tmux/ur5e.panes)"
 
 # Check that the device, once listed in the '.env.custom' of the platform 'corebot', leaves out its overlay for the UR5e, which is not active.
 openrosde-test-select-template env/corebot.env
 echo 'OPENROSDE_ROBOT_EXTENSIONS="openrosde-device-gripper"' >> "${OPENROSDE_TEST_ROOT_DIR}/.env.custom"
 openrosde-test-check "leaves out the overlay of an active device named after a platform that is not active" \
-  "$(printf '%s\n' "./docker/docker-compose-corebot.yaml" "./tmux/corebot.panes ./tmux/openrosde.panes")" \
+  "$(printf '%s\n' "./docker/docker-compose-corebot.yaml" "./tmux/corebot.panes ./tmux/openrosde-ros1.panes")" \
   "$(openrosde-test-print-path overlays; openrosde-test-print-path panes)"
 
 # Check that the inactive clone supplied nothing to any of the five setups.
@@ -274,9 +270,18 @@ openrosde-test-check "updates the submodules of every clone and applies the patc
   "$(printf '%s\n' \
     "git -C ./${OPENROSDE_TEST_STALE_DIR} submodule update --init --recursive" \
     "git -C ./${OPENROSDE_TEST_ACME_DIR} submodule update --init --recursive" \
-    "git -C ./${OPENROSDE_TEST_BENCH_DIR}/ros/acme_bench_catkin_ws/src/acme_driver apply --check ./${OPENROSDE_TEST_BENCH_DIR}/patches/ros/acme_bench_catkin_ws/src/acme_driver/0001-fix-acme-driver.patch" \
+    "git -C ./${OPENROSDE_TEST_BENCH_DIR}/ros1/acme_bench_catkin_ws/src/acme_driver apply --check ./${OPENROSDE_TEST_BENCH_DIR}/patches/ros1/acme_bench_catkin_ws/src/acme_driver/0001-fix-acme-driver.patch" \
     "git -C ./${OPENROSDE_TEST_GRIPPER_DIR} submodule update --init --recursive")" \
-  "$(openrosde-test-print-calls | grep -E '^git -C [^ ]+ (submodule|apply --check)')"
+  "$(openrosde-test-print-calls | grep -E '^git -C [^ ]+ (submodule update|apply --check)')"
+
+################################################################################
+
+# Check that a shell in the container lets Git read the repository of a platform in a part, whose top folder lies above the part.
+openrosde-test-run env "OPENROSDE_ROBOT_PLATFORM_ROOT_DIR=${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_ROBOT_DIR}" OPENROSDE_ROBOT_PLATFORM=crobot \
+  bash -c "source <(sed '/^# Disable ROS end-of-life/,\$d' ./docker/openrosde-base/scripts/initialize-bash-shell.bash)"
+openrosde-test-check "adds the top folder of the repository of a platform in a part to the safe directories of Git" \
+  "git config --global --add safe.directory ./${OPENROSDE_TEST_ACME_DIR}" \
+  "$(openrosde-test-print-calls | grep 'config --global --add safe.directory')"
 
 ################################################################################
 
