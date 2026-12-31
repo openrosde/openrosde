@@ -46,7 +46,8 @@ A platform that ends with `-ros1` runs ROS 1 Noetic, and one that ends with `-ro
 | <img src="https://raw.githubusercontent.com/openrosde/.github/main/profile/assets/robots/reachy-mini.svg" alt="Silhouette of the Reachy Mini" width="72" /> | `reachy-mini-ros2` | [Pollen Robotics Reachy Mini](https://github.com/pollen-robotics/reachy_mini) on ROS 2 | [https://github.com/openrosde/openrosde-platform-reachy-mini](https://github.com/openrosde/openrosde-platform-reachy-mini) | [docs/robot-platforms/reachy-mini-ros2.md](https://github.com/openrosde/openrosde-platform-reachy-mini/blob/main/docs/robot-platforms/reachy-mini-ros2.md) |
 
 > [!WARNING]
-> **Everything on ROS 2 has run in simulation or with mock hardware only, and never on a real robot or a real device.**
+> **No real robot has moved on ROS 2 yet.**
+> The driver of the UR5e has read the state of a real arm and of its gripper, and a real RealSense D435i has run, while everything else on ROS 2 has run in simulation or with mock hardware only.
 > Keep a person beside a real robot, with its emergency stop at hand, for its first motions on ROS 2.
 > The page of each platform and device says what it was tested with.
 

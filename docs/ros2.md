@@ -152,7 +152,8 @@ ros2 launch openrosde_launch goal_watchdog_default.launch.xml "actions:=['/move_
 ## ⚠️ Known Limits
 
 > [!WARNING]
-> **Everything on ROS 2 has run in simulation or with mock hardware only, and never on a real robot or a real device.**
+> **No real robot has moved on ROS 2 yet.**
+> The driver of the UR5e has read the state of a real arm and of its gripper, and a real RealSense D435i has run, while everything else on ROS 2 has run in simulation or with mock hardware only.
 > Keep a person beside a real robot, with its emergency stop at hand, for its first motions on ROS 2.
 
 - No FlexBE App is released for ROS 2 Lyrical, so ROS 2 takes the [FlexBE WebUI](https://github.com/FlexBE/flexbe_webui), its successor, built from the submodule `ros2/openrosde_colcon_ws/src/flexbe_webui` with the dependencies that the image installs, and started by the first pane of the window `tools` with `openrosde_launch:flexbe_webui_default.launch.xml`.
