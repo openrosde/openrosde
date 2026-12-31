@@ -4,7 +4,7 @@
 # The extension under test is named after the repository that calls the workflow, unless the caller names its folder, and the published images to test with take the tag that matches the version of the core, unless the caller names one.
 # It prints two lines:
 #   extension-name=<name>: the folder of the extension under test in 'extensions/'.
-#   image-tag=<tag>: the tag of the published base, platform, and converter images, such as 'dev'.
+#   image-tag=<tag>: the tag of the published base and platform images, such as 'dev'.
 #
 # Usage: bash ./.github/scripts/print-extension-settings.bash <extension-name> <core-ref> <image-tag>
 #

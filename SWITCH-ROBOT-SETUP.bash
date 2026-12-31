@@ -4,6 +4,7 @@
 # A setup is an environment template 'env/<setup>.env' that declares 'OPENROSDE_ROBOT_SETUP=<setup>', in the core, in an extension cloned into 'extensions/', or in a part of an extension in 'extensions/<extension>/parts/'.
 # The template of every platform is its default setup, named after the platform.
 # If 'env/<setup>.repos' lies beside the template, 'vcs import' of 'vcstool' clones the repositories it lists into 'extensions/', skipping those already cloned, with a warning for every clone whose 'origin' points to another repository than the file, over HTTPS and SSH alike.
+# The settings that a person added to '.env.custom' and that belong to no setup stay in it, and a file that a person changed otherwise is saved beside it first, as 'scripts/write-env-custom.bash' describes.
 # The switch fails, and leaves the setup unchanged, when the platform of the setup or any name of its 'OPENROSDE_ROBOT_EXTENSIONS' does not resolve once the repositories are cloned.
 # A setup may pin the version of the core it was tested with, 'OPENROSDE_CORE_VERSION=<tag or branch>', and the switch then warns when the core is checked out at another version, with the command that checks out the pinned one.
 #
@@ -47,6 +48,9 @@ if [ -z "$1" ]; then
 fi
 
 ################################################################################
+
+# Take a setup by its name of before 'ros1' and 'ros2' too, such as 'ur5e' for 'ur5e-ros1', until the next major release.
+set -- "$(openrosde-translate-requested-name "$1")"
 
 # Verify the setup is one of the available setups.
 if ! echo "${OPENROSDE_AVAILABLE_SETUP_NAMES}" | grep -qxF "$1"; then
@@ -97,7 +101,10 @@ fi
 ################################################################################
 
 # Check that the platform of the setup and every name of its 'OPENROSDE_ROBOT_EXTENSIONS' resolve, now that its repositories are cloned, so that a missing one fails here rather than later in Docker Compose or Catkin.
+# The platform may still have its name of before 'ros1' and 'ros2', which the loader translates from the templates of the repositories, so it reads them again now that they are all cloned.
+source "${OPENROSDE_ROOT_DIR}/scripts/load-extension-paths.bash" "${OPENROSDE_ROOT_DIR}"
 OPENROSDE_SETUP_PLATFORM_NAME="$(source "${OPENROSDE_SETUP_ENV_FILE}" > /dev/null 2>&1; echo "${OPENROSDE_ROBOT_PLATFORM}")"
+OPENROSDE_SETUP_PLATFORM_NAME="$(openrosde-translate-platform-name "${OPENROSDE_SETUP_PLATFORM_NAME}")"
 OPENROSDE_SETUP_EXTENSION_NAMES="$(source "${OPENROSDE_SETUP_ENV_FILE}" > /dev/null 2>&1; echo "${OPENROSDE_ROBOT_EXTENSIONS}")"
 if ! bash "${OPENROSDE_ROOT_DIR}/scripts/list-robot-platforms.bash" 2>/dev/null | grep -qxF "${OPENROSDE_SETUP_PLATFORM_NAME}"; then
   echo "Error: Platform '${OPENROSDE_SETUP_PLATFORM_NAME}' of setup '$1' is not found, so the setup stays unchanged."
@@ -116,16 +123,34 @@ if [ -n "${OPENROSDE_UNRESOLVED_EXTENSION_NAMES}" ]; then
   exit 1
 fi
 
+# Check that the setup runs the ROS of its platform, since a setup takes no setting from the template of its platform, and '.env' selects ROS 1 for a template that names none.
+function openrosde-print-ros-version () {
+  (source "${OPENROSDE_ROOT_DIR}/.env"; source "$1"; echo "ROS ${OPENROSDE_ROS_VERSION} '${OPENROSDE_ROS_DISTRO}'") 2>/dev/null | tail -n 1
+}
+OPENROSDE_PLATFORM_ENV_FILE="$(openrosde-find-extension-file "env/${OPENROSDE_SETUP_PLATFORM_NAME}.env")"
+if [ -f "${OPENROSDE_PLATFORM_ENV_FILE}" ] && [ "$(openrosde-print-ros-version "${OPENROSDE_SETUP_ENV_FILE}")" != "$(openrosde-print-ros-version "${OPENROSDE_PLATFORM_ENV_FILE}")" ]; then
+  echo "Error: Setup '$1' selects $(openrosde-print-ros-version "${OPENROSDE_SETUP_ENV_FILE}"), but its platform '${OPENROSDE_SETUP_PLATFORM_NAME}' runs $(openrosde-print-ros-version "${OPENROSDE_PLATFORM_ENV_FILE}"), so the setup stays unchanged."
+  echo "Start its template from a copy of '${OPENROSDE_PLATFORM_ENV_FILE#${OPENROSDE_ROOT_DIR}/}', since a setup takes no setting from its platform, as 'docs/extensions.md' explains."
+  exit 1
+fi
+
 ################################################################################
 
-# Copy the setup template to '.env.custom'.
-cp "${OPENROSDE_SETUP_ENV_FILE}" "${OPENROSDE_ROOT_DIR}/.env.custom"
+# Copy the setup template to '.env.custom', and keep the settings of the user.
+if ! bash "${OPENROSDE_ROOT_DIR}/scripts/write-env-custom.bash" "${OPENROSDE_SETUP_ENV_FILE}"; then
+  echo "Error: '.env.custom' could not be written, so the setup stays unchanged." >&2
+  exit 1
+fi
 echo "Switched to '$1' setup."
 
 ################################################################################
 
 # Update Git submodules and apply patches to ensure the workspace is in sync.
-bash "${OPENROSDE_ROOT_DIR}/scripts/update-git-submodules.bash"
+OPENROSDE_SWITCH_EXIT_CODE=0
+if ! bash "${OPENROSDE_ROOT_DIR}/scripts/update-git-submodules.bash"; then
+  echo "Error: The setup is now '$1', but the Git submodules are not up to date, as the messages above explain." >&2
+  OPENROSDE_SWITCH_EXIT_CODE=1
+fi
 
 ################################################################################
 
@@ -139,3 +164,4 @@ if [ -n "${OPENROSDE_SETUP_CORE_VERSION}" ]; then
     echo "Check out the pinned version, then switch again, with: git -C '${OPENROSDE_ROOT_DIR}' checkout '${OPENROSDE_SETUP_CORE_VERSION}' && bash '${OPENROSDE_ROOT_DIR}/SWITCH-ROBOT-SETUP.bash' '$1'"
   fi
 fi
+exit "${OPENROSDE_SWITCH_EXIT_CODE}"

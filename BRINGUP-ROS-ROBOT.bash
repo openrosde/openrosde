@@ -32,5 +32,6 @@ OPENROSDE_BRINGUP_SCRIPT_PATH="$(openrosde-find-setup-file "scripts/%s/bringup-r
 if [ -n "${OPENROSDE_BRINGUP_SCRIPT_PATH}" ]; then
   bash "${OPENROSDE_BRINGUP_SCRIPT_PATH}" "$1"
 else
-  echo "No robot bringup is configured for the '${OPENROSDE_ROBOT_PLATFORM}' platform. Please start the robot manually."
+  echo "No robot bringup is configured for the '${OPENROSDE_ROBOT_PLATFORM}' platform. Please start the robot manually." >&2
+  exit 1
 fi

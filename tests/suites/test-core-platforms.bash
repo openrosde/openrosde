@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # This suite checks the platforms of the core and the canonical platforms cloned into 'extensions/' of the repository under test, with no other extension: the switch, the folders and workspaces, the Docker Compose files, the images, and the platform scripts.
-# The canonical platforms live in repositories of their own, 'openrosde-platform-<platform>', so the suite checks those that a developer cloned into 'extensions/', and names the others that it skips.
-# A repository may hold several platforms, such as 'turtlebot3' on ROS 1 and 'turtlebot3-ros2' on ROS 2, so the suite checks every platform that the templates of a clone declare.
+# The canonical platforms live in repositories of their own, 'openrosde-platform-<robot>', so the suite checks those that a developer or the CI cloned into 'extensions/', and names the others that it skips.
+# A repository may hold several platforms, such as 'turtlebot3-ros1' on ROS 1 and 'turtlebot3-ros2' on ROS 2, so the suite checks every platform that the templates of a clone declare.
 # The bringup and the Chrony restart run with the fake platform 'rover' of the extension 'openrosde-platform-rover', which the suite writes.
 #
 # Usage: bash ./tests/run.bash test-core-platforms
@@ -16,7 +16,7 @@ mkdir -p "${OPENROSDE_TEST_ROOT_DIR}/.git"
 OPENROSDE_TEST_REGISTRY="ghcr.io/openrosde"
 OPENROSDE_TEST_CLONED_PLATFORM_NAMES=""
 declare -A OPENROSDE_TEST_CLONED_PLATFORM_ROOTS
-for OPENROSDE_TEST_PLATFORM_NAME in cobotta fetch hsr sciurus17 turtlebot3 ur5e; do
+for OPENROSDE_TEST_PLATFORM_NAME in $(openrosde-test-list-canonical-platforms); do
   if openrosde-test-copy-cloned-extension "openrosde-platform-${OPENROSDE_TEST_PLATFORM_NAME}"; then
     for OPENROSDE_TEST_ENV_FILE in "${OPENROSDE_TEST_ROOT_DIR}/extensions/openrosde-platform-${OPENROSDE_TEST_PLATFORM_NAME}"/env/*.env; do
       OPENROSDE_TEST_ENV_NAME="$(basename "${OPENROSDE_TEST_ENV_FILE}" .env)"
@@ -26,7 +26,7 @@ for OPENROSDE_TEST_PLATFORM_NAME in cobotta fetch hsr sciurus17 turtlebot3 ur5e;
       fi
     done
   else
-    echo "Skipping the platform '${OPENROSDE_TEST_PLATFORM_NAME}', which is not cloned into 'extensions/openrosde-platform-${OPENROSDE_TEST_PLATFORM_NAME}/'."
+    openrosde-test-skip-canonical-platform "${OPENROSDE_TEST_PLATFORM_NAME}"
   fi
 done
 OPENROSDE_TEST_PLATFORM_NAMES="$( (openrosde-test-print-core-platforms; printf '%s\n' ${OPENROSDE_TEST_CLONED_PLATFORM_NAMES}) | sort)"
@@ -51,11 +51,11 @@ for OPENROSDE_TEST_PLATFORM_NAME in ${OPENROSDE_TEST_PLATFORM_NAMES}; do
     OPENROSDE_TEST_ACTIVE_ROOTS=". ${OPENROSDE_TEST_PLATFORM_ROOT}"
   fi
 
-  # A platform on ROS 2 builds the colcon workspaces of 'ros2/', those of the core and every one of its folder, and a platform on ROS 1 the Catkin workspaces of 'ros/', with its own.
+  # A platform on ROS 2 builds the colcon workspaces of 'ros2/', those of the core and every one of its folder, and a platform on ROS 1 the Catkin workspaces of 'ros1/', with its own.
   if grep -qxF "OPENROSDE_ROS_VERSION=2" "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_PLATFORM_ROOT}/env/${OPENROSDE_TEST_PLATFORM_NAME}.env"; then
     OPENROSDE_TEST_EXPECTED_WORKSPACES="./ros2/openrosde_colcon_ws $(cd "${OPENROSDE_TEST_ROOT_DIR}" && ls -d "${OPENROSDE_TEST_PLATFORM_ROOT}"/ros2/*_colcon_ws | tr '\n' ' ')./ros2/user_colcon_ws"
   else
-    OPENROSDE_TEST_EXPECTED_WORKSPACES="./ros/openrosde_catkin_ws ${OPENROSDE_TEST_PLATFORM_ROOT}/ros/${OPENROSDE_TEST_PLATFORM_NAME}_catkin_ws ./ros/user_catkin_ws"
+    OPENROSDE_TEST_EXPECTED_WORKSPACES="./ros1/openrosde_catkin_ws ${OPENROSDE_TEST_PLATFORM_ROOT}/ros1/${OPENROSDE_TEST_PLATFORM_NAME%-ros1}_catkin_ws ./ros1/user_catkin_ws"
   fi
 
   # The switch copies the template of the platform to '.env.custom' and updates the Git submodules of the core first.
@@ -80,7 +80,6 @@ for OPENROSDE_TEST_PLATFORM_NAME in ${OPENROSDE_TEST_PLATFORM_NAMES}; do
   openrosde-test-check "builds the images of '${OPENROSDE_TEST_PLATFORM_NAME}' without layers" \
     "$(printf '%s\n' \
       "docker compose -p test -f ./docker/docker-compose.yaml pull openrosde-base" \
-      "docker compose -p test -f ./docker/docker-compose.yaml pull openrosde-mesh2glb" \
       "docker compose -p test -f ./docker/docker-compose.yaml pull openrosde-platform" \
       "docker compose -p test -f ./docker/docker-compose.yaml build openrosde" \
       "layers: " \
@@ -90,7 +89,7 @@ for OPENROSDE_TEST_PLATFORM_NAME in ${OPENROSDE_TEST_PLATFORM_NAMES}; do
 
   # The scripts and layouts of the platform come from the folder that holds it, where they exist.
   OPENROSDE_TEST_EXPECTED_FILES=""
-  for OPENROSDE_TEST_SETUP_FILE in "scripts/%s/bringup-ros-robot.bash" "scripts/%s/restart-chrony-service.bash" "scripts/%s/initialize-bash-shell.bash" "terminator/%s.config" "tmux/%s.panes"; do
+  for OPENROSDE_TEST_SETUP_FILE in "scripts/%s/bringup-ros-robot.bash" "scripts/%s/restart-chrony-service.bash" "scripts/%s/initialize-bash-shell.bash" "tmux/%s.panes"; do
     OPENROSDE_TEST_RELATIVE_PATH="$(printf "${OPENROSDE_TEST_SETUP_FILE}" "${OPENROSDE_TEST_PLATFORM_NAME}")"
     if [ -e "${OPENROSDE_TEST_ROOT_DIR}/${OPENROSDE_TEST_PLATFORM_ROOT}/${OPENROSDE_TEST_RELATIVE_PATH}" ]; then
       OPENROSDE_TEST_EXPECTED_FILES="${OPENROSDE_TEST_EXPECTED_FILES}setup-file ${OPENROSDE_TEST_SETUP_FILE}: ${OPENROSDE_TEST_PLATFORM_ROOT}/${OPENROSDE_TEST_RELATIVE_PATH}"$'\n'

@@ -21,8 +21,8 @@ function openrosde-ci-run-shellcheck () {
 
 ################################################################################
 
-# List the committed scripts, and those of '.github/' apart.
-mapfile -d '' OPENROSDE_CI_SCRIPT_FILES < <(git -C "${OPENROSDE_ROOT_DIR}" ls-files -z -- '*.bash' '*.sh')
+# List the committed scripts, with the command 'openrosde', which has no extension, and those of '.github/' apart.
+mapfile -d '' OPENROSDE_CI_SCRIPT_FILES < <(git -C "${OPENROSDE_ROOT_DIR}" ls-files -z -- '*.bash' '*.sh' openrosde)
 mapfile -d '' OPENROSDE_CI_GITHUB_SCRIPT_FILES < <(git -C "${OPENROSDE_ROOT_DIR}" ls-files -z -- '.github/*.bash' '.github/*.sh')
 if [ "${#OPENROSDE_CI_SCRIPT_FILES[@]}" -eq 0 ]; then
   echo "Error: Git lists no shell script in '${OPENROSDE_ROOT_DIR}'."

@@ -1,15 +1,15 @@
 [submodule "ros/openrosde_catkin_ws/src/flexbe_behavior_engine"]
-	path = ros/openrosde_catkin_ws/src/flexbe_behavior_engine
+	path = ros1/openrosde_catkin_ws/src/flexbe_behavior_engine
 	url = https://github.com/FlexBE/flexbe_behavior_engine.git
 	branch = noetic
 	ignore = dirty
 [submodule "ros/openrosde_catkin_ws/src/flexbe_app"]
-	path = ros/openrosde_catkin_ws/src/flexbe_app
+	path = ros1/openrosde_catkin_ws/src/flexbe_app
 	url = https://github.com/FlexBE/flexbe_app.git
 	branch = noetic
 	ignore = dirty
 [submodule "ros/openrosde_catkin_ws/src/flexbe_generic_states"]
-	path = ros/openrosde_catkin_ws/src/flexbe_generic_states
+	path = ros1/openrosde_catkin_ws/src/flexbe_generic_states
 	url = https://github.com/FlexBE/generic_flexbe_states.git
 	branch = master
 	ignore = dirty
@@ -17,4 +17,9 @@
 	path = ros2/openrosde_colcon_ws/src/flexbe_webui
 	url = https://github.com/FlexBE/flexbe_webui.git
 	branch = main
+	ignore = dirty
+[submodule "ros2/openrosde_colcon_ws/src/flexbe_generic_states"]
+	path = ros2/openrosde_colcon_ws/src/flexbe_generic_states
+	url = https://github.com/FlexBE/generic_flexbe_states.git
+	branch = ros2-devel
 	ignore = dirty

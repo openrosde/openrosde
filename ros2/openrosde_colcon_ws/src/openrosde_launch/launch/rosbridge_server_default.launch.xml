@@ -9,13 +9,15 @@
   <!-- It stays above every response of the file service, so that the core never fragments one, and a check of the CI lowers it to test the reassembly of a client. -->
   <arg name="max_message_size" default="100000000" />
 
-  <!-- Start the rosbridge WebSocket server bound to all interfaces on port 9090, which calls every service in a thread of its own. -->
+  <!-- Start the rosbridge WebSocket server bound to all interfaces on port 9090, which calls every service and sends every goal in a thread of its own. -->
+  <!-- A slow service or a running goal therefore never holds back the other messages of its client, such as the heartbeat that the goal watchdog waits for. -->
 
   <include file="$(find-pkg-share rosbridge_server)/launch/rosbridge_websocket_launch.xml">
     <arg name="address" value="0.0.0.0" />
     <arg name="port" value="9090" />
     <arg name="max_message_size" value="$(var max_message_size)" />
     <arg name="call_services_in_new_thread" value="true" />
+    <arg name="send_action_goals_in_new_thread" value="true" />
   </include>
 
   <!-- https://github.com/siemens/ros-sharp/tree/2.3.1/ROS%20Packages/ROS2/file_server2 -->

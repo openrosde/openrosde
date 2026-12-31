@@ -13,7 +13,7 @@
 #
 # [--write]: Updates the copies that differ, instead of only comparing them.
 # [repository-dir]: Root directory of a clone to compare or to update.
-#                   Default is every clone named '.github' or 'openrosde-*' beside the core and every clone named 'openrosde-*' in 'extensions/'.
+#                   Default is every clone named '.github', 'openrosde-*', or 'openrois-adapter-*' beside the core and every clone named 'openrosde-*' in 'extensions/'.
 
 ################################################################################
 
@@ -109,14 +109,14 @@ done
 
 # List the clones of the OpenRoSDE repositories beside the core and in 'extensions/', apart from the core itself, unless the arguments name the clones.
 if [ "${#OPENROSDE_RULE_CLONE_DIRS[@]}" -eq 0 ]; then
-  for OPENROSDE_RULE_CANDIDATE_DIR in "${OPENROSDE_ROOT_DIR}/../.github" "${OPENROSDE_ROOT_DIR}"/../openrosde-* "${OPENROSDE_ROOT_DIR}"/extensions/openrosde-*; do
+  for OPENROSDE_RULE_CANDIDATE_DIR in "${OPENROSDE_ROOT_DIR}/../.github" "${OPENROSDE_ROOT_DIR}"/../openrosde-* "${OPENROSDE_ROOT_DIR}"/../openrois-adapter-* "${OPENROSDE_ROOT_DIR}"/extensions/openrosde-*; do
     if [ -e "${OPENROSDE_RULE_CANDIDATE_DIR}/.git" ] && [ ! "${OPENROSDE_RULE_CANDIDATE_DIR}" -ef "${OPENROSDE_ROOT_DIR}" ]; then
       OPENROSDE_RULE_CLONE_DIRS+=("${OPENROSDE_RULE_CANDIDATE_DIR}")
     fi
   done
 fi
 if [ "${#OPENROSDE_RULE_CLONE_DIRS[@]}" -eq 0 ]; then
-  echo "Error: No clone named '.github' or 'openrosde-*' beside the core, and none named 'openrosde-*' in 'extensions/'." >&2
+  echo "Error: No clone named '.github', 'openrosde-*', or 'openrois-adapter-*' beside the core, and none named 'openrosde-*' in 'extensions/'." >&2
   exit 1
 fi
 

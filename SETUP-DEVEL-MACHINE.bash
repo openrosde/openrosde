@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# This script sets up the development environment by installing tools including Docker (with Docker Compose), Nvidia Container Toolkit, and Terminator.
+# This script sets up the development environment by installing tools including Docker (with Docker Compose), Nvidia Container Toolkit, 'vcstool', and 'tmux'.
 # The script is divided into two parts:
 # 1. System-wide installations with 'sudo' that require a system reboot or re-login to take effect.
 # 2. Local user environment setup without requiring 'sudo' or a system reboot or re-login to take effect.
@@ -66,13 +66,9 @@ echo "Added the current user '${USER}' to the 'docker' group."
 # https://github.com/NVIDIA/nvidia-container-toolkit
 # https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html
 
-# Remove 'nvidia-docker' and all existing GPU containers.
-docker volume ls -q -f driver=nvidia-docker | xargs -r -I{} -n1 docker ps -q -a -f volume={} | xargs -r docker rm -f
-sudo apt-get purge -y nvidia-docker
-
 # Add the 'nvidia-container-toolkit' repositories.
 curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --yes --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg \
-&& curl -s -L https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list | \
+&& curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list | \
 sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g' | \
 sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
 
@@ -83,24 +79,14 @@ sudo apt-get update && sudo apt-get install -y \
 # Test the 'nvidia-container-toolkit' installation if Nvidia drivers are found.
 if [ -e /proc/driver/nvidia/version ]; then
   # Configure Docker to use the Nvidia Container Runtime.
+  # Restart Docker only when that changes its configuration, since a restart stops every container of every user, such as one that drives a robot.
+  OPENROSDE_DOCKER_CONFIGURATION="$(cat /etc/docker/daemon.json 2>/dev/null)"
   sudo nvidia-ctk runtime configure --runtime=docker
-  sudo systemctl restart docker
+  if [ "$(cat /etc/docker/daemon.json 2>/dev/null)" != "${OPENROSDE_DOCKER_CONFIGURATION}" ]; then
+    sudo systemctl restart docker
+  fi
   docker run --gpus all --rm nvidia/cuda:11.2.2-base-ubuntu20.04 nvidia-smi
   docker rmi nvidia/cuda:11.2.2-base-ubuntu20.04
-fi
-
-################################################################################
-
-# Install Terminator terminal.
-# https://gnometerminator.blogspot.com/
-
-# Install the latest version of Terminator from the Ubuntu repositories.
-sudo apt-get update && sudo apt-get install -y \
-  terminator
-
-# Prevent the Terminator installation to replace the default Ubuntu terminal.
-if [ -e /usr/bin/gnome-terminal.wrapper ]; then
-  sudo update-alternatives --set x-terminal-emulator /usr/bin/gnome-terminal.wrapper
 fi
 
 ################################################################################
@@ -118,11 +104,19 @@ sudo apt-get update && sudo apt-get install -y \
   tmux
 
 ################################################################################
+
+# Install 'avahi-utils', whose 'avahi-resolve' finds the address of a robot from its '.local' host name.
+# https://avahi.org/
+sudo apt-get update && sudo apt-get install -y \
+  avahi-utils
+
+################################################################################
 # Local user environment setup (no 'sudo' required).
 ################################################################################
 
 # Download, initialize, and patch all the Git submodules recursively.
-bash ./scripts/update-git-submodules.bash
+OPENROSDE_SETUP_EXIT_CODE=0
+bash ./scripts/update-git-submodules.bash || OPENROSDE_SETUP_EXIT_CODE=1
 
 ################################################################################
 
@@ -130,3 +124,14 @@ bash ./scripts/update-git-submodules.bash
 
 # Force color prompt in terminal.
 sed -i 's/#force_color_prompt=yes/force_color_prompt=yes/' ~/.bashrc
+
+################################################################################
+
+# Name every tool that is still missing, and end with a failure status, so that neither a person nor a program takes a failed installation for a success.
+for OPENROSDE_TOOL_NAME in docker vcs tmux avahi-resolve; do
+  if ! command -v "${OPENROSDE_TOOL_NAME}" > /dev/null 2>&1; then
+    echo "Error: '${OPENROSDE_TOOL_NAME}' is not installed, as the messages above explain." >&2
+    OPENROSDE_SETUP_EXIT_CODE=1
+  fi
+done
+exit "${OPENROSDE_SETUP_EXIT_CODE}"
