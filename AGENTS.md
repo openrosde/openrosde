@@ -601,7 +601,7 @@ Then list a public platform in the files of this repository that name the public
 
 ## Deployment Considerations
 
-- The CI runs on GitHub Actions, as the section GitHub Actions of `docs/extensions.md` describes, with the scripts of `ci/`, which `.github/scripts/run-ci-script.bash` runs with the `OPENROSDE_CI_*` variables that they read set from those of GitHub Actions.
+- The CI runs on GitHub Actions, as the section [GitHub Actions](docs/extensions.md#-github-actions) of `docs/extensions.md` describes, with the scripts of `ci/`, which `.github/scripts/run-ci-script.bash` runs with the `OPENROSDE_CI_*` variables that they read set from those of GitHub Actions.
 - `checks.yml` runs for every pull request, forks included, with no secret: ShellCheck through `.github/scripts/check-shell-scripts.bash`, actionlint, `tests/run.bash`, `test-mcp-server-job`, `check-scripts-job`, and `generate-pipeline-job`.
   `generate-pipeline-job` clones the public extensions of `ci/extensions.repos` with `ci/clone-extensions.bash`, then prints the matrices of the workflows with `.github/scripts/print-ci-matrices.bash`: one image job per platform and one test job per setup found by name, in the core and in those extensions, and the test jobs of the core alone on ROS 1 and ROS 2.
   `.github/scripts/print-ci-matrices.bash` fails when `scripts/list-robot-platforms.bash` or `scripts/list-robot-setups.bash` fails, such as for a template that declares its name with quotes, rather than leaving that platform or setup out of the pipeline.
@@ -653,7 +653,7 @@ Another section of this file can add to these rules or name an exception, and th
 
 ### Unattended Work
 
-- Treat every session as attended unless the request says otherwise, and ask as Permission & Review describes.
+- Treat every session as attended unless the request says otherwise, and ask as [Permission & Review](#permission--review) describes.
 - Take a request to work unattended, whether for an hour or overnight, as the permission to commit and push on the branches of that task, never on `dev` or `main`, and to open its pull requests, without asking for each step.
 - Set aside during unattended work every merge into `dev` or `main`, tag, release, deletion of a branch or of data, use of a real device, and command that can move a real robot, unless the request names it, then carry on with the rest and list in the final report what waits for a person.
 - Count as a real device any hardware outside the simulation, such as a robot, its computer, a gripper, or a camera.
@@ -676,7 +676,7 @@ Another section of this file can add to these rules or name an exception, and th
 
 ### Pull Requests & Issues
 
-- Read the Shared Workflow before opening a pull request or an issue, in `CONTRIBUTING.md` of this repository, or, where it holds none, in the default of the organization, at https://github.com/openrosde/.github/blob/main/CONTRIBUTING.md.
+- Read the [Shared Workflow](https://github.com/openrosde/.github/blob/main/CONTRIBUTING.md#-shared-workflow) before opening a pull request or an issue, which `CONTRIBUTING.md` of this repository carries too, where it holds one.
 - Title a pull request as a Conventional Commit, and describe it with the sections Summary, Changes, Testing, Related, and Changelog.
 - Add one line under `## [Unreleased]` of `CHANGELOG.md` in a repository that keeps one, in the format of [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and write `None` under Changelog in one that keeps none.
 - Title an issue with a plain descriptive sentence, never in the format of a commit, and categorize it with the labels of the repository.
@@ -707,13 +707,17 @@ Another section of this file can add to these rules or name an exception, and th
 - Write a heading in Title Case, with articles, short prepositions, and short conjunctions in lowercase unless they open it.
 - State in a guide or a document only what holds today, and leave history to the changelog and the commits.
 - Link a convention or a standard to its official website wherever a document relies on it, such as [Semantic Versioning](https://semver.org/), so that a reader or an agent can follow the link to the rules themselves.
+- Link every mention of a section or a page to it, with its title as the text of the link, such as `[Branch Names](#branch-names)` in the same file and `[Branch Names](source-code.md#branch-names)` from another file.
+- Write the address of a section as its heading in lowercase, with a hyphen for each space and without punctuation or emoji, so that `## 🔐 Signing Key` gives `#-signing-key`.
+- Copy the address of a section from its rendered page when the emoji of its heading is one such as `⚙️` or `🗂️`, since such an emoji leaves an invisible character in the address.
+- Use the address that a heading sets by hand where it has one, as the headings of the website do, such as `## ✅ Released {/* #released */}`.
 
 <!-- shared-conventions:end -->
 
 ## GitHub Workflow
 
 The project is hosted at <https://github.com/openrosde/openrosde>.
-The Shared Workflow of [`CONTRIBUTING.md`](CONTRIBUTING.md#shared-workflow) describes its branches, pull requests, issues, milestones, and changelog for people, and this section adds what holds for the core alone.
+The [Shared Workflow](CONTRIBUTING.md#shared-workflow) of `CONTRIBUTING.md` describes its branches, pull requests, issues, milestones, and changelog for people, and this section adds what holds for the core alone.
 
 - Real robots run from `dev`, so a change merged into `dev` reaches one.
 - Omit the scope of a commit message and of a pull request title, since this repository holds no platform, and every platform takes its commits in its own repository, apart from `chore(release): vX.Y.Z` of a release.
@@ -724,12 +728,12 @@ The Shared Workflow of [`CONTRIBUTING.md`](CONTRIBUTING.md#shared-workflow) desc
 ## Shared Rule Copies
 
 This repository is the source of the two shared blocks of OpenRoSDE.
-Shared Conventions stands above, between the lines `<!-- shared-conventions:start -->` and `<!-- shared-conventions:end -->`, and every `AGENTS.md` carries a copy.
-Shared Workflow stands in [`CONTRIBUTING.md`](CONTRIBUTING.md#shared-workflow), between the lines `<!-- shared-workflow:start -->` and `<!-- shared-workflow:end -->`, and `CONTRIBUTING.md` of `.github` and `docs/project/contributing.md` of `openrosde-docs` carry a copy.
+[Shared Conventions](#shared-conventions) stands above, between the lines `<!-- shared-conventions:start -->` and `<!-- shared-conventions:end -->`, and every `AGENTS.md` carries a copy.
+[Shared Workflow](CONTRIBUTING.md#shared-workflow) stands in `CONTRIBUTING.md`, between the lines `<!-- shared-workflow:start -->` and `<!-- shared-workflow:end -->`, and `CONTRIBUTING.md` of `.github` and `docs/project/contributing.md` of `openrosde-docs` carry a copy.
 
 - Change a shared rule here, in a pull request into `dev`, and never in a copy.
 - Compare the copies with `bash ./scripts/copy-shared-rules.bash`, which reads every clone named `.github`, `openrosde-*`, or `openrois-adapter-*` beside this repository and every clone named `openrosde-*` in `extensions/`, writes nothing, and fails on a copy that differs or lacks its markers.
 - Update the copies with `bash ./scripts/copy-shared-rules.bash --write`, which replaces only the lines between the markers and never stages or commits, then open one pull request per repository.
-- Give a new repository an `AGENTS.md` with the two marker lines of Shared Conventions, placed by hand, since the script never adds a block to a file without its markers.
+- Give a new repository an `AGENTS.md` with the two marker lines of [Shared Conventions](#shared-conventions), placed by hand, since the script never adds a block to a file without its markers.
 - Write the markers of a page in MDX as `{/* shared-workflow:start */}` and `{/* shared-workflow:end */}`, since MDX reads no HTML comment.
 - Keep in the other sections of a file only what is specific to its repository, and name there any exception to a shared rule.

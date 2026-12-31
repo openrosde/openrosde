@@ -13,7 +13,7 @@ This guide describes how to contribute to the project, with a focus on the most 
 <!-- shared-workflow:start -->
 
 This workflow is the same in every repository of OpenRoSDE.
-This copy is complete, and it goes with the Shared Conventions that the `AGENTS.md` of every repository carries, for people and AI agents alike.
+This copy is complete, and it goes with the [Shared Conventions](https://github.com/openrosde/openrosde/blob/dev/AGENTS.md#shared-conventions) that the `AGENTS.md` of every repository carries, for people and AI agents alike.
 Its source is `CONTRIBUTING.md` of `openrosde/openrosde`, at https://github.com/openrosde/openrosde/blob/dev/CONTRIBUTING.md.
 The maintainers update every copy at once from that source, so propose a change there, and never edit a copy.
 Another section of this file, or the guide of a repository, can add to this workflow or name an exception, and then wins.
@@ -71,7 +71,7 @@ Another section of this file, or the guide of a repository, can add to this work
 
 ### GitHub Texts
 
-- Write every title, description, and comment of an issue, a pull request, or a milestone in the Writing Style of the Shared Conventions.
+- Write every title, description, and comment of an issue, a pull request, or a milestone in the [Writing Style](https://github.com/openrosde/openrosde/blob/dev/AGENTS.md#writing-style) of the [Shared Conventions](https://github.com/openrosde/openrosde/blob/dev/AGENTS.md#shared-conventions).
 - Use backticks for code, such as a file name, a command, an environment variable, a function, a ROS package, or a path, and never single quotes, which stay for the comments of Bash scripts and launch files.
 - Use no semicolon, en dash, or em dash, and write a comma, a colon, parentheses, or a new sentence instead.
 
@@ -104,7 +104,7 @@ Another section of this file, or the guide of a repository, can add to this work
 
 ## GitHub Project Organization
 
-The project is hosted at [https://github.com/openrosde/openrosde](https://github.com/openrosde/openrosde), and this section adds to the Shared Workflow what holds for the core alone.
+The project is hosted at [https://github.com/openrosde/openrosde](https://github.com/openrosde/openrosde), and this section adds to the [Shared Workflow](#shared-workflow) what holds for the core alone.
 
 - The CI publishes the images of `dev` as `dev`, and the robots of the maintainers run their demonstrations from it.
 - Every release is tagged on `main`, and `dev` merges into it for each release.
@@ -113,7 +113,7 @@ The project is hosted at [https://github.com/openrosde/openrosde](https://github
 
 ### Shared Rule Copies
 
-The core is the source of the two shared blocks of OpenRoSDE, each between its two marker lines: the Shared Conventions of [`AGENTS.md`](AGENTS.md#shared-conventions), which every repository carries, and the [Shared Workflow](#shared-workflow) above, which `.github` and `openrosde-docs` carry.
+The core is the source of the two shared blocks of OpenRoSDE, each between its two marker lines: the [Shared Conventions](AGENTS.md#shared-conventions) of `AGENTS.md`, which every repository carries, and the [Shared Workflow](#shared-workflow) above, which `.github` and `openrosde-docs` carry.
 
 - Change a shared rule in the core, in a pull request into `dev`, and never in a copy.
 - Compare every copy with the core, in the clones of the OpenRoSDE repositories beside the core and in `extensions/`, with `bash ./scripts/copy-shared-rules.bash`, which writes nothing and fails on a copy that differs or lacks its markers.
@@ -202,7 +202,7 @@ mkdir -p .github/workflows && cp ../openrosde-platform-cobotta/.github/workflows
 - `LICENSE`: the Apache License 2.0 of the public platforms, or the license of your choice.
 - `NOTICE`: the copyright line of the platform and the notices of the third-party software it fetches or its image installs.
 - `README.md`: what the platform holds, how to clone it, how the CI tests it, and its third-party software, in the structure that every platform repository shares.
-- `AGENTS.md`: the rules of the repository for people and AI agents, with the Shared Conventions between their two marker lines, which stay word for word, and the sections of the platform around them.
+- `AGENTS.md`: the rules of the repository for people and AI agents, with the [Shared Conventions](AGENTS.md#shared-conventions) between their two marker lines, which stay word for word, and the sections of the platform around them.
 - `CHANGELOG.md`: the changes of the platform, which starts with one line under `### Added` of `## [Unreleased]`, in the format that the [Shared Workflow](#shared-workflow) describes.
 - `.gitignore`: the files that `catkin build` creates in the workspace, which the `.gitignore` of the core does not reach, and the folder `_tmp/` of working files.
 - `.github/workflows/test-with-openrosde.yml`: the workflow that tests the platform with the core on every push to `dev` or `main` and every pull request, through the reusable workflow `extension.yml` of the core, as [docs/extensions.md](docs/extensions.md#-testing-an-extension) describes.
