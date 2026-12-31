@@ -44,18 +44,10 @@ A launch file always starts in its usual pane, so you see there what a program s
 ## 📊 Session Dashboard
 
 `RUN-TMUX-SESSION.bash` opens the dashboard as the tab `Dashboard`, which holds the number 0, and `./openrosde dashboard` shows it in any other terminal.
-It fits in 80 columns by 24 lines, works over SSH, and draws no color when [`NO_COLOR`](https://no-color.org/) is set:
+It fits in 80 columns by 24 lines, works over SSH, and draws no color when [`NO_COLOR`](https://no-color.org/) is set.
+This one runs the simulation of the UR5e on ROS 2:
 
-```
- OpenRoSDE  turtlebot3-ros2 / default-gazebo             Up 0:12:40  16:04:12
- ROS 2 Lyrical, domain 30, this machine only  Container Running
- Rosbridge On, for the network  CPU 23 %  RAM 6.2/15.4 GB
-────────────────────────────────────────────────────────────────────────────────
-  Pane  State              Since    Launch File
-> 1.1   ▸ Running, local   0:12:31  turtlebot3_bringup_default_gazebo.launch.py
-  1.2   ! Degraded, local  0:11:58  turtlebot3_rviz_default_gazebo.launch.xml
-  1.3   ◌ Waiting                   turtlebot3_navigation_default_gazebo.launch…
-```
+![Dashboard of a session of the UR5e in simulation, with the logo of OpenRoSDE beside the robot, ROS, the container, and the loads of the machine, then one line for each pane with its state and its launch file: the bringup, RViz, and MoveIt run, and the teleoperation waits](images/session-dashboard.webp)
 
 The number of a pane is that of its tab, then its own in that tab, so `1.2` is the second pane of the tab `1 Robot`, and the title above the pane shows it too.
 A terminal of 100 columns or more names the tabs beside their panes, and one with enough lines also shows the logo of OpenRoSDE beside the facts, with a meter for each load of this machine.

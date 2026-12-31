@@ -58,6 +58,8 @@ The accent as a background always marks what is current or selected, such as the
 The first row of a pane of a launch file stays empty, so that its text never touches the title above it, and the prompt stands one column off the edge.
 The output of a launch file starts right at the edge, since `tmux` has no padding for a pane, and takes the empty row when the size of the pane changes while it runs, until its next prompt.
 
+![Tab Robot of a session of the UR5e in simulation, with four panes under their titles: the bringup, RViz, and MoveIt run, and the teleoperation waits at its prompt, which offers to run it as remote or as local, or to enter a child shell](images/session-panes.webp)
+
 The first pane of the tab `Robot` shows the OpenRoSDE wordmark and a short help right before its prompt, and `openrosde-help` prints that help again in any shell of the container, as `bash ./scripts/print-tmux-splash.bash --help` does on the Ubuntu development machine.
 The status bar names OpenRoSDE, the setup, and the layout on the left, holds the tabs in the middle, and says `REAL ROBOT` for a layout that is no simulation, sums up the launch files, and points to `openrosde-help` on the right, in a purple accent, or plain when `NO_COLOR` is set.
 The session sets it with options of its own, so the other sessions of `tmux` keep their look and their key bindings.
