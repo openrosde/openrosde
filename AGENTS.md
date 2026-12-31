@@ -572,8 +572,8 @@ A platform on ROS 2 sets `OPENROSDE_ROS_VERSION=2` and `OPENROSDE_ROS_DISTRO=lyr
 The platform scripts run with every `OPENROSDE_*` variable exported, and the launch package of the panes that name none is `openrosde_<robot>_launch`, unless `scripts/<setup or platform>/initialize-bash-shell.bash` sets another `OPENROSDE_LAUNCH_PACKAGE`, which the shell of the container and the CI both take.
 Then list a public platform in the files of this repository that name the public platforms:
 
-- `ci/extensions.repos`: the repository, pinned at a commit or a tag of its `main`, so that the CI of the core tests it and publishes its image.
-  During a change that spans the core and a platform, the pin names a commit of the branch under review, and it moves to `main` once that branch reaches it.
+- `ci/extensions.repos`: the repository, pinned at a commit of its `dev` or at the tag of a release, so that the CI of the core tests it and publishes its image.
+  During a change that spans the core and a platform, the pin names a commit of the branch under review, and it moves to `dev` of the platform once that branch is merged.
 - `README.md`: platform table and third-party table.
 
 ## Build Commands

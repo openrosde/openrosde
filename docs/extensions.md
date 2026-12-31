@@ -256,7 +256,7 @@ git clone https://github.com/openrosde/openrosde-platform-fetch.git extensions/o
 bash ./SWITCH-ROBOT-PLATFORM.bash fetch-ros1
 ```
 
-- `ci/extensions.repos` pins each of them, apart from `kachaka-ros2` and `reachy-mini-ros2`, at a commit of its `main`, or of its branch under review until that branch is merged, so the CI of the core clones them, builds or reuses their images, and publishes them as `ghcr.io/openrosde/<platform>-devel`.
+- `ci/extensions.repos` pins each of them, apart from `kachaka-ros2` and `reachy-mini-ros2`, at a commit of its `dev` or at the tag of a release, or at a commit of its branch under review until that branch is merged, so the CI of the core clones them, builds or reuses their images, and publishes them as `ghcr.io/openrosde/<platform>-devel`.
 - Each platform repository tests its own changes with its workflow `.github/workflows/test-with-openrosde.yml`, which [Testing a Public Extension](#-testing-a-public-extension) describes, and a pull request of the core moves the pin once a change of the platform is merged.
 - The `NOTICE` of each platform repository records the licenses of its third-party software, some of which allow no commercial use.
 - The UR5e in `openrosde-platform-ur5e` is the plain robot as sold, and a setup that mounts a gripper or cameras on it names its own description package in `OPENROSDE_UR5E_DESCRIPTION_PACKAGE`, as `docs/robot-platforms/ur5e-ros1.md` of that repository describes.
