@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The shared rules ask for a link at every mention of a section or a page, and the documentation follows them (#48).
+
 ## [4.0.0] - 2026-12-31
 
 OpenRoSDE 4.0.0 brings ROS 2 to every device and to every robot but the Fetch, keeps ROS 1 beside it, and gives every session a dashboard and the command `openrosde`.
