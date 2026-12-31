@@ -20,12 +20,15 @@ Another section of this file, or the guide of a repository, can add to this work
 
 ### Branch Flow
 
-- `main` is the default branch, and holds the released or published state of a repository, such as the releases of the core or the website.
-- `dev` is the integration branch, where every change lands first.
-- `dev` and `main` are protected: a change reaches them only through a pull request, and nobody pushes to them directly, including the maintainers, whose accounts GitHub does not stop.
+- `main` and `dev` are the two permanent branches of every repository, both protected and never deleted.
+- `main` is the default branch, and holds only what is released or published, such as the releases of the core or the website.
+- `dev` is the principal working branch, where every change lands first, through a pull request.
+- Choose `dev` as the target of the pull request of a change, since the web form of GitHub proposes `main`.
+- A change reaches `main` or `dev` only through a pull request, and nobody pushes to either branch directly, including the maintainers, whose accounts GitHub does not stop.
 - In the core, a platform, a device, or an adapter, `dev` reaches `main` at a release, as Releases of `CONTRIBUTING.md` of the core describes.
 - In a repository that makes no versioned release, such as the website, `dev` reaches `main` through a pull request that a maintainer asks for.
-- A branch for a change is short-lived and named `<type>/<description>` after the type of a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/), with a lowercase, hyphenated description that opens with an imperative verb, as [Conventional Branch](https://conventionalbranch.org/) does, such as `feat/add-extension-parts`, `fix/allow-anonymous-pull`, or `docs/update-readme`.
+- Every other branch holds a single change, and is deleted after its merge.
+- A branch for a change is named `<type>/<description>` after the type of a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/), with a lowercase, hyphenated description that opens with an imperative verb, as [Conventional Branch](https://conventionalbranch.org/) does, such as `feat/add-extension-parts`, `fix/allow-anonymous-pull`, or `docs/update-readme`.
 - A release branch is named `release/vX.Y.Z`, the one name without a verb.
 - Start a branch from the latest `dev`, and open its pull request into `dev`.
 - A change that builds on another one still in review branches from it, and its pull request targets that branch until it is merged.
