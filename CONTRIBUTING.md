@@ -341,7 +341,7 @@ A public platform is listed in the core, in a pull request of the core, so that 
 
 | File | What to add |
 | --- | --- |
-| `ci/extensions.repos` | The repository, with an anonymous HTTPS URL, pinned at a commit or a tag of its `main`, or of its branch under review until that branch is merged, which the workflows of GitHub Actions clone |
+| `ci/extensions.repos` | The repository, with an anonymous HTTPS URL, pinned at a commit of its `dev` or at the tag of a release, or at a commit of its branch under review until that branch is merged, which the workflows of GitHub Actions clone |
 | `README.md` | The platform table, with the silhouette of the robot and the URL of the repository, and the third-party table, with its `NOTICE` |
 
 The silhouette is drawn in [https://github.com/openrosde/.github](https://github.com/openrosde/.github#-robot-silhouettes) first, whose README says how, and opens the README of the platform too.

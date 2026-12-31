@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `README.md` lists the platform `ur5e-ros2`, the UR5e on ROS 2 in Gazebo, on mock hardware, and on the real arm, which nobody has moved on ROS 2 yet (openrosde/openrosde-platform-ur5e#4).
 - A device holds a Docker layer for each version of ROS side by side, `docker/<name>-ros1-devel/` and `docker/<name>-ros2-devel/`, as the SpaceMouse, the RealSense cameras, and the OnRobot RG grippers do now (openrosde/openrosde-device-spacenav#3, openrosde/openrosde-device-realsense#4, openrosde/openrosde-device-onrobot#4).
 - `openrosde_flexbe_states` gives FlexBE on ROS 2 the two states that its packages lack, `NavigateToPoseState`, which sends a mobile robot to a waypoint with Nav2, and `SrdfStateToMoveit`, which moves an arm to a pose that its SRDF names, at the part of its top speed that `speed_scaling` sets, and the user overlay of ROS 2 holds the starter `User Example Behavior` (#18).
+- `README.md` lists the platforms `hsr-ros2`, `sciurus17-ros2`, and `cobotta-ros2`, three robots in simulation on ROS 2, which no real robot has run (openrosde/openrosde-platform-hsr#3, openrosde/openrosde-platform-sciurus17#3, openrosde/openrosde-platform-cobotta#3).
 - `README.md` lists the platforms `kachaka-ros2` and `reachy-mini-ros2`, the Preferred Robotics Kachaka and the Pollen Robotics Reachy Mini in simulation on ROS 2 (#24, #25).
 - A layout that ends with `-mujoco` or `-simulation` counts as a simulation beside those that end with `-gazebo`, and a session without a named layout opens the simulation that the platform has, such as `default-simulation` for a robot without Gazebo (#24).
 - `mcp/` holds `openrosde-mcp`, a server of the Model Context Protocol that lets an AI agent observe a robot and, only when a person starts it with `--allow-changes`, drive a simulation, as `docs/mcp-server.md` describes (#23).
@@ -62,6 +63,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `README.md` lists the public devices beside the platforms, and its third-party software names ROS 2 Lyrical, the file service of ROS# on ROS 2, and the notices of the devices (#14).
 - `AGENTS.md` and `CONTRIBUTING.md` hold the rules that every repository of OpenRoSDE shares, between marker lines, with a `dev` and a `main` branch in every repository, and `scripts/copy-shared-rules.bash` compares the copies or updates them (#29).
 - The shared rules say which versions of the core, the platforms, the devices, and the adapters of OpenRoIS work together, what the stages of a version mean, and that working files belong in `_tmp/`, which Git ignores (#38).
+- `ci/extensions.repos` pins every platform at its merged commit, so the CI also builds, tests, and publishes the images `hsr-ros2-devel`, `sciurus17-ros2-devel`, and `cobotta-ros2-devel` (#16).
 
 ### Removed
 
@@ -101,6 +103,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - The shell of the container names the version of the platform image and tells when a newer one is available, where it compared the commit of the user overlay (#31).
 - `openrosde-build-ros-workspaces` leaves the workspaces that the shell already sourced out of a build on ROS 2, where the shared workspace also sourced the platform built on top of it (#31).
 - `ci/check-no-motion.bash` refuses the bringup of a real robot with `openrosde bringup` or its scripts, and a command that a Python script gives as a list (#31).
+- The converter of robot meshes leaves the color profile of a texture out of its GLB, which glTF tells a client to ignore and its validator refuses, as in four models of the simulated apartment of the HSR (#39).
 
 ## [3.0.0] - 2026-10-16
 

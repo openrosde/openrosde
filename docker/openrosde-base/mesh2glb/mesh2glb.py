@@ -8,7 +8,7 @@ The GLB holds the mesh as RViz places it in the frame of the URDF <visual> or <c
 then turned from the ROS link frame (Z up) into glTF (Y up) by R_x(-90 deg), so glTF (x, y, z) = ROS (x, z, -y).
 COLLADA comes out in meters, while STL and OBJ carry no unit, so their numbers pass through unchanged and the URDF <mesh scale> converts them, as it does for the original file.
 An STL becomes bare positions, with no normals, no material, and no vertex colors, so the client draws flat normals and the URDF <material>.
-COLLADA and MTL colors are written as linear baseColorFactor values, as glTF requires, with their textures embedded, and every color and factor of a material is clamped to [0, 1], as glTF allows no more without an extension.
+COLLADA and MTL colors are written as linear baseColorFactor values, as glTF requires, with their textures embedded without a color profile, and every color and factor of a material is clamped to [0, 1], as glTF allows no more without an extension.
 COLLADA <lines> primitives (edges) are dropped by the loader of trimesh.
 The asset of the GLB names its generator, a copyright line, and in 'extras' the package, the source URI, the license, and the SHA-256 of the source.
 
@@ -24,7 +24,10 @@ import trimesh
 
 # The generator written into every GLB, which 'generate-mesh-glbs.py' compares to decide whether a GLB is current.
 # Change it whenever the output of this script changes, so that every GLB is regenerated.
-GENERATOR = "OpenRoSDE mesh2glb 1.1.0"
+GENERATOR = "OpenRoSDE mesh2glb 1.2.0"
+
+# The textures that a material of trimesh can hold, one name for a simple material and the others for a material of glTF.
+TEXTURES = ("image", "baseColorTexture", "metallicRoughnessTexture", "normalTexture", "occlusionTexture", "emissiveTexture")
 
 ROS_TO_GLTF = trimesh.transformations.rotation_matrix(-np.pi / 2.0, [1.0, 0.0, 0.0])
 
@@ -72,6 +75,16 @@ def strip_stl_attributes(tree):
             prim.pop("material", None)
             prim["attributes"] = {"POSITION": prim["attributes"]["POSITION"]}
     tree.pop("materials", None)
+
+
+def drop_color_profiles(scene):
+    # glTF tells a client to ignore the color profile of a texture, and its validator warns about one, so the GLB holds none.
+    for geom in scene.geometry.values():
+        material = getattr(geom.visual, "material", None)
+        for name in TEXTURES:
+            texture = getattr(material, name, None)
+            if texture is not None:
+                texture.info.pop("icc_profile", None)
 
 
 def clean(mesh):
@@ -134,6 +147,7 @@ def convert(src, dst, package="", uri="", license_text=""):
         scene.apply_transform(ROS_TO_GLTF)
     else:
         raise SystemExit(f"unsupported mesh format: {src}")
+    drop_color_profiles(scene)
     if include_normals:
         for geom in scene.geometry.values():
             if isinstance(geom, trimesh.Trimesh) and len(geom.faces):

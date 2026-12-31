@@ -152,12 +152,12 @@ ros2 launch openrosde_launch goal_watchdog_default.launch.xml "actions:=['/move_
 ## ⚠️ Known Limits
 
 > [!WARNING]
-> **No real robot has moved on ROS 2 yet.**
+> **ROS 2 is experimental, and no real robot has moved on it yet.**
 > The driver of the UR5e has read the state of a real arm and of its gripper, and a real RealSense D435i has run, while everything else on ROS 2 has run in simulation or with mock hardware only.
 > Keep a person beside a real robot, with its emergency stop at hand, for its first motions on ROS 2.
 
 - No FlexBE App is released for ROS 2 Lyrical, so ROS 2 takes the [FlexBE WebUI](https://github.com/FlexBE/flexbe_webui), its successor, built from the submodule `ros2/openrosde_colcon_ws/src/flexbe_webui` with the dependencies that the image installs, and started by the first pane of the window `tools` with `openrosde_launch:flexbe_webui_default.launch.xml`.
 - The generic states of FlexBE for ROS 2 come from the submodule `ros2/openrosde_colcon_ws/src/flexbe_generic_states`, whose `MoveBaseState` raises `NotImplementedError` and which has no `SrdfStateToMoveit`, so `openrosde_flexbe_states` of `ros2/openrosde_colcon_ws/` provides `NavigateToPoseState` for Nav2 and `SrdfStateToMoveit` for MoveIt, and [its README](../ros2/openrosde_colcon_ws/src/openrosde_flexbe_states/README.md) gives the steps that bring a behavior of ROS 1 to ROS 2.
 - The WebUI opens in a desktop window, or, with `headless:=true` or on a machine without a screen, in any browser at `http://127.0.0.1:8000`, whose address and port the arguments `host` and `port` change.
-- The platforms on ROS 2 are `turtlebot3-ros2` of `openrosde-platform-turtlebot3`, `ur5e-ros2` of `openrosde-platform-ur5e`, `kachaka-ros2` of `openrosde-platform-kachaka`, and `reachy-mini-ros2` of `openrosde-platform-reachy-mini`, while the other canonical platforms run on ROS 1.
+- Every canonical platform runs on ROS 2 but the Fetch, for which no driver of ROS 2 was found: `turtlebot3-ros2`, `ur5e-ros2`, `hsr-ros2`, `sciurus17-ros2`, `cobotta-ros2`, `kachaka-ros2`, and `reachy-mini-ros2`, each in the repository of its robot, as [Canonical Platforms](extensions.md#-canonical-platforms) lists.
 - The images of `kachaka-ros2` and `reachy-mini-ros2` are published nowhere yet, so `bash ./BUILD-DOCKER-IMAGE.bash` builds them locally.

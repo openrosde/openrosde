@@ -240,12 +240,12 @@ The canonical platforms of OpenRoSDE live in public repositories of their own, u
 
 | Platform | Robot | Repository |
 | --- | --- | --- |
-| `cobotta-ros1` | Denso COBOTTA | [https://github.com/openrosde/openrosde-platform-cobotta](https://github.com/openrosde/openrosde-platform-cobotta) |
+| `cobotta-ros1`, `cobotta-ros2` | Denso COBOTTA | [https://github.com/openrosde/openrosde-platform-cobotta](https://github.com/openrosde/openrosde-platform-cobotta) |
 | `fetch-ros1` | Fetch Robotics Fetch | [https://github.com/openrosde/openrosde-platform-fetch](https://github.com/openrosde/openrosde-platform-fetch) |
-| `hsr-ros1` | Toyota HSR (Human Support Robot) | [https://github.com/openrosde/openrosde-platform-hsr](https://github.com/openrosde/openrosde-platform-hsr) |
+| `hsr-ros1`, `hsr-ros2` | Toyota HSR (Human Support Robot) | [https://github.com/openrosde/openrosde-platform-hsr](https://github.com/openrosde/openrosde-platform-hsr) |
 | `kachaka-ros2` | Preferred Robotics Kachaka | [https://github.com/openrosde/openrosde-platform-kachaka](https://github.com/openrosde/openrosde-platform-kachaka) |
 | `reachy-mini-ros2` | Pollen Robotics Reachy Mini | [https://github.com/openrosde/openrosde-platform-reachy-mini](https://github.com/openrosde/openrosde-platform-reachy-mini) |
-| `sciurus17-ros1` | RT Sciurus17 | [https://github.com/openrosde/openrosde-platform-sciurus17](https://github.com/openrosde/openrosde-platform-sciurus17) |
+| `sciurus17-ros1`, `sciurus17-ros2` | RT Sciurus17 | [https://github.com/openrosde/openrosde-platform-sciurus17](https://github.com/openrosde/openrosde-platform-sciurus17) |
 | `turtlebot3-ros1`, `turtlebot3-ros2` | Robotis TurtleBot3 (Waffle Pi) | [https://github.com/openrosde/openrosde-platform-turtlebot3](https://github.com/openrosde/openrosde-platform-turtlebot3) |
 | `ur5e-ros1`, `ur5e-ros2` | Universal Robots UR5e | [https://github.com/openrosde/openrosde-platform-ur5e](https://github.com/openrosde/openrosde-platform-ur5e) |
 
@@ -256,7 +256,7 @@ git clone https://github.com/openrosde/openrosde-platform-fetch.git extensions/o
 bash ./SWITCH-ROBOT-PLATFORM.bash fetch-ros1
 ```
 
-- `ci/extensions.repos` pins each of them, apart from `kachaka-ros2` and `reachy-mini-ros2`, at a commit of its `main`, or of its branch under review until that branch is merged, so the CI of the core clones them, builds or reuses their images, and publishes them as `ghcr.io/openrosde/<platform>-devel`.
+- `ci/extensions.repos` pins each of them, apart from `kachaka-ros2` and `reachy-mini-ros2`, at a commit of its `dev` or at the tag of a release, or at a commit of its branch under review until that branch is merged, so the CI of the core clones them, builds or reuses their images, and publishes them as `ghcr.io/openrosde/<platform>-devel`.
 - Each platform repository tests its own changes with its workflow `.github/workflows/test-with-openrosde.yml`, which [Testing a Public Extension](#-testing-a-public-extension) describes, and a pull request of the core moves the pin once a change of the platform is merged.
 - The `NOTICE` of each platform repository records the licenses of its third-party software, some of which allow no commercial use.
 - The UR5e in `openrosde-platform-ur5e` is the plain robot as sold, and a setup that mounts a gripper or cameras on it names its own description package in `OPENROSDE_UR5E_DESCRIPTION_PACKAGE`, as `docs/robot-platforms/ur5e-ros1.md` of that repository describes.

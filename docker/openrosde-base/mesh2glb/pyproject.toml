@@ -6,7 +6,7 @@
 
 [project]
 name = "openrosde-mesh2glb"
-version = "1.1.0"
+version = "1.2.0"
 description = "Converter of the robot meshes of OpenRoSDE into GLB files."
 requires-python = "==3.12.15"
 # 'trimesh' (MIT) with 'pycollada' (BSD) for COLLADA, and the libraries they need to give the same bytes on every run.

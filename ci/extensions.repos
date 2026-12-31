@@ -10,7 +10,7 @@
 # Keep this layout, with each name indented by two spaces and its keys by four, since 'ci/clone-extensions.bash' refuses any other.
 # A new public platform is added here in a pull request of the core, and the next push of the core to 'dev' then publishes its image.
 # 'openrosde-platform-reachy-mini' stays out until the license of the robot model in its image is settled, and 'openrosde-platform-kachaka' until its image is meant to be published.
-# During a change that spans the core and a platform, its 'version' names a commit of the branch under review, and it moves to 'main' once that branch reaches it.
+# During a change that spans the core and a platform, its 'version' names a commit of the branch under review, and it moves to 'dev' of the platform once that branch is merged.
 # Update the 'version' of an entry by hand, to a tag or a commit that a pipeline tested, such as the one that 'git -C extensions/<name> rev-parse HEAD' prints.
 # Never write this file with 'vcs export' of the whole 'extensions/' folder, which lists every clone of the checkout, private ones included, and would publish their names and URLs.
 
@@ -18,24 +18,24 @@ repositories:
   openrosde-platform-cobotta:
     type: git
     url: https://github.com/openrosde/openrosde-platform-cobotta.git
-    version: 1731ac5c8d0202d037f3b9dc1c6c5248714552ae
+    version: fd073456a64caa6469b7f37db86a42ca65a48ccd
   openrosde-platform-fetch:
     type: git
     url: https://github.com/openrosde/openrosde-platform-fetch.git
-    version: cf94b81b67c956ea44dfe1d86ce874dfa6bf98b6
+    version: f3f8830999000e496d8e8544e2bc93471ac6b287
   openrosde-platform-hsr:
     type: git
     url: https://github.com/openrosde/openrosde-platform-hsr.git
-    version: ab4e51497707668044313ad0a5c46e014ae8d783
+    version: 647a103f1974b6c0ea048242c64a14e93c80e4af
   openrosde-platform-sciurus17:
     type: git
     url: https://github.com/openrosde/openrosde-platform-sciurus17.git
-    version: 34b435f85816cb012043bc0cc41e53f9c9af446b
+    version: 4e69a5a3cc3f6a99343d113d73c5efd4153aa121
   openrosde-platform-turtlebot3:
     type: git
     url: https://github.com/openrosde/openrosde-platform-turtlebot3.git
-    version: a9c6f4d3e2eacbf777ff4a5db92674959445e22c
+    version: fde948e8313e8e30e5bf9d10f5447b2e0a7bad02
   openrosde-platform-ur5e:
     type: git
     url: https://github.com/openrosde/openrosde-platform-ur5e.git
-    version: 33b6c12da08cb1adf8a049b3327c81626d4063b6
+    version: 7a98c19480279670564ccd53ef7e130e69f5909d
