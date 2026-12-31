@@ -136,11 +136,13 @@ def describe_header(state, style):
 
 
 def describe_pane(pane, style, width, is_selected):
-    """Return the line of a pane: its name, its state, the time since it runs or ended, and its launch file."""
-    launch = {"shell": "shell in the container", "host": "shell of this machine"}.get(pane["kind"]) or " ".join([pane["file"], *pane["arguments"]])
+    """Return the line of a pane: its name, its state, the time since it runs or ended, and its launch file, dim unless it runs or failed, with its arguments always dim."""
+    launch = {"shell": "shell in the container", "host": "shell of this machine"}.get(pane["kind"]) or pane["file"]
+    arguments = "".join(f" {argument}" for argument in pane.get("arguments") or [])
+    text_role = None if pane["state"] in STATE_ROLES else "dim"
     since = format_age(pane.get("started_at") if pane["state"] in RUNNING_STATES else pane.get("ended_at"))
     state = pane["state"] + (", remote" if pane["state"] in RUNNING_STATES and pane["mode"] == "remote" else "")
-    cells = [(None, f"{'>' if is_selected else ' '} {pane['pane']:<10}"), (STATE_ROLES.get(pane["state"], "dim"), f"{style.mark(pane['state'])} {state:<16}"), (None, f"{since:<9}{launch}")]
+    cells = [(None, f"{'>' if is_selected else ' '} {pane['pane']:<10}"), (STATE_ROLES.get(pane["state"], "dim"), f"{style.mark(pane['state'])} {state:<16}"), (None, f"{since:<9}"), (text_role, launch), ("dim", arguments)]
     if is_selected:
         return style.paint("selected", style.clip("".join(text for _, text in cells), width).ljust(width))
     return join_line(style, width, cells)
@@ -169,8 +171,13 @@ def build_screen(state, warnings, style, width, height, selected=0, message=None
         note_count = min(len(notes), max(1, room - len(state["panes"]) - 2), 5)
         pane_room = max(1, room - 1 - (note_count + 1 if notes else 0))
         first = min(max(0, selected - pane_room + 1), max(0, len(state["panes"]) - pane_room))
+        # Leave an empty line between two windows where all of them fit, so that the panes of one window stand together.
+        window_starts = [index for index, pane in enumerate(state["panes"]) if index and pane["window"] != state["panes"][index - 1]["window"]]
+        is_spaced = len(state["panes"]) + len(window_starts) <= pane_room
         body = [join_line(style, width, [("dim", f"  {'PANE':<10}{'STATE':<18}{'SINCE':<9}LAUNCH FILE")])]
-        body += [describe_pane(pane, style, width, index == selected) for index, pane in enumerate(state["panes"]) if first <= index < first + pane_room]
+        for index, pane in list(enumerate(state["panes"]))[first:first + pane_room]:
+            body += [""] if is_spaced and index in window_starts else []
+            body.append(describe_pane(pane, style, width, index == selected))
         if notes:
             shown = notes[:note_count]
             if note_count < len(notes):  # Mark the end of what fits.
@@ -181,7 +188,7 @@ def build_screen(state, warnings, style, width, height, selected=0, message=None
 
 
 class TmuxPublisher:
-    """The state in the borders of the panes, in the tabs, and in the status bar, through options of the session that its formats read."""
+    """The state in the title bars of the panes, in the tabs, and in the status bar, through options of the session that its formats read."""
 
     def __init__(self, settings, style):
         self.settings = settings
@@ -193,6 +200,10 @@ class TmuxPublisher:
             return text
         return f"#[fg=colour{ {'good': 71, 'warning': 172, 'error': 203, 'dim': 245}[role] }]{text}#[default]"
 
+    def _title_style(self, role):
+        # Lighter colors than in the status bar, since the title bar of a pane has a lighter background.
+        return "" if os.environ.get("NO_COLOR") else f"fg=colour{ {'good': 114, 'warning': 215, 'error': 210, 'dim': 250}[role] }"
+
     def _set(self, scope, target, option, value):
         if self.written.get((scope, target, option)) != value:
             run_command("tmux", "set-option", *scope, "-t", target, option, value)
@@ -203,7 +214,9 @@ class TmuxPublisher:
         for pane in state["panes"]:
             role = STATE_ROLES.get(pane["state"], "dim")
             mode = f", {pane['mode']}" if pane["state"] in RUNNING_STATES else ""
-            self._set(("-p",), pane["tmux_pane"], "@openrosde-state", self._paint(role, f" {self.style.mark(pane['state'])} {pane['state']}{mode} "))
+            # The title bar draws the state in this style in every pane but the current one, whose accent has a color of its own for text.
+            self._set(("-p",), pane["tmux_pane"], "@openrosde-state-style", self._title_style(role))
+            self._set(("-p",), pane["tmux_pane"], "@openrosde-state", f"{self.style.mark(pane['state'])} {pane['state']}{mode}")
             if pane["kind"] == "launch":
                 windows.setdefault(pane["window"], []).append(pane["state"])
         for window, states in windows.items():

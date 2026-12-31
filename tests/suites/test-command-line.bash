@@ -344,9 +344,14 @@ openrosde-test-check "draws a line per pane, with a mark and a word for its stat
 openrosde-test-run env LC_ALL=C bash ./openrosde dashboard --once --project test
 openrosde-test-check "draws the dashboard in ASCII in a terminal without UTF-8" "0" "$(echo "${OPENROSDE_TEST_OUTPUT}" | LC_ALL=C grep -c '[^ -~]')"
 
-# Check what the dashboard of the window 0 draws in the tabs, the borders, and the status bar.
+openrosde-test-run bash ./openrosde dashboard --once --size 120x40 --project test
+openrosde-test-check "keeps the panes of one window together, with an empty line before those of the next one, where all of them fit" \
+  "$(printf '%s\n' "  robot.3" "" "  tools.1")" \
+  "$(echo "${OPENROSDE_TEST_OUTPUT}" | grep -A 2 '^  robot.3 ' | cut -c 1-9)"
+
+# Check what the dashboard of the window 0 draws in the tabs, the title bars, and the status bar.
 openrosde-test-check "marks a tab with the worst state of its panes" " ✗" "$(openrosde-test-wait-for-text "✗" tmux show-options -w -v -t "=openrosde-rover-test:robot" @openrosde-mark)"
-openrosde-test-check "titles a pane with its state" "#[fg=colour172] ! degraded, local #[default]" "$(openrosde-test-wait-for-text "degraded" tmux show-options -p -v -t "=openrosde-rover-test:robot.2" @openrosde-state)"
+openrosde-test-check "titles a pane with its state" "! degraded, local fg=colour215" "$(openrosde-test-wait-for-text "degraded" tmux show-options -p -v -t "=openrosde-rover-test:robot.2" @openrosde-state) $(tmux show-options -p -v -t "=openrosde-rover-test:robot.2" @openrosde-state-style)"
 openrosde-test-check "sums up the launch files in the status bar" "#[fg=colour71] 1 running #[default]#[fg=colour203] 2 failed #[default]" "$(openrosde-test-wait-for-text "1 running #[default]#[fg=colour203] 2 failed" tmux show-options -v -t "=openrosde-rover-test:" @openrosde-summary)"
 
 # Drive the dashboard with the keys of a person.

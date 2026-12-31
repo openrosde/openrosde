@@ -209,6 +209,16 @@ openrosde-test-check "draws every tab with its number and the name of its window
     tmux show-options -w -v -t "=openrosde-rover-test:1" window-status-format
     tmux show-options -w -v -t "=openrosde-rover-test:1" window-status-style
     tmux show-options -w -v -t "=openrosde-rover-test:1" window-status-current-style)"
+openrosde-test-check "separates the panes with heavy lines and a solid title bar, in the accent for the current pane and gray for the others, with the name of the pane and its launch file without its package" \
+  "$(printf '%s\n' "top" "heavy" "fg=colour244" "fg=colour105" \
+    "1 #[fg=colour255,bg=colour61,fill=colour61] #[bold]tools.1#[nobold]" \
+    "0 #[fg=colour255,bg=colour238,fill=colour238] #[bold]tools.2#[nobold]")" \
+  "$(tmux select-pane -t "=openrosde-rover-test:tools.1"
+    for OPENROSDE_TEST_OPTION_NAME in pane-border-status pane-border-lines pane-border-style pane-active-border-style; do tmux show-options -w -v -t "=openrosde-rover-test:tools" "${OPENROSDE_TEST_OPTION_NAME}"; done
+    for OPENROSDE_TEST_PANE_INDEX in 1 2; do tmux display-message -p -t "=openrosde-rover-test:tools.${OPENROSDE_TEST_PANE_INDEX}" "#{pane_active} $(tmux show-options -w -v -t "=openrosde-rover-test:tools" pane-border-format)" | sed 's/#\[nobold\].*/#[nobold]/'; done)"
+openrosde-test-check "titles every pane with its launch file and its arguments, without the package" \
+  "$(tmux list-panes -s -t "=openrosde-rover-test" -F '#{@openrosde-launch}' | sed -E 's/^[^: ]+:([^=])/\1/; s/^shell$/shell in the container/; s/^host$/shell of this machine/')" \
+  "$(tmux list-panes -s -t "=openrosde-rover-test" -F '#{@openrosde-title}')"
 tmux kill-session -t "=openrosde-rover-test"
 
 ################################################################################
@@ -240,6 +250,10 @@ openrosde-test-check "keeps the status bar plain with 'NO_COLOR', with the curre
   "$(printf '%s\n' "default" "#[bold] OpenRoSDE #[nobold]#{?#{e|<:#{client_width},120},, my-lab-foo-bench / lab-demo }" "#[bold] REAL ROBOT #[nobold]#{@openrosde-summary}#{?#{e|<:#{client_width},120},, help: openrosde-help }" "default" "reverse")" \
   "$(tmux show-options -v -t "=openrosde-foo-test:" status-style; tmux show-options -v -t "=openrosde-foo-test:" status-left; tmux show-options -v -t "=openrosde-foo-test:" status-right
     tmux show-options -w -v -t "=openrosde-foo-test:6" window-status-style; tmux show-options -w -v -t "=openrosde-foo-test:6" window-status-current-style)"
+openrosde-test-check "keeps the title bars plain with 'NO_COLOR', in reverse video, with a mark before the current pane" \
+  "$(printf '%s\n' "default" "bold" "#[reverse]>robot.1")" \
+  "$(tmux show-options -w -v -t "=openrosde-foo-test:1" pane-border-style; tmux show-options -w -v -t "=openrosde-foo-test:1" pane-active-border-style
+    tmux display-message -p -t "=openrosde-foo-test:1.1" "$(tmux show-options -w -v -t "=openrosde-foo-test:1" pane-border-format)" | cut -d ' ' -f 1)"
 
 # Check that the first pane alone passes the session into the shell of the container, with 'NO_COLOR', once its command and the commands of the other panes have run.
 openrosde-test-wait-for-panes

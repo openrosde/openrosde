@@ -68,7 +68,7 @@ It fits in 80 columns by 24 lines, works over SSH, and draws no color when [`NO_
 | `Q` | Stops every launch file and closes the session, after a question |
 | `q` | Leaves the dashboard, which `RUN-TMUX-SESSION.bash` opens again |
 
-While the tab `dashboard` runs, the border of every pane shows its state, every tab carries the mark of the worst state in it, and the status bar counts what runs and what failed.
+While the tab `dashboard` runs, the title bar of every pane shows its state, every tab carries the mark of the worst state in it, and the status bar counts what runs and what failed.
 A terminal of less than 120 columns leaves the setup and the help out of the status bar, so that the tabs fit.
 It removes them all when it ends, so no old state stays on the screen.
 
