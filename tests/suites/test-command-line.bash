@@ -217,12 +217,13 @@ openrosde-test-check "warns about the node that died and the launch file that fa
   "$(printf '%s\n' "Error: robot.2 runs without planner-2, which ended with the exit code -6." "Error: robot.3 failed with the exit code 3.")" \
   "$(echo "${OPENROSDE_TEST_OUTPUT}" | grep '^Error')"
 openrosde-test-run bash ./openrosde logs robot.3 --project test
-openrosde-test-check "prints the log of a launch file without its colors" "$(printf '%s\n' "process[driver-1]: started with pid [101]" "The robot 'rover' is missing." "Ended with the exit code 3 after")" "$(echo "${OPENROSDE_TEST_OUTPUT}" | sed -n -e '/^process/p' -e '/^The robot/p' -e 's/^\(Ended .* after\) .*/\1/p')"
+openrosde-test-check "prints the log of a launch file without its colors" "$(printf '%s\n' "process[driver-1]: started with pid [101]" "The robot 'rover' is missing." "Ended with the exit code 3 after")" "$(echo "${OPENROSDE_TEST_OUTPUT}" | sed -n -e '/^process/p' -e '/^The robot/p' -e 's/^  \(Ended .* after\) .*/\1/p')"
 openrosde-test-check "takes a '^C' in a sentence of a node for no Ctrl+C" "robot.1 running local" "$(openrosde-test-print-states | grep '^robot.1')"
 tmux send-keys -t "=openrosde-rover-test:robot.1" l
 openrosde-test-run bash ./openrosde stop robot.1 --project test
 openrosde-test-check "stops a launch file with Ctrl+C, and returns to its prompt" "0 robot.1 is finished as local." "${OPENROSDE_TEST_EXIT_CODE} ${OPENROSDE_TEST_OUTPUT}"
-openrosde-test-check "says in the pane that a person stopped it" "Stopped after" "$(tmux capture-pane -p -t "=openrosde-rover-test:robot.1" | grep -o '^Stopped after' | tail -n 1)"
+openrosde-test-check "says in the pane that a person stopped it" "Stopped after" "$(tmux capture-pane -p -t "=openrosde-rover-test:robot.1" | grep -o 'Stopped after' | tail -n 1)"
+openrosde-test-check "keeps the prompt of a pane two columns off its edge" "0 lines at the edge" "$(tmux capture-pane -p -t "=openrosde-rover-test:robot.1" | grep -cE "^ ?(Run '|'[rlc]' to )") lines at the edge"
 command -p sleep 0.5
 openrosde-test-check "drops a key pressed while the launch file ran, rather than start it again" "robot.1 finished local" "$(openrosde-test-print-states | grep '^robot.1')"
 openrosde-test-run bash ./openrosde restart robot.2 --project test
@@ -312,7 +313,7 @@ tmux send-keys -t "=openrosde-rover-test:0" j j
 openrosde-test-wait-for-text "> robot.3" tmux capture-pane -p -t "=openrosde-rover-test:0" > /dev/null
 tmux set-option -p -u -t "${OPENROSDE_TEST_LOST_ID}" @openrosde-pane
 command -p sleep 2
-openrosde-test-check "keeps the selected pane when one before it goes" "> robot.3" "$(tmux capture-pane -p -t "=openrosde-rover-test:0" | grep -o '^> [a-z.0-9]*')"
+openrosde-test-check "keeps the selected pane when one before it goes" "> robot.3" "$(tmux capture-pane -p -t "=openrosde-rover-test:0" | grep -oE '^ *> [a-z.0-9]+' | sed 's/^ *//')"
 tmux set-option -p -t "${OPENROSDE_TEST_LOST_ID}" @openrosde-pane robot.2
 openrosde-test-wait-for-text "! degraded" tmux capture-pane -p -t "=openrosde-rover-test:0" > /dev/null
 tmux send-keys -t "=openrosde-rover-test:0" k k
@@ -346,8 +347,14 @@ openrosde-test-check "draws the dashboard in ASCII in a terminal without UTF-8" 
 
 openrosde-test-run bash ./openrosde dashboard --once --size 120x40 --project test
 openrosde-test-check "keeps the panes of one window together, with an empty line before those of the next one, where all of them fit" \
-  "$(printf '%s\n' "  robot.3" "" "  tools.1")" \
-  "$(echo "${OPENROSDE_TEST_OUTPUT}" | grep -A 2 '^  robot.3 ' | cut -c 1-9)"
+  "$(printf '%s\n' "    robot.3" "" "    tools.1")" \
+  "$(echo "${OPENROSDE_TEST_OUTPUT}" | grep -A 2 '^    robot.3 ' | cut -c 1-11)"
+openrosde-test-check "keeps the text two columns off the edges of a terminal with room, with an empty line above it" \
+  "0 lines at the edges, the first one empty" \
+  "$(echo "${OPENROSDE_TEST_OUTPUT}" | LC_ALL=C.UTF-8 grep -cE '^ ?[^ ]|^.{119}') lines at the edges, the first one $(echo "${OPENROSDE_TEST_OUTPUT}" | head -n 1 | grep -q . || echo empty)"
+openrosde-test-check "marks the selected launch file in the purple accent, like the current pane and tab" \
+  "$(printf '\e[1;38;5;255;48;5;61m> robot.1')" \
+  "$(PYTHONPATH="${OPENROSDE_TEST_ROOT_DIR}/cli" python3 -B -c "from openrosde_cli.dashboard import Style, describe_pane; print(describe_pane({'pane': 'robot.1', 'kind': 'launch', 'state': 'waiting', 'file': 'rover.launch', 'mode': None}, Style(256, True), 60, True))" | cut -d ' ' -f 1,2)"
 
 # Check what the dashboard of the window 0 draws in the tabs, the title bars, and the status bar.
 openrosde-test-check "marks a tab with the worst state of its panes" " ✗" "$(openrosde-test-wait-for-text "✗" tmux show-options -w -v -t "=openrosde-rover-test:robot" @openrosde-mark)"
@@ -533,7 +540,7 @@ openrosde-test-check "starts a launch file of a stand-in without a person" "0 ro
 tmux -L outer -f /dev/null new-session -d -x 80 -y 24 "env -u TMUX tmux -u attach-session -t '=openrosde-rover-test:0'"
 openrosde-test-check "shows every tab and the sum of the launch files in 80 columns" "dashboard robot tools user host 1 running" \
   "$(openrosde-test-wait-for-text "1 running" tmux -L outer capture-pane -p | tail -n 1 | grep -oE 'dashboard|robot|tools|user|host|1 running|help' | paste -s -d ' ' -)"
-openrosde-test-check-contains "shows the whole line of the keys in 80 columns" "? help" "$(tmux -L outer capture-pane -p | tail -n 2)"
+openrosde-test-check-contains "shows the whole line of the keys in 80 columns" "? help" "$(openrosde-test-wait-for-text "? help" bash -c "tmux -L outer capture-pane -p | tail -n 2")"
 tmux select-window -t "=openrosde-rover-test:tools"
 openrosde-test-check-contains "shows the state of a pane before its launch file" "tools.2  ◌ waiting" "$(openrosde-test-wait-for-text "tools.2  ◌ waiting" tmux -L outer capture-pane -p)"
 tmux -L outer kill-server
@@ -623,7 +630,7 @@ echo '{"state": "running", "process_id": 1, "process_start": 1}' > "${OPENROSDE_
 kill -9 ${OPENROSDE_TEST_LAUNCH_ID}
 openrosde-test-wait-for-text "Ended with the exit code 137" cat "${OPENROSDE_TEST_WORK_DIR}/left/output" > /dev/null
 command -p sleep 0.5
-openrosde-test-check "leaves that file to the script of a new session once its launch file has ended" '1 {"state": "running", "process_id": 1, "process_start": 1}' "$(grep -c '^Ended with' "${OPENROSDE_TEST_WORK_DIR}/left/output") $(cat "${OPENROSDE_TEST_STATE_FILE}")"
+openrosde-test-check "leaves that file to the script of a new session once its launch file has ended" '1 {"state": "running", "process_id": 1, "process_start": 1}' "$(grep -c '^  Ended with' "${OPENROSDE_TEST_WORK_DIR}/left/output") $(cat "${OPENROSDE_TEST_STATE_FILE}")"
 kill -9 "${OPENROSDE_TEST_SCRIPT_ID}" 2> /dev/null
 exec 7>&-
 

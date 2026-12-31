@@ -13,7 +13,9 @@ source ${OPENROSDE_CONTAINER_ROOT_DIR}/scripts/load-openrosde-settings.bash ${OP
 ################################################################################
 
 # Clear the host shell when entering to the container shell for readability.
+# The texts of this script stand two columns and one line off the edges of the terminal, which a pane of a session has around it.
 clear
+echo ""
 
 ################################################################################
 
@@ -47,12 +49,12 @@ OPENROSDE_DOCKERFILE_LATEST_DATE=$(git -C ${OPENROSDE_ROBOT_PLATFORM_ROOT_DIR}/ 
 # Compare the dates only when the repository of the platform holds the commit embedded in the image, which a platform outside the core or a clone without that commit does not, so that no false 'Newer image available' is shown.
 if git -C ${OPENROSDE_ROBOT_PLATFORM_ROOT_DIR}/ cat-file -e "${OPENROSDE_DOCKER_IMAGE_VERSION}^{commit}" 2>/dev/null; then
   OPENROSDE_DOCKERFILE_CREATION_DATE=$(git -C ${OPENROSDE_ROBOT_PLATFORM_ROOT_DIR}/ show --no-patch --no-notes --pretty='%cd' ${OPENROSDE_DOCKER_IMAGE_VERSION})
-  echo -e "Container version: ${OPENROSDE_ROBOT_PLATFORM}-devel:${OPENROSDE_DOCKER_IMAGE_VERSION:0:7} from ${OPENROSDE_DOCKERFILE_CREATION_DATE}"
+  echo -e "  Container version: ${OPENROSDE_ROBOT_PLATFORM}-devel:${OPENROSDE_DOCKER_IMAGE_VERSION:0:7} from ${OPENROSDE_DOCKERFILE_CREATION_DATE}"
   if [[ "${OPENROSDE_DOCKERFILE_CREATION_DATE}" != "${OPENROSDE_DOCKERFILE_LATEST_DATE}" ]]; then
-    echo -e "Newer image available: ${OPENROSDE_ROBOT_PLATFORM}-devel:${OPENROSDE_DOCKERFILE_LATEST_HASH} from ${OPENROSDE_DOCKERFILE_LATEST_DATE}"
+    echo -e "  Newer image available: ${OPENROSDE_ROBOT_PLATFORM}-devel:${OPENROSDE_DOCKERFILE_LATEST_HASH} from ${OPENROSDE_DOCKERFILE_LATEST_DATE}"
   fi
 else
-  echo -e "Container version: ${OPENROSDE_ROBOT_PLATFORM}-devel:${OPENROSDE_DOCKER_IMAGE_VERSION:0:7}"
+  echo -e "  Container version: ${OPENROSDE_ROBOT_PLATFORM}-devel:${OPENROSDE_DOCKER_IMAGE_VERSION:0:7}"
 fi
 
 ################################################################################
@@ -61,7 +63,7 @@ fi
 export DISABLE_ROS1_EOL_WARNINGS=1
 
 # Source the ROS distribution of the platform, ROS 1 Noetic or ROS 2 Lyrical, as 'OPENROSDE_ROS_DISTRO' names it.
-echo "Sourcing the ROS distribution from '/opt/ros/${OPENROSDE_ROS_DISTRO}/setup.bash'."
+echo "  Sourcing the ROS distribution from '/opt/ros/${OPENROSDE_ROS_DISTRO}/setup.bash'."
 source /opt/ros/${OPENROSDE_ROS_DISTRO}/setup.bash
 
 # Source the Catkin workspaces on ROS 1, or the colcon workspaces on ROS 2.
@@ -162,14 +164,14 @@ function openrosde-help () {
 if [ "${OPENROSDE_ROS_VERSION}" = "2" ]; then
   export ROS_DOMAIN_ID="${OPENROSDE_ROS2_DOMAIN_ID}"
   PS1_DEFAULT="${PS1}"
-  export local_mode='export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST; unset ROS_STATIC_PEERS; echo "Setting local ROS 2 discovery: ROS_AUTOMATIC_DISCOVERY_RANGE=${ROS_AUTOMATIC_DISCOVERY_RANGE}, ROS_DOMAIN_ID=${ROS_DOMAIN_ID}"; export PS1="\[\e[44;1;37m\]<local>\[\e[0m\] ${PS1_DEFAULT}"'
-  export remote_mode='export ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET; export ROS_STATIC_PEERS="${OPENROSDE_ROS_REMOTE_HOSTNAME}"; echo "Setting remote ROS 2 discovery: ROS_AUTOMATIC_DISCOVERY_RANGE=${ROS_AUTOMATIC_DISCOVERY_RANGE}, ROS_STATIC_PEERS=${ROS_STATIC_PEERS}, ROS_DOMAIN_ID=${ROS_DOMAIN_ID}"; export PS1="\[\e[41;1;37m\]<remote>\[\e[0m\] ${PS1_DEFAULT}"'
+  export local_mode='export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST; unset ROS_STATIC_PEERS; echo "  Setting local ROS 2 discovery: ROS_AUTOMATIC_DISCOVERY_RANGE=${ROS_AUTOMATIC_DISCOVERY_RANGE}, ROS_DOMAIN_ID=${ROS_DOMAIN_ID}"; export PS1="\[\e[44;1;37m\]<local>\[\e[0m\] ${PS1_DEFAULT}"'
+  export remote_mode='export ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET; export ROS_STATIC_PEERS="${OPENROSDE_ROS_REMOTE_HOSTNAME}"; echo "  Setting remote ROS 2 discovery: ROS_AUTOMATIC_DISCOVERY_RANGE=${ROS_AUTOMATIC_DISCOVERY_RANGE}, ROS_STATIC_PEERS=${ROS_STATIC_PEERS}, ROS_DOMAIN_ID=${ROS_DOMAIN_ID}"; export PS1="\[\e[41;1;37m\]<remote>\[\e[0m\] ${PS1_DEFAULT}"'
   alias local_mode="${local_mode}"
   alias remote_mode="${remote_mode}"
   if [ "${OPENROSDE_ROS_REMOTE_HOSTNAME}" = "localhost" ]; then
-    eval ${local_mode}
+    eval "${local_mode}"
   else
-    eval ${remote_mode}
+    eval "${remote_mode}"
   fi
 else
   # Set the ROS master hostname from the '.env' configuration.
@@ -199,16 +201,16 @@ else
 
   # Set the ROS master network location.
   PS1_DEFAULT="${PS1}"
-  export local_mode='export ROS_MASTER_URI=http://localhost:11311; echo "Setting local ROS master: ROS_MASTER_URI=${ROS_MASTER_URI}"; echo "Setting local ROS client: ROS_IP=${ROS_IP}"; export PS1="\[\e[44;1;37m\]<local>\[\e[0m\] ${PS1_DEFAULT}"'
-  export remote_mode='export ROS_MASTER_URI=http://${OPENROSDE_ROS_REMOTE_HOSTNAME}:11311; echo "Setting remote ROS master: ROS_MASTER_URI=${ROS_MASTER_URI}"; echo "Setting local ROS client: ROS_IP=${ROS_IP}"; export PS1="\[\e[41;1;37m\]<remote>\[\e[0m\] ${PS1_DEFAULT}"'
+  export local_mode='export ROS_MASTER_URI=http://localhost:11311; echo "  Setting local ROS master: ROS_MASTER_URI=${ROS_MASTER_URI}"; echo "  Setting local ROS client: ROS_IP=${ROS_IP}"; export PS1="\[\e[44;1;37m\]<local>\[\e[0m\] ${PS1_DEFAULT}"'
+  export remote_mode='export ROS_MASTER_URI=http://${OPENROSDE_ROS_REMOTE_HOSTNAME}:11311; echo "  Setting remote ROS master: ROS_MASTER_URI=${ROS_MASTER_URI}"; echo "  Setting local ROS client: ROS_IP=${ROS_IP}"; export PS1="\[\e[41;1;37m\]<remote>\[\e[0m\] ${PS1_DEFAULT}"'
   alias local_mode="${local_mode}"
   alias remote_mode="${remote_mode}"
 
   # Set the default ROS network mode based on configuration.
   if [ "${OPENROSDE_ROS_REMOTE_HOSTNAME}" = "localhost" ]; then
-    eval ${local_mode}
+    eval "${local_mode}"
   else
-    eval ${remote_mode}
+    eval "${remote_mode}"
   fi
 fi
 
@@ -238,4 +240,6 @@ cd ${OPENROSDE_CONTAINER_ROOT_DIR}/
 if [ -n "${OPENROSDE_TMUX_SESSION_NAME}" ]; then
   bash ${OPENROSDE_CONTAINER_ROOT_DIR}/scripts/print-tmux-splash.bash
   unset OPENROSDE_TMUX_SESSION_NAME OPENROSDE_TMUX_SESSION_LAYOUT OPENROSDE_DOCKER_PROJECT OPENROSDE_DOCKER_CONTAINER
+else
+  echo "" # Leave an empty line before the prompt, as the splash does.
 fi

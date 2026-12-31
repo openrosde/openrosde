@@ -118,11 +118,19 @@ OPENROSDE_PROMPT_STATE=waiting
 set +m
 trap 'OPENROSDE_LAUNCH_INTERRUPTED=true' INT
 
+# The prompt and the other messages of this script stand two columns off the edge of the pane, like the splash, which also tells them from the output of a launch file.
 OPENROSDE_PROMPT_START=$'\e[4m\e[1m'
 OPENROSDE_PROMPT_END=$'\e[0m'
 OPENROSDE_KEY_START=$'\e[7m'
 OPENROSDE_KEY_END=$'\e[0m'${OPENROSDE_PROMPT_START}
-OPENROSDE_PROMPT="${OPENROSDE_PROMPT_START}Run '${OPENROSDE_LAUNCH_FILE}${OPENROSDE_LAUNCH_ARGS[*]:+ ${OPENROSDE_LAUNCH_ARGS[*]}}'? Press:"$'\n'"'${OPENROSDE_KEY_START}r${OPENROSDE_KEY_END}' to run as remote,"$'\n'"'${OPENROSDE_KEY_START}l${OPENROSDE_KEY_END}' to run as local,"$'\n'"'${OPENROSDE_KEY_START}c${OPENROSDE_KEY_END}' to enter a child shell."$'\n'"${OPENROSDE_PROMPT_END}"
+OPENROSDE_PROMPT=""
+for OPENROSDE_PROMPT_LINE in \
+  "Run '${OPENROSDE_LAUNCH_FILE}${OPENROSDE_LAUNCH_ARGS[*]:+ ${OPENROSDE_LAUNCH_ARGS[*]}}'? Press:" \
+  "'${OPENROSDE_KEY_START}r${OPENROSDE_KEY_END}' to run as remote," \
+  "'${OPENROSDE_KEY_START}l${OPENROSDE_KEY_END}' to run as local," \
+  "'${OPENROSDE_KEY_START}c${OPENROSDE_KEY_END}' to enter a child shell."; do
+  OPENROSDE_PROMPT="${OPENROSDE_PROMPT}  ${OPENROSDE_PROMPT_START}${OPENROSDE_PROMPT_LINE}${OPENROSDE_PROMPT_END}"$'\n'
+done
 
 while true; do
   openrosde-write-pane-state "${OPENROSDE_PROMPT_STATE}"
@@ -145,9 +153,9 @@ while true; do
   elif [ "${input}" = "c" ]; then
     cat <<EOF
 
-Starting a new shell process.
-You will return to the above prompt when you exit from this shell.
-Note: The new process does not inherit the mode ('remote_mode' or 'local_mode') from the previously executed 'roslaunch' process.
+  Starting a new shell process.
+  You will return to the above prompt when you exit from this shell.
+  Note: The new process does not inherit the mode ('remote_mode' or 'local_mode') from the previously executed 'roslaunch' process.
 
 EOF
     openrosde-write-pane-state shell
@@ -191,14 +199,14 @@ EOF
   printf -v OPENROSDE_RUN_DURATION '%d:%02d:%02d' "$((OPENROSDE_RUN_DURATION / 3600))" "$((OPENROSDE_RUN_DURATION / 60 % 60))" "$((OPENROSDE_RUN_DURATION % 60))"
   if [ "${OPENROSDE_RUN_INTERRUPTED}" = "true" ]; then
     OPENROSDE_PROMPT_STATE=finished
-    echo "Stopped after ${OPENROSDE_RUN_DURATION}, last run as ${OPENROSDE_LAUNCH_MODE}."
+    echo "  Stopped after ${OPENROSDE_RUN_DURATION}, last run as ${OPENROSDE_LAUNCH_MODE}."
   else
     if [ "${OPENROSDE_RUN_EXIT_CODE}" -eq 0 ]; then
       OPENROSDE_PROMPT_STATE=finished
     else
       OPENROSDE_PROMPT_STATE=failed
     fi
-    echo "Ended with the exit code ${OPENROSDE_RUN_EXIT_CODE} after ${OPENROSDE_RUN_DURATION}, last run as ${OPENROSDE_LAUNCH_MODE}."
+    echo "  Ended with the exit code ${OPENROSDE_RUN_EXIT_CODE} after ${OPENROSDE_RUN_DURATION}, last run as ${OPENROSDE_LAUNCH_MODE}."
   fi
   echo "" # Display an empty line.
 done
@@ -206,8 +214,8 @@ trap - INT
 
 cat <<EOF
 
-Starting a new shell process.
-Note: The new process does not inherit the mode ('remote_mode' or 'local_mode') from the previously executed 'roslaunch' process.
+  Starting a new shell process.
+  Note: The new process does not inherit the mode ('remote_mode' or 'local_mode') from the previously executed 'roslaunch' process.
 
 EOF
 

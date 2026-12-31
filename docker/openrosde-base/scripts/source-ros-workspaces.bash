@@ -11,16 +11,17 @@
 source ${OPENROSDE_CONTAINER_ROOT_DIR}/scripts/load-extension-paths.bash ${OPENROSDE_CONTAINER_ROOT_DIR}
 
 # Source each workspace that has been built, from its devel space on ROS 1, or from its install space on ROS 2.
+# Name it without its folder, so that the line fits in a pane.
 if [ "${OPENROSDE_ROS_VERSION}" = "2" ]; then
   for OPENROSDE_CATKIN_WS in "${OPENROSDE_ROS_WORKSPACE_DIRS[@]}"; do
-    echo "Sourcing the colcon workspace from '${OPENROSDE_CATKIN_WS}/install/setup.bash'."
+    echo "  Sourcing the colcon workspace '${OPENROSDE_CATKIN_WS##*/}'."
     if [ -f ${OPENROSDE_CATKIN_WS}/install/setup.bash ]; then
       source ${OPENROSDE_CATKIN_WS}/install/setup.bash
     fi
   done
 else
   for OPENROSDE_CATKIN_WS in "${OPENROSDE_ROS_WORKSPACE_DIRS[@]}"; do
-    echo "Sourcing the Catkin workspace from '${OPENROSDE_CATKIN_WS}/devel/setup.bash'."
+    echo "  Sourcing the Catkin workspace '${OPENROSDE_CATKIN_WS##*/}'."
     if [ -f ${OPENROSDE_CATKIN_WS}/devel/setup.bash ]; then
       source ${OPENROSDE_CATKIN_WS}/devel/setup.bash
     fi

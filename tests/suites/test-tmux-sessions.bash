@@ -216,6 +216,9 @@ openrosde-test-check "separates the panes with heavy lines and a solid title bar
   "$(tmux select-pane -t "=openrosde-rover-test:tools.1"
     for OPENROSDE_TEST_OPTION_NAME in pane-border-status pane-border-lines pane-border-style pane-active-border-style; do tmux show-options -w -v -t "=openrosde-rover-test:tools" "${OPENROSDE_TEST_OPTION_NAME}"; done
     for OPENROSDE_TEST_PANE_INDEX in 1 2; do tmux display-message -p -t "=openrosde-rover-test:tools.${OPENROSDE_TEST_PANE_INDEX}" "#{pane_active} $(tmux show-options -w -v -t "=openrosde-rover-test:tools" pane-border-format)" | sed 's/#\[nobold\].*/#[nobold]/'; done)"
+openrosde-test-check "marks what 'tmux' itself selects in the purple accent, in its lists, its menus, and its messages" \
+  "$(printf '%s\n' "mode-style fg=colour255,bg=colour61" "copy-mode-current-match-style fg=colour255,bg=colour61" "copy-mode-match-style fg=colour255,bg=colour238" "message-style fg=colour255,bg=colour61")" \
+  "$(for OPENROSDE_TEST_OPTION_NAME in mode-style copy-mode-current-match-style copy-mode-match-style; do tmux show-options -w -t "=openrosde-rover-test:tools" "${OPENROSDE_TEST_OPTION_NAME}"; done; tmux show-options -t "=openrosde-rover-test:" message-style)"
 openrosde-test-check "titles every pane with its launch file and its arguments, without the package" \
   "$(tmux list-panes -s -t "=openrosde-rover-test" -F '#{@openrosde-launch}' | sed -E 's/^[^: ]+:([^=])/\1/; s/^shell$/shell in the container/; s/^host$/shell of this machine/')" \
   "$(tmux list-panes -s -t "=openrosde-rover-test" -F '#{@openrosde-title}')"

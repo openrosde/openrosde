@@ -170,9 +170,9 @@ done
 openrosde-test-check "sets the domain and the discovery of ROS 2, no master and no package path of ROS 1, and the launch package that the platform names" \
   "$(printf '%s\n' "localhost: 0 LOCALHOST    openrosde_foo_launch" "foo-robot.local: 0 SUBNET foo-robot.local   openrosde_foo_launch")" \
   "${OPENROSDE_TEST_SHELL_REPORT%$'\n'}"
-openrosde-test-run bash -c 'export OPENROSDE_CONTAINER_ROOT_DIR="${PWD}" OPENROSDE_DOCKER_IMAGE_VERSION=def5678; source ./docker/openrosde-base/scripts/initialize-bash-shell.bash 2>&1 | grep "^Sourcing the ROS distribution"'
+openrosde-test-run bash -c 'export OPENROSDE_CONTAINER_ROOT_DIR="${PWD}" OPENROSDE_DOCKER_IMAGE_VERSION=def5678; source ./docker/openrosde-base/scripts/initialize-bash-shell.bash 2>&1 | grep "^  Sourcing the ROS distribution"'
 openrosde-test-check "sources the distribution of ROS 2 that the platform declares" \
-  "Sourcing the ROS distribution from '/opt/ros/lyrical/setup.bash'." \
+  "  Sourcing the ROS distribution from '/opt/ros/lyrical/setup.bash'." \
   "${OPENROSDE_TEST_OUTPUT}"
 openrosde-test-select-template "${OPENROSDE_TEST_FOO_DIR}/env/foo.env"
 openrosde-test-run bash -c 'export OPENROSDE_CONTAINER_ROOT_DIR="${PWD}" OPENROSDE_DOCKER_IMAGE_VERSION=def5678; source ./docker/openrosde-base/scripts/initialize-bash-shell.bash > /dev/null 2>&1; echo "${ROS_MASTER_URI} ${ROS_AUTOMATIC_DISCOVERY_RANGE}|${ROS_PACKAGE_PATH}"'
