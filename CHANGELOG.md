@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-31
+
+OpenRoSDE 4.0.0 brings ROS 2 to every device and to every robot but the Fetch, keeps ROS 1 beside it, and gives every session a dashboard and the command `openrosde`.
+What belongs to one version of ROS now ends with `ros1` or `ros2`, so read the migration below before an update.
+ROS 2 is experimental: no real robot has moved with it yet.
+On a busy computer, a program on ROS 2 can lose sight of another one, so that a cancel arrives about a minute late (#43) or a client of `rosbridge` misses the description of the robot (#44), so never count on a cancel alone to stop a real robot.
+Each robot and device goes with this version under its own number 4.0, where `-beta.1` marks a robot whose new version has never run on the real one.
+
 ### Added
 
 - `docs/extensions.md` lists the interface of the core that an extension may rely on, which `tests/suites/test-extension-interface.bash` checks (#31).
@@ -575,7 +583,8 @@ OpenRoSDE 3.1.0 gathers the changes since the move to GitHub, and goes with the 
 
 - Initial public release of the SDE: Docker-based ROS Noetic development environment with Gazebo, RViz, and Terminator integration.
 
-[Unreleased]: https://github.com/openrosde/openrosde/compare/v3.1.0...dev
+[Unreleased]: https://github.com/openrosde/openrosde/compare/v4.0.0...dev
+[4.0.0]: https://github.com/openrosde/openrosde/compare/v3.1.0...v4.0.0
 [3.1.0]: https://github.com/openrosde/openrosde/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/openrosde/openrosde/compare/v2.12.0...v3.0.0
 [2.12.0]: https://github.com/openrosde/openrosde/compare/v2.11.0...v2.12.0
