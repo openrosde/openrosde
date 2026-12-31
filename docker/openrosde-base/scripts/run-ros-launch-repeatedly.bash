@@ -103,6 +103,28 @@ function openrosde-start-pane-log () {
 
 ################################################################################
 
+# Keep the first row of a pane of a session empty, so that its text never touches the title above it, since 'tmux' has no padding for a pane, while the line of the cursor keeps the last row empty.
+# The scroll region of the terminal starts at the second row, and 'tmux' still keeps every line that scrolls off in the history of the pane, unlike a terminal outside a session, which so keeps its whole height.
+# The region ends at the last row without naming it, since the size that this script reads can be older than the one of the pane, and a line below the region would overwrite the one before it.
+# 'tmux' gives a pane its whole height back when its size changes, so the prompt asks for the empty row again, while a launch file that runs goes on over the whole height.
+OPENROSDE_PANE_ROW_KEPT=false
+trap 'OPENROSDE_PANE_ROW_KEPT=false' WINCH
+function openrosde-keep-pane-row () {
+  if [ -n "${OPENROSDE_PANE_LOG_FILE}" ] && [ -t 1 ] && [ "${OPENROSDE_PANE_ROW_KEPT}" = "false" ]; then
+    OPENROSDE_PANE_ROW_KEPT=true
+    # Free a row below the text, move the text down by one row, and scroll only from the second row on.
+    printf '\eD\e[A\e[s\e[r\e[H\e[L\e[2r\e[u\e[B'
+  fi
+}
+function openrosde-release-pane-row () {
+  if [ "${OPENROSDE_PANE_ROW_KEPT}" = "true" ]; then
+    printf '\e[s\e[r\e[u'
+    OPENROSDE_PANE_ROW_KEPT=false
+  fi
+}
+
+################################################################################
+
 # Remember 'Ctrl+C' rather than end with it, so that it stops the launch file alone and the pane stays open.
 # The launch file runs in the process group of this script, without job control, so that both receive the key.
 # The state file stays with this script, so that no program that it starts writes there.
@@ -118,7 +140,7 @@ OPENROSDE_PROMPT_STATE=waiting
 set +m
 trap 'OPENROSDE_LAUNCH_INTERRUPTED=true' INT
 
-# The prompt and the other messages of this script stand two columns off the edge of the pane, like the splash, which also tells them from the output of a launch file.
+# The prompt and the other messages of this script stand one column off the edge of the pane, like the splash.
 OPENROSDE_PROMPT_START=$'\e[4m\e[1m'
 OPENROSDE_PROMPT_END=$'\e[0m'
 OPENROSDE_KEY_START=$'\e[7m'
@@ -129,13 +151,22 @@ for OPENROSDE_PROMPT_LINE in \
   "'${OPENROSDE_KEY_START}r${OPENROSDE_KEY_END}' to run as remote," \
   "'${OPENROSDE_KEY_START}l${OPENROSDE_KEY_END}' to run as local," \
   "'${OPENROSDE_KEY_START}c${OPENROSDE_KEY_END}' to enter a child shell."; do
-  OPENROSDE_PROMPT="${OPENROSDE_PROMPT}  ${OPENROSDE_PROMPT_START}${OPENROSDE_PROMPT_LINE}${OPENROSDE_PROMPT_END}"$'\n'
+  OPENROSDE_PROMPT="${OPENROSDE_PROMPT} ${OPENROSDE_PROMPT_START}${OPENROSDE_PROMPT_LINE}${OPENROSDE_PROMPT_END}"$'\n'
 done
 
 while true; do
   openrosde-write-pane-state "${OPENROSDE_PROMPT_STATE}"
-  OPENROSDE_READ_EXIT_CODE=0
-  read -n 1 -s -p "${OPENROSDE_PROMPT}" input || OPENROSDE_READ_EXIT_CODE=$?
+  # Wait for a key one second at a time, since Bash holds the trap of a new size back until the end of 'read', which returns 142 when the second is over.
+  OPENROSDE_PROMPT_TEXT="${OPENROSDE_PROMPT}"
+  while true; do
+    openrosde-keep-pane-row
+    OPENROSDE_READ_EXIT_CODE=0
+    read -n 1 -s -t 1 -p "${OPENROSDE_PROMPT_TEXT}" input || OPENROSDE_READ_EXIT_CODE=$?
+    if [ "${OPENROSDE_READ_EXIT_CODE}" -ne 142 ]; then
+      break;
+    fi
+    OPENROSDE_PROMPT_TEXT=""
+  done
   if [ "${OPENROSDE_READ_EXIT_CODE}" -gt 128 ]; then
     # 'Ctrl+C' at the prompt shows the prompt again.
     echo ""
@@ -151,11 +182,12 @@ while true; do
     OPENROSDE_LAUNCH_MODE=local
     local_mode;
   elif [ "${input}" = "c" ]; then
+    openrosde-release-pane-row
     cat <<EOF
 
-  Starting a new shell process.
-  You will return to the above prompt when you exit from this shell.
-  Note: The new process does not inherit the mode ('remote_mode' or 'local_mode') from the previously executed 'roslaunch' process.
+ Starting a new shell process.
+ You will return to the above prompt when you exit from this shell.
+ Note: The new process does not inherit the mode ('remote_mode' or 'local_mode') from the previously executed 'roslaunch' process.
 
 EOF
     openrosde-write-pane-state shell
@@ -172,6 +204,7 @@ EOF
   OPENROSDE_RUN_END_TIME=""
   OPENROSDE_RUN_EXIT_CODE=""
   OPENROSDE_RUN_INTERRUPTED=false
+  openrosde-keep-pane-row
   openrosde-start-pane-log
   openrosde-write-pane-state running
   trap '' TSTP
@@ -199,23 +232,23 @@ EOF
   printf -v OPENROSDE_RUN_DURATION '%d:%02d:%02d' "$((OPENROSDE_RUN_DURATION / 3600))" "$((OPENROSDE_RUN_DURATION / 60 % 60))" "$((OPENROSDE_RUN_DURATION % 60))"
   if [ "${OPENROSDE_RUN_INTERRUPTED}" = "true" ]; then
     OPENROSDE_PROMPT_STATE=finished
-    echo "  Stopped after ${OPENROSDE_RUN_DURATION}, last run as ${OPENROSDE_LAUNCH_MODE}."
+    echo " Stopped after ${OPENROSDE_RUN_DURATION}, last run as ${OPENROSDE_LAUNCH_MODE}."
   else
     if [ "${OPENROSDE_RUN_EXIT_CODE}" -eq 0 ]; then
       OPENROSDE_PROMPT_STATE=finished
     else
       OPENROSDE_PROMPT_STATE=failed
     fi
-    echo "  Ended with the exit code ${OPENROSDE_RUN_EXIT_CODE} after ${OPENROSDE_RUN_DURATION}, last run as ${OPENROSDE_LAUNCH_MODE}."
+    echo " Ended with the exit code ${OPENROSDE_RUN_EXIT_CODE} after ${OPENROSDE_RUN_DURATION}, last run as ${OPENROSDE_LAUNCH_MODE}."
   fi
   echo "" # Display an empty line.
 done
-trap - INT
+trap - INT WINCH
 
 cat <<EOF
 
-  Starting a new shell process.
-  Note: The new process does not inherit the mode ('remote_mode' or 'local_mode') from the previously executed 'roslaunch' process.
+ Starting a new shell process.
+ Note: The new process does not inherit the mode ('remote_mode' or 'local_mode') from the previously executed 'roslaunch' process.
 
 EOF
 

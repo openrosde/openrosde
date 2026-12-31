@@ -158,7 +158,7 @@ openrosde-test-write-core-platform corebot
 openrosde-test-select-template env/corebot.env
 for OPENROSDE_TEST_COMMIT_MISSING in false true; do
   OPENROSDE_TEST_GIT_COMMIT_MISSING="${OPENROSDE_TEST_COMMIT_MISSING}" openrosde-test-run bash -c 'export OPENROSDE_CONTAINER_ROOT_DIR="${PWD}" OPENROSDE_DOCKER_IMAGE_VERSION=def5678; source ./docker/openrosde-base/scripts/initialize-bash-shell.bash'
-  OPENROSDE_TEST_SHELL_REPORT="${OPENROSDE_TEST_SHELL_REPORT}missing ${OPENROSDE_TEST_COMMIT_MISSING}: $(echo "${OPENROSDE_TEST_OUTPUT}" | grep -E '^  (Container version|Newer image available):' | sed 's/^  //' | tr '\n' '|')"$'\n'
+  OPENROSDE_TEST_SHELL_REPORT="${OPENROSDE_TEST_SHELL_REPORT}missing ${OPENROSDE_TEST_COMMIT_MISSING}: $(echo "${OPENROSDE_TEST_OUTPUT}" | grep -E '^ (Container version|Newer image available):' | sed 's/^ //' | tr '\n' '|')"$'\n'
 done
 openrosde-test-check "compares the image with the latest Dockerfile only when the repository of the platform holds its commit" \
   "$(printf '%s\n' "missing false: Container version: corebot-devel:def5678 from Mon Oct 12 09:00:00 2026 +0900|Newer image available: corebot-devel:abc1234 from abc1234|" "missing true: Container version: corebot-devel:def5678|")" \

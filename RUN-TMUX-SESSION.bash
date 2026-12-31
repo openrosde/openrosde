@@ -122,10 +122,15 @@ fi
 # 'tmux' gives a name to one session alone, so of two runs at the same time one stops here, rather than add its panes to the session of the other, such as those of a real robot to a simulation.
 # The first window only keeps the session open until the panes of the layout are there, and its name holds a space, which no window of a pane file can.
 # Leave the settings of this setup out of the environment of the 'tmux' server, which would hand them to every session that it opens later, such as the address of a device to the setup of another robot.
-# The session starts large enough for the splits, and fits the terminal once attached.
+# The session starts at the size of the terminal, so that the first pane prints a help that fits, or large enough for the splits when the terminal is small or missing, and fits the terminal once attached.
+read -r OPENROSDE_TERMINAL_LINE_COUNT OPENROSDE_TERMINAL_COLUMN_COUNT < <(stty size 2> /dev/null)
+if [ "${OPENROSDE_TERMINAL_COLUMN_COUNT:-0}" -lt 120 ] || [ "${OPENROSDE_TERMINAL_LINE_COUNT:-0}" -lt 40 ]; then
+  OPENROSDE_TERMINAL_COLUMN_COUNT=240
+  OPENROSDE_TERMINAL_LINE_COUNT=64
+fi
 OPENROSDE_FIRST_WINDOW_ID="$(
   for OPENROSDE_VARIABLE_NAME in $(compgen -e OPENROSDE_); do export -n "${OPENROSDE_VARIABLE_NAME}"; done
-  tmux new-session -d -P -F '#{window_id}' -s "${OPENROSDE_TMUX_SESSION_NAME}" -n "opening session" -c "${OPENROSDE_ROOT_DIR}" -x 240 -y 64 cat \; \
+  tmux new-session -d -P -F '#{window_id}' -s "${OPENROSDE_TMUX_SESSION_NAME}" -n "opening session" -c "${OPENROSDE_ROOT_DIR}" -x "${OPENROSDE_TERMINAL_COLUMN_COUNT}" -y "${OPENROSDE_TERMINAL_LINE_COUNT}" cat \; \
     set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" @openrosde-setup "${OPENROSDE_ROBOT_SETUP}" \; \
     set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" @openrosde-layout "${OPENROSDE_TMUX_SESSION_LAYOUT}" \; \
     set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" base-index 1
@@ -257,10 +262,10 @@ if [ -z "${NO_COLOR}" ] && [[ "${OPENROSDE_STATUS_COLOR_COUNT}" =~ ^[0-9]+$ ]] &
   OPENROSDE_STATUS_CURRENT_TAB_STYLE="fg=colour255,bg=colour61,bold"
   OPENROSDE_SELECTION_STYLE="fg=colour255,bg=colour61"
   OPENROSDE_MATCH_STYLE="fg=colour255,bg=colour238"
-  # The title of a pane is a solid bar over its whole width, in the accent for the current pane and gray for the others, since a title without a background reads like one more line of a log.
+  # The title of a pane has a background as wide as its text, in the accent for the current pane and gray for the others, since a title without one reads like one more line of a log, and the line between the panes shows beside it.
   OPENROSDE_PANE_BORDER_STYLE="fg=colour244"
   OPENROSDE_PANE_CURRENT_BORDER_STYLE="fg=colour105"
-  OPENROSDE_PANE_TITLE_FORMAT="#{?pane_active,#[fg=colour255#,bg=colour61#,fill=colour61],#[fg=colour255#,bg=colour238#,fill=colour238]} #[bold]#{@openrosde-pane}#[nobold]  #{?pane_active,,#[#{@openrosde-state-style}]}#{@openrosde-state}  #{?pane_active,,#[fg=colour250]}#{@openrosde-title} "
+  OPENROSDE_PANE_TITLE_FORMAT="#{?pane_active,#[fg=colour255#,bg=colour61],#[fg=colour255#,bg=colour238]} #[bold]#{@openrosde-pane}#[nobold]  #{?pane_active,,#[#{@openrosde-state-style}]}#{@openrosde-state}  #{?pane_active,,#[fg=colour250]}#{@openrosde-title} "
 else
   OPENROSDE_STATUS_BAR_STYLE="default"
   OPENROSDE_STATUS_LEFT_TEXT="#[bold] OpenRoSDE #[nobold]${OPENROSDE_STATUS_WIDE_START} ${OPENROSDE_STATUS_ROBOT_TEXT} }"

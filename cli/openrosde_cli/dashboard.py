@@ -25,7 +25,6 @@ from .state import (READY_STATES, ROSBRIDGE_PORT, RUNNING_STATES, STATE_MARKS, M
 
 REFRESH_SECONDS = 1
 PROBE_SECONDS = 5
-PADDING_COLUMNS = 2
 
 # The colors of 256 of each role, which stay readable on a dark and on a light terminal, and the named color of a terminal with fewer.
 COLORS = {"brand": ("1;38;5;255;48;5;61", "1;7"), "accent": ("38;5;105", "1"), "dim": ("38;5;245", "0"), "good": ("38;5;71", "32"), "warning": ("38;5;172", "33"), "error": ("1;38;5;203", "1;31"),
@@ -151,14 +150,12 @@ def describe_pane(pane, style, width, is_selected):
 
 def build_screen(state, warnings, style, width, height, selected=0, message=None, question=None, is_help=False):
     """Return the lines of the whole screen, exactly as many as it has."""
-    # Keep the text off the edges of the terminal and off the rules, where every pane still fits beside that.
+    # Leave an empty line above and below everything, where every pane still fits beside them.
     window_count = len({pane["window"] for pane in state["panes"]})
-    is_padded = width >= 100 and height >= len(state["panes"]) + window_count + 20
-    margin, gap = (PADDING_COLUMNS, [""]) if is_padded else (0, [])
-    width -= 2 * margin
+    gap = [""] if height >= len(state["panes"]) + window_count + 14 else []
     state = {**state, "width": width}
     rule = style.paint("dim", style.rule * width)
-    lines = [*gap, *describe_header(state, style), *gap, rule, *gap]
+    lines = [*gap, *describe_header(state, style), rule]
     footer = [rule, join_line(style, width, [("warning", f" {question}")] if question else [("dim", " j/k move  Enter go  l local  r remote  s stop  a again  g log  Q close  ? help")]), *gap]
     room = height - len(lines) - len(footer)
     notes = [("accent", f" {message}")] if message else []
@@ -188,10 +185,9 @@ def build_screen(state, warnings, style, width, height, selected=0, message=None
             shown = notes[:note_count]
             if note_count < len(notes):  # Mark the end of what fits.
                 shown[-1] = (shown[-1][0], style.clip(shown[-1][1].ljust(width + 1), width))
-            body += [*gap, rule, *gap]
+            body.append(rule)
             body += [join_line(style, width, [note]) for note in shown]
-    screen = (lines + body + [""] * height)[:height - len(footer)] + footer
-    return [f"{' ' * margin}{line}" if line else line for line in screen]
+    return (lines + body + [""] * height)[:height - len(footer)] + footer
 
 
 class TmuxPublisher:

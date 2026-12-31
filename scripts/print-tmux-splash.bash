@@ -123,31 +123,47 @@ openrosde-add-splash-line "More" "openrosde-help, docs/, and https://openrosde.o
 
 ################################################################################
 
+# Without '--help', in a terminal too small for the whole help, leave out the wordmark and what the status bar and the dashboard show too, so that the lines about the keys stay in sight above the 4 lines of the prompt, between two empty rows.
+OPENROSDE_SPLASH_SHORT=false
+if [ "${OPENROSDE_SPLASH_ART_WANTED}" = "true" ] && [ -n "${OPENROSDE_SPLASH_LINE_COUNT}" ] && [ "${OPENROSDE_SPLASH_LINE_COUNT}" -lt $((${#OPENROSDE_SPLASH_HELP_LABELS[@]} + 9)) ]; then
+  OPENROSDE_SPLASH_SHORT=true
+  for OPENROSDE_SPLASH_HELP_INDEX in "${!OPENROSDE_SPLASH_HELP_LABELS[@]}"; do
+    case "${OPENROSDE_SPLASH_HELP_LABELS[${OPENROSDE_SPLASH_HELP_INDEX}]}" in
+      Robot|Session|"") unset "OPENROSDE_SPLASH_HELP_LABELS[${OPENROSDE_SPLASH_HELP_INDEX}]" ;;
+      Detach) OPENROSDE_SPLASH_HELP_TEXTS[${OPENROSDE_SPLASH_HELP_INDEX}]="${OPENROSDE_SPLASH_HELP_TEXTS[${OPENROSDE_SPLASH_HELP_INDEX}]%:}" ;;
+    esac
+  done
+fi
+
 # Show the large wordmark only when the terminal is wider than it, and tall enough for the splash and the 4 lines of the prompt of a pane below it.
 # The splash takes a blank line, the wordmark, its tagline, a blank line, the help, and a blank line.
 OPENROSDE_SPLASH_LINE_TOTAL=$((${#OPENROSDE_SPLASH_ART_LINES[@]} + ${#OPENROSDE_SPLASH_HELP_LABELS[@]} + 4))
 if [ "${OPENROSDE_SPLASH_ART_WANTED}" = "true" ]; then
-  if [ "${OPENROSDE_SPLASH_COLUMN_COUNT}" -lt $((OPENROSDE_SPLASH_ART_WIDTH + 3)) ]; then
+  if [ "${OPENROSDE_SPLASH_COLUMN_COUNT}" -lt $((OPENROSDE_SPLASH_ART_WIDTH + 2)) ]; then
     OPENROSDE_SPLASH_ART_WANTED=false
   elif [ -n "${OPENROSDE_SPLASH_LINE_COUNT}" ] && [ "${OPENROSDE_SPLASH_LINE_COUNT}" -lt $((OPENROSDE_SPLASH_LINE_TOTAL + 4)) ]; then
     OPENROSDE_SPLASH_ART_WANTED=false
   fi
 fi
 
-# Print the large wordmark with its tagline, or the compact one, a single line.
+# Print the large wordmark with its tagline, or the compact one, a single line, or none above the short help.
 echo ""
-if [ "${OPENROSDE_SPLASH_ART_WANTED}" = "true" ]; then
+if [ "${OPENROSDE_SPLASH_SHORT}" = "true" ]; then
+  :
+elif [ "${OPENROSDE_SPLASH_ART_WANTED}" = "true" ]; then
   for OPENROSDE_SPLASH_ART_INDEX in "${!OPENROSDE_SPLASH_ART_LINES[@]}"; do
-    printf '  %s%s%s\n' "${OPENROSDE_SPLASH_ART_STYLES[${OPENROSDE_SPLASH_ART_INDEX}]}" "${OPENROSDE_SPLASH_ART_LINES[${OPENROSDE_SPLASH_ART_INDEX}]}" "${OPENROSDE_SPLASH_STYLE_END}"
+    printf ' %s%s%s\n' "${OPENROSDE_SPLASH_ART_STYLES[${OPENROSDE_SPLASH_ART_INDEX}]}" "${OPENROSDE_SPLASH_ART_LINES[${OPENROSDE_SPLASH_ART_INDEX}]}" "${OPENROSDE_SPLASH_STYLE_END}"
   done
-  printf '  %s%s%s\n' "${OPENROSDE_SPLASH_DIM_STYLE}" "Open Robotic SDE" "${OPENROSDE_SPLASH_STYLE_END}"
+  printf ' %s%s%s\n' "${OPENROSDE_SPLASH_DIM_STYLE}" "Open Robotic SDE" "${OPENROSDE_SPLASH_STYLE_END}"
 else
-  printf '  %s%s%s  %s%s%s\n' "${OPENROSDE_SPLASH_LABEL_STYLE}" "OpenRoSDE" "${OPENROSDE_SPLASH_STYLE_END}" "${OPENROSDE_SPLASH_DIM_STYLE}" "Open Robotic SDE" "${OPENROSDE_SPLASH_STYLE_END}"
+  printf ' %s%s%s  %s%s%s\n' "${OPENROSDE_SPLASH_LABEL_STYLE}" "OpenRoSDE" "${OPENROSDE_SPLASH_STYLE_END}" "${OPENROSDE_SPLASH_DIM_STYLE}" "Open Robotic SDE" "${OPENROSDE_SPLASH_STYLE_END}"
 fi
-echo ""
+if [ "${OPENROSDE_SPLASH_SHORT}" = "false" ]; then
+  echo ""
+fi
 
 # Print the help, with its labels in the accent.
 for OPENROSDE_SPLASH_HELP_INDEX in "${!OPENROSDE_SPLASH_HELP_LABELS[@]}"; do
-  printf '  %s%-8s%s %s\n' "${OPENROSDE_SPLASH_LABEL_STYLE}" "${OPENROSDE_SPLASH_HELP_LABELS[${OPENROSDE_SPLASH_HELP_INDEX}]}" "${OPENROSDE_SPLASH_STYLE_END}" "${OPENROSDE_SPLASH_HELP_TEXTS[${OPENROSDE_SPLASH_HELP_INDEX}]}"
+  printf ' %s%-8s%s %s\n' "${OPENROSDE_SPLASH_LABEL_STYLE}" "${OPENROSDE_SPLASH_HELP_LABELS[${OPENROSDE_SPLASH_HELP_INDEX}]}" "${OPENROSDE_SPLASH_STYLE_END}" "${OPENROSDE_SPLASH_HELP_TEXTS[${OPENROSDE_SPLASH_HELP_INDEX}]}"
 done
 echo ""

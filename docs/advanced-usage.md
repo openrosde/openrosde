@@ -52,10 +52,11 @@ Every session opens the same standard windows, as tabs numbered from 1 in this o
 A window outside them still opens, after them, with a warning of `RUN-TMUX-SESSION.bash`, while the CI fails on it in every pane file that it checks, so put every pane of a platform, a setup, or an extension in `robot` or `extra`.
 
 The tab `dashboard`, which holds the number 0 and opens first, shows the state of every launch file on one screen and takes the keys that start and stop them, as [Command Line](command-line.md) describes.
-A solid title bar above every pane names the pane and its launch file, in the accent for the pane that takes the keys and in gray for the others.
-While the dashboard runs, the title bar also shows the state of the launch file, and every tab carries the mark of the worst state in it.
+A title above every pane names the pane and its launch file, with a background in the accent for the pane that takes the keys and in gray for the others.
+While the dashboard runs, the title also shows the state of the launch file, and every tab carries the mark of the worst state in it.
 The accent as a background always marks what is current or selected, such as the current tab and pane, the selected launch file of the dashboard, a copied text, and an entry of a menu of `tmux`.
-The texts of OpenRoSDE stand two columns off the edge of a pane, while the output of a launch file starts right at it, since `tmux` has no padding for a pane.
+The first row of a pane of a launch file stays empty, so that its text never touches the title above it, and the prompt stands one column off the edge.
+The output of a launch file starts right at the edge, since `tmux` has no padding for a pane, and takes the empty row when the size of the pane changes while it runs, until its next prompt.
 
 The first pane of the tab `robot` shows the OpenRoSDE wordmark and a short help right before its prompt, and `openrosde-help` prints that help again in any shell of the container, as `bash ./scripts/print-tmux-splash.bash --help` does on the Ubuntu development machine.
 The status bar names OpenRoSDE, the setup, and the layout on the left, holds the tabs in the middle, and says `REAL ROBOT` for a layout that is no simulation, sums up the launch files, and points to `openrosde-help` on the right, in a purple accent, or plain when `NO_COLOR` is set.

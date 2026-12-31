@@ -209,10 +209,10 @@ openrosde-test-check "draws every tab with its number and the name of its window
     tmux show-options -w -v -t "=openrosde-rover-test:1" window-status-format
     tmux show-options -w -v -t "=openrosde-rover-test:1" window-status-style
     tmux show-options -w -v -t "=openrosde-rover-test:1" window-status-current-style)"
-openrosde-test-check "separates the panes with heavy lines and a solid title bar, in the accent for the current pane and gray for the others, with the name of the pane and its launch file without its package" \
+openrosde-test-check "separates the panes with heavy lines and a title on a background as wide as its text, in the accent for the current pane and gray for the others, with the name of the pane and its launch file without its package" \
   "$(printf '%s\n' "top" "heavy" "fg=colour244" "fg=colour105" \
-    "1 #[fg=colour255,bg=colour61,fill=colour61] #[bold]tools.1#[nobold]" \
-    "0 #[fg=colour255,bg=colour238,fill=colour238] #[bold]tools.2#[nobold]")" \
+    "1 #[fg=colour255,bg=colour61] #[bold]tools.1#[nobold]" \
+    "0 #[fg=colour255,bg=colour238] #[bold]tools.2#[nobold]")" \
   "$(tmux select-pane -t "=openrosde-rover-test:tools.1"
     for OPENROSDE_TEST_OPTION_NAME in pane-border-status pane-border-lines pane-border-style pane-active-border-style; do tmux show-options -w -v -t "=openrosde-rover-test:tools" "${OPENROSDE_TEST_OPTION_NAME}"; done
     for OPENROSDE_TEST_PANE_INDEX in 1 2; do tmux display-message -p -t "=openrosde-rover-test:tools.${OPENROSDE_TEST_PANE_INDEX}" "#{pane_active} $(tmux show-options -w -v -t "=openrosde-rover-test:tools" pane-border-format)" | sed 's/#\[nobold\].*/#[nobold]/'; done)"
@@ -265,6 +265,12 @@ openrosde-test-check "passes the session and 'NO_COLOR' into the shell of the co
     "7 other panes enter the container without it")" \
   "$(openrosde-test-print-calls | grep '^docker exec ' | grep 'OPENROSDE_TMUX_SESSION_NAME'; echo "$(openrosde-test-print-calls | grep '^docker exec ' | grep -c -v 'OPENROSDE_TMUX_SESSION_NAME') other panes enter the container without it")"
 
+# Check that a session opens at the size of the terminal, so that the first pane prints a help that fits.
+openrosde-test-run script -q -e -c "stty rows 50 cols 200; bash ./RUN-TMUX-SESSION.bash sized default-gazebo --detach" /dev/null
+openrosde-test-check "opens the session at the size of the terminal" \
+  "200 columns" \
+  "$(tmux list-windows -t "=openrosde-foo-sized" -F '#{window_width} columns' | sort -u)"
+
 # Check that no session changed a global option or a key binding of the server.
 openrosde-test-check "sets no global option and no key binding of the 'tmux' server" \
   "" \
@@ -283,40 +289,40 @@ openrosde-test-run env OPENROSDE_CONTAINER_ROOT_DIR="${OPENROSDE_TEST_ROOT_DIR}"
   bash -c "${OPENROSDE_TEST_SHELL_COMMAND}"
 openrosde-test-check "prints the large splash of the session right before the prompt of the first pane, and clears the variables of the session" \
   "$(printf '%s\n' \
-    "   ▄████▄                          ██████▄           ▄██████ ██████▄  ███████" \
-    "  ██    ██                         ██    ██         ██       ██    ██ ██" \
-    "  ██    ██ █████▄   ▄███▄  █████▄  ██████▀   ▄███▄   ▀█████▄ ██    ██ ██████" \
-    "  ██    ██ ██   ██ ██▄▄▄██ ██   ██ ██  ▀█▄  ██   ██       ██ ██    ██ ██" \
-    "   ▀████▀  █████▀  ▀█▄▄▄▄  ██   ██ ██    ██  ▀███▀  ██████▀  ██████▀  ███████" \
-    "           ██" \
-    "  Open Robotic SDE" \
+    "  ▄████▄                          ██████▄           ▄██████ ██████▄  ███████" \
+    " ██    ██                         ██    ██         ██       ██    ██ ██" \
+    " ██    ██ █████▄   ▄███▄  █████▄  ██████▀   ▄███▄   ▀█████▄ ██    ██ ██████" \
+    " ██    ██ ██   ██ ██▄▄▄██ ██   ██ ██  ▀█▄  ██   ██       ██ ██    ██ ██" \
+    "  ▀████▀  █████▀  ▀█▄▄▄▄  ██   ██ ██    ██  ▀███▀  ██████▀  ██████▀  ███████" \
+    "          ██" \
+    " Open Robotic SDE" \
     "" \
-    "  Robot    rover, layout default-gazebo" \
-    "  Session  openrosde-rover-test, container openrosde-rover-test-1" \
-    "  Tabs     click a tab, or Ctrl+b then its number, n for next, p for previous" \
-    "  Panes    click to focus, wheel to scroll, Ctrl+b z to zoom, Ctrl+b [ to copy" \
-    "  Launch   every pane waits for a key, and Ctrl+C brings it back to its prompt" \
-    "  Status   Ctrl+b 0 for the dashboard, or ./openrosde status on the host" \
-    "  Detach   Ctrl+b d, and come back on the host with the same command:" \
-    "           bash ./RUN-TMUX-SESSION.bash test default-gazebo" \
-    "  Close    ./openrosde close --project test, on the host, after every launch file stopped" \
-    "  More     openrosde-help, docs/, and https://openrosde.org" \
+    " Robot    rover, layout default-gazebo" \
+    " Session  openrosde-rover-test, container openrosde-rover-test-1" \
+    " Tabs     click a tab, or Ctrl+b then its number, n for next, p for previous" \
+    " Panes    click to focus, wheel to scroll, Ctrl+b z to zoom, Ctrl+b [ to copy" \
+    " Launch   every pane waits for a key, and Ctrl+C brings it back to its prompt" \
+    " Status   Ctrl+b 0 for the dashboard, or ./openrosde status on the host" \
+    " Detach   Ctrl+b d, and come back on the host with the same command:" \
+    "          bash ./RUN-TMUX-SESSION.bash test default-gazebo" \
+    " Close    ./openrosde close --project test, on the host, after every launch file stopped" \
+    " More     openrosde-help, docs/, and https://openrosde.org" \
     "" \
     "Prompt of the pane, with the session: ")" \
   "$(echo "${OPENROSDE_TEST_OUTPUT}" | sed -n '/▄████▄/,/^Prompt of the pane/p')"
 openrosde-test-check "prints the help with 'openrosde-help', under a one-line wordmark, with the platform of the shell" \
   "$(printf '%s\n' \
-    "  OpenRoSDE  Open Robotic SDE" \
+    " OpenRoSDE  Open Robotic SDE" \
     "" \
-    "  Robot    rover" \
-    "  Tabs     click a tab, or Ctrl+b then its number, n for next, p for previous" \
-    "  Panes    click to focus, wheel to scroll, Ctrl+b z to zoom, Ctrl+b [ to copy" \
-    "  Launch   every pane waits for a key, and Ctrl+C brings it back to its prompt" \
-    "  Status   Ctrl+b 0 for the dashboard, or ./openrosde status on the host" \
-    "  Detach   Ctrl+b d, and come back on the host with the same command:" \
-    "           bash ./RUN-TMUX-SESSION.bash [docker-project] [session-layout]" \
-    "  Close    ./openrosde close --project <docker-project>, on the host, after every launch file stopped" \
-    "  More     openrosde-help, docs/, and https://openrosde.org")" \
+    " Robot    rover" \
+    " Tabs     click a tab, or Ctrl+b then its number, n for next, p for previous" \
+    " Panes    click to focus, wheel to scroll, Ctrl+b z to zoom, Ctrl+b [ to copy" \
+    " Launch   every pane waits for a key, and Ctrl+C brings it back to its prompt" \
+    " Status   Ctrl+b 0 for the dashboard, or ./openrosde status on the host" \
+    " Detach   Ctrl+b d, and come back on the host with the same command:" \
+    "          bash ./RUN-TMUX-SESSION.bash [docker-project] [session-layout]" \
+    " Close    ./openrosde close --project <docker-project>, on the host, after every launch file stopped" \
+    " More     openrosde-help, docs/, and https://openrosde.org")" \
   "$(echo "${OPENROSDE_TEST_OUTPUT}" | sed -n '/^Prompt of the pane/,$p' | tail -n +3)"
 openrosde-test-run env OPENROSDE_CONTAINER_ROOT_DIR="${OPENROSDE_TEST_ROOT_DIR}" OPENROSDE_DOCKER_IMAGE_VERSION=def5678 bash -c "${OPENROSDE_TEST_SHELL_COMMAND}"
 openrosde-test-check "prints no splash in the other panes" \
@@ -326,12 +332,20 @@ openrosde-test-check "prints no splash in the other panes" \
 # Check the compact splash in a narrow terminal, and the plain splash in a terminal with colors once 'NO_COLOR' is set.
 openrosde-test-run env COLUMNS=60 OPENROSDE_TMUX_SESSION_NAME=openrosde-rover-test bash ./scripts/print-tmux-splash.bash
 openrosde-test-check "prints the compact wordmark in a terminal narrower than the large one" \
-  "$(printf '%s\n' "" "  OpenRoSDE  Open Robotic SDE" "" "  Session  openrosde-rover-test")" \
+  "$(printf '%s\n' "" " OpenRoSDE  Open Robotic SDE" "" " Session  openrosde-rover-test")" \
   "$(echo "${OPENROSDE_TEST_OUTPUT}" | head -n 4)"
 openrosde-test-run env LINES=20 bash ./scripts/print-tmux-splash.bash
 openrosde-test-check "prints the compact wordmark in a terminal too short for the large one above the prompt" \
-  "  OpenRoSDE  Open Robotic SDE" \
+  " OpenRoSDE  Open Robotic SDE" \
   "$(echo "${OPENROSDE_TEST_OUTPUT}" | sed -n 2p)"
+openrosde-test-run env LINES=14 OPENROSDE_TMUX_SESSION_NAME=openrosde-rover-test OPENROSDE_TMUX_SESSION_LAYOUT=default-gazebo OPENROSDE_DOCKER_PROJECT=test bash ./scripts/print-tmux-splash.bash
+openrosde-test-check "prints only the lines about the keys in a pane too small for the whole help" \
+  "$(printf '%s\n' "" " Tabs" " Panes" " Launch" " Status" " Detach   Ctrl+b d, and come back on the host with the same command" " Close" " More")" \
+  "$(echo "${OPENROSDE_TEST_OUTPUT}" | sed -E '/Detach/!s/^( [A-Z][a-z]+) .*/\1/')"
+openrosde-test-run env LINES=14 OPENROSDE_TMUX_SESSION_NAME=openrosde-rover-test bash ./scripts/print-tmux-splash.bash --help
+openrosde-test-check "prints the whole help with '--help' in a pane of any size" \
+  " Session  openrosde-rover-test" \
+  "$(echo "${OPENROSDE_TEST_OUTPUT}" | grep Session)"
 openrosde-test-run script -q -e -c "env TERM=xterm COLUMNS=100 LINES=50 bash ./scripts/print-tmux-splash.bash" /dev/null
 openrosde-test-check "draws the wordmark in the purple accent in a terminal with colors" \
   "$(printf '\e[38;5;141m')" \
