@@ -180,7 +180,7 @@ Run the terminals of the platform together in a [`tmux`](https://github.com/tmux
 
     The optional `[session-layout]` selects the panes of a layout, the simulation by default, such as `default-gazebo`, or `default-realworld` for the real robot.
 2. The session opens its dashboard, which shows the state of every launch file on one screen, then its tabs in the same standard order on every platform, `robot`, `extra`, `tools`, `user`, and `host`, and leaves out a tab with no pane.
-    The first pane of the tab `robot` shows the OpenRoSDE wordmark and how to use the tabs and the panes, which `openrosde-help` prints again in any shell of the container.
+    The first pane of the tab `Robot` shows the OpenRoSDE wordmark and how to use the tabs and the panes, which `openrosde-help` prints again in any shell of the container.
 3. Each pane that runs a launch file waits for a key before it launches anything, as [Advanced Usage](advanced-usage.md) shows, so you choose when each one starts, in its pane or from the dashboard, as [Command Line](command-line.md) describes.
 4. Press `Ctrl+b` then `d` to detach from the session, which keeps running, and run the same command again to attach to it.
 5. Close the session with `./openrosde close`, which stops the launch files of its panes first, before you open another layout, since the script refuses to mix two layouts in one session.

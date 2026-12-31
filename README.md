@@ -173,7 +173,7 @@ Extensions cloned into `extensions/` can add their own layers between Layers 2 a
     ```
 
     The session opens its dashboard, which shows the state of every launch file, then its tabs in the same standard order on every platform, `robot`, `extra`, `tools`, `user`, and `host`, and leaves out a tab with no pane.
-    The first pane of the tab `robot` shows how to use its tabs and panes, which `openrosde-help` prints again in any shell of the container.
+    The first pane of the tab `Robot` shows how to use its tabs and panes, which `openrosde-help` prints again in any shell of the container.
 
 For detailed instructions, see the [Basic Usage](docs/basic-usage.md) guide.
 For advanced features, see the [Advanced Usage](docs/advanced-usage.md) guide.
@@ -268,7 +268,7 @@ ci/                                      # Scripts of the CI, which the workflow
 | [Command Line](docs/command-line.md) | The command `openrosde` and the dashboard: the state of every launch file, the commands, their answers in JSON, and what only a person may start |
 | [MCP Server](docs/mcp-server.md) | The server through which an AI agent observes a robot and, once a person allows it, drives a simulation |
 | [Supported Robot Platforms](#-supported-robot-platforms) | The canonical platforms, each documented in its own repository |
-| [User Overlay](docs/user-overlay.md) | Add your own ROS packages, Docker layer, and environment variables without forking OpenRoSDE, run from the tab `user` of the `tmux` sessions |
+| [User Overlay](docs/user-overlay.md) | Add your own ROS packages, Docker layer, and environment variables without forking OpenRoSDE, run from the tab `User` of the `tmux` sessions |
 | [Extensions](docs/extensions.md) | Add a platform, a device, or other packages from a repository of their own, public or private, cloned into `extensions/` |
 | [Robot Models](docs/robot-models.md) | Serve the robot model to clients of `rosbridge`: the file service, why the meshes travel as GLB files, their size limit, and how to generate them |
 | [ROS 2](docs/ros2.md) | Run a platform on ROS 2 beside those on ROS 1: the base image, the colcon workspaces, the network, and the checks of the CI |

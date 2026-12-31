@@ -10,7 +10,7 @@ The **user overlay** is Layer 3 of the OpenRoSDE image stack:
 openrosde-base-ros1 (L1)  ->  <platform>-devel (L2)  ->  user-devel (L3, this layer)
 ```
 
-It lets you add your own ROS packages, system dependencies, and environment variables without forking OpenRoSDE or touching any platform files, and the tab `user` of every `tmux` session runs its starter.
+It lets you add your own ROS packages, system dependencies, and environment variables without forking OpenRoSDE or touching any platform files, and the tab `User` of every `tmux` session runs its starter.
 
 The user overlay is platform-agnostic: the same overlay rebuilds on top of whichever `OPENROSDE_ROBOT_PLATFORM` you currently have selected.
 
@@ -63,10 +63,10 @@ To run your user-overlay launches alongside the full platform stack, open the `t
 bash ./RUN-TMUX-SESSION.bash
 ```
 
-Its tab `user` runs `openrosde_user_launch:user_example_default.launch`, or `user_example_default.launch.xml` on ROS 2, beside a shell in the container, from the panes of the core in `tmux/openrosde-ros1.panes` or `tmux/openrosde-ros2.panes`, as [Advanced Usage](advanced-usage.md) describes.
+Its tab `User` runs `openrosde_user_launch:user_example_default.launch`, or `user_example_default.launch.xml` on ROS 2, beside a shell in the container, from the panes of the core in `tmux/openrosde-ros1.panes` or `tmux/openrosde-ros2.panes`, as [Advanced Usage](advanced-usage.md) describes.
 Each pane waits for a key before it launches, so the starter runs only when you ask for it.
 
-In the FlexBE App on ROS 1 or the FlexBE WebUI on ROS 2, which the tab `tools` starts, load and execute `User Example Behavior` to confirm the FlexBE setup.
+In the FlexBE App on ROS 1 or the FlexBE WebUI on ROS 2, which the tab `Tools` starts, load and execute `User Example Behavior` to confirm the FlexBE setup.
 
 ## ➕ Adding Your Own ROS Package
 

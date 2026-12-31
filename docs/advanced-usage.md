@@ -51,14 +51,14 @@ Every session opens the same standard windows, as tabs numbered from 1 in this o
 `scripts/load-extension-paths.bash` names the standard windows in `OPENROSDE_TMUX_STANDARD_WINDOWS`.
 A window outside them still opens, after them, with a warning of `RUN-TMUX-SESSION.bash`, while the CI fails on it in every pane file that it checks, so put every pane of a platform, a setup, or an extension in `robot` or `extra`.
 
-The tab `dashboard`, which holds the number 0 and opens first, shows the state of every launch file on one screen and takes the keys that start and stop them, as [Command Line](command-line.md) describes.
-A title above every pane names the pane and its launch file, with a background in the accent for the pane that takes the keys and in gray for the others.
+The tab `Dashboard`, which holds the number 0 and opens first, shows the state of every launch file on one screen and takes the keys that start and stop them, as [Command Line](command-line.md) describes.
+A title above every pane shows the number of its tab and its own, such as `1.2`, and its launch file, with a background in the accent for the pane that takes the keys and in gray for the others.
 While the dashboard runs, the title also shows the state of the launch file, and every tab carries the mark of the worst state in it.
 The accent as a background always marks what is current or selected, such as the current tab and pane, the selected launch file of the dashboard, a copied text, and an entry of a menu of `tmux`.
 The first row of a pane of a launch file stays empty, so that its text never touches the title above it, and the prompt stands one column off the edge.
 The output of a launch file starts right at the edge, since `tmux` has no padding for a pane, and takes the empty row when the size of the pane changes while it runs, until its next prompt.
 
-The first pane of the tab `robot` shows the OpenRoSDE wordmark and a short help right before its prompt, and `openrosde-help` prints that help again in any shell of the container, as `bash ./scripts/print-tmux-splash.bash --help` does on the Ubuntu development machine.
+The first pane of the tab `Robot` shows the OpenRoSDE wordmark and a short help right before its prompt, and `openrosde-help` prints that help again in any shell of the container, as `bash ./scripts/print-tmux-splash.bash --help` does on the Ubuntu development machine.
 The status bar names OpenRoSDE, the setup, and the layout on the left, holds the tabs in the middle, and says `REAL ROBOT` for a layout that is no simulation, sums up the launch files, and points to `openrosde-help` on the right, in a purple accent, or plain when `NO_COLOR` is set.
 The session sets it with options of its own, so the other sessions of `tmux` keep their look and their key bindings.
 
@@ -71,7 +71,7 @@ A running session keeps its layout, so the script refuses another one, such as `
 The session opens only once its container has started, and shows the output of Docker Compose otherwise.
 While it runs, `RUN-DOCKER-CONTAINER.bash` enters its container as it is, so a setting or an image that you change takes effect once you close the session and start it again.
 
-Close the session and every terminal in it with `./openrosde close` on the Ubuntu development machine, such as in the tab `host`, which stops the launch files of its panes first, while one that you started in a shell of the container runs on.
+Close the session and every terminal in it with `./openrosde close` on the Ubuntu development machine, such as in the tab `Host`, which stops the launch files of its panes first, while one that you started in a shell of the container runs on.
 `tmux kill-session` closes the terminals alone, and the launch files go on in the container, such as the driver of a robot.
 
 Each line of a pane file reads `<layouts> <window> <launch-file> [<arg:=value> ...]`, where `<layouts>` is `*` or a comma-separated list, `<window>` is one of the standard windows, and the words `shell` and `host` open a shell in the container or on the host.

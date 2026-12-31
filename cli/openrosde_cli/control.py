@@ -45,15 +45,15 @@ class SessionControl:
         return session["layout"], self.reader.read_panes(session["layout"])
 
     def find(self, name):
-        """Return the pane with a launch file that a name gives, such as 'robot.1' or the name of its launch file, with or without its extension."""
+        """Return the pane with a launch file that a name gives, such as '1.1', 'robot.1', or the name of its launch file, with or without its extension."""
         _, panes = self.read()
         launches = [pane for pane in panes if pane["kind"] == "launch"]
-        matches = [pane for pane in launches if name in (pane["pane"], pane["file"], f"{pane['package']}:{pane['file']}", pane["file"].partition(".")[0])]
+        matches = [pane for pane in launches if name in (pane["number"], pane["pane"], pane["file"], f"{pane['package']}:{pane['file']}", pane["file"].partition(".")[0])]
         if not matches:
             self._refuse_lost_launches(name.rpartition(":")[2])
-            raise ControlError(f"No pane of the session holds '{name}', only: " + ", ".join(f"{pane['pane']} ({pane['file']})" for pane in launches) + ".", 2)
+            raise ControlError(f"No pane of the session holds '{name}', only: " + ", ".join(f"{pane['number']} ({pane['file']})" for pane in launches) + ".", 2)
         if len(matches) > 1:
-            raise ControlError(f"Several panes hold '{name}', so name one of them: " + ", ".join(pane["pane"] for pane in matches) + ".", 2)
+            raise ControlError(f"Several panes hold '{name}', so name one of them: " + ", ".join(pane["number"] for pane in matches) + ".", 2)
         return matches[0]
 
     def send_key(self, pane, key):
@@ -61,7 +61,7 @@ class SessionControl:
         if run_command("tmux", "display-message", "-p", "-t", pane["tmux_pane"], "#{pane_in_mode}") not in (None, "0"):
             run_command("tmux", "send-keys", "-t", pane["tmux_pane"], "-X", "cancel")
         if run_command("tmux", "send-keys", "-t", pane["tmux_pane"], key) is None:
-            raise ControlError(f"'tmux' could not reach the pane {pane['pane']}.")
+            raise ControlError(f"'tmux' could not reach the pane {pane['number']}.")
 
     def wait_for(self, name, states, timeout):
         """Return a pane once it reaches one of the states, or None when it does not in time."""
@@ -77,12 +77,12 @@ class SessionControl:
         """Say why a person must agree before the launch file of a pane starts, since a simulation may only need one because of what runs beside it."""
         layout, _ = self.read()
         if needs_person(layout, pane["pane"], pane["file"], mode, False):
-            return f"{pane['pane']} can reach a real robot as {mode}"
+            return f"Pane {pane['number']} can reach a real robot as {mode}"
         if self.reader.outside_launches:
-            return f"{pane['pane']} is a simulation, but a launch file outside the sessions may drive a real robot, process " + ", ".join(map(str, self.reader.outside_launches))
+            return f"Pane {pane['number']} is a simulation, but a launch file outside the sessions may drive a real robot, process " + ", ".join(map(str, self.reader.outside_launches))
         if self.reader.is_robot_session_open:
-            return f"{pane['pane']} is a simulation, but another session on this machine may drive a real robot"
-        return f"{pane['pane']} is a simulation, but another launch file of its session may drive a real robot"
+            return f"Pane {pane['number']} is a simulation, but another session on this machine may drive a real robot"
+        return f"Pane {pane['number']} is a simulation, but another launch file of its session may drive a real robot"
 
     def start(self, name, mode, is_person_beside=False, is_watched=True):
         """Start the launch file of a pane that waits at its prompt, or is about to, and return the pane once it runs, or once it still runs after some seconds when it is watched."""
@@ -94,7 +94,7 @@ class SessionControl:
         if pane["state"] in RUNNING_STATES:
             return pane
         if pane["state"] not in READY_STATES:
-            raise ControlError(f"{pane['pane']} is {pane['state']}, so it cannot start.")
+            raise ControlError(f"Pane {pane['number']} is {pane['state']}, so it cannot start.")
         self._refuse_lost_launches(pane["pane"], pane["file"])
         run_count = pane["run_count"]
         self.send_key(pane, START_KEYS[mode])
@@ -104,13 +104,13 @@ class SessionControl:
             pane = self.find(pane["pane"])
             if pane["run_count"] > run_count:
                 if pane["state"] in ("failed", "closed") or (pane["state"] == "stopping" and pane["dead_nodes"]):
-                    raise ControlError(f"{pane['pane']} started and failed at once, and 'openrosde logs {pane['pane']}' shows why.")
+                    raise ControlError(f"Pane {pane['number']} started and failed at once, and 'openrosde logs {pane['number']}' shows why.")
                 watch_end = watch_end or time.monotonic() + (START_WATCH if is_watched else 0)
                 if pane["state"] not in RUNNING_STATES or time.monotonic() >= watch_end:
                     return pane
                 deadline = watch_end + 1
             time.sleep(0.2)
-        raise ControlError(f"{pane['pane']} did not start within {START_TIMEOUT} seconds.")
+        raise ControlError(f"Pane {pane['number']} did not start within {START_TIMEOUT} seconds.")
 
     def stop(self, name, wait=True, is_key_repeated=False):
         """Stop the launch file of a pane with 'Ctrl+C', and return the pane once it is back at its prompt.
@@ -134,7 +134,7 @@ class SessionControl:
                 self._interrupt(pane)
         stopped = stopped or self.wait_for(pane["pane"], READY_STATES + ("closed",), STOP_TIMEOUT)
         if not stopped:
-            raise ControlError(f"{pane['pane']} did not stop within {STOP_TIMEOUT} seconds.")
+            raise ControlError(f"Pane {pane['number']} did not stop within {STOP_TIMEOUT} seconds.")
         return stopped
 
     def _refuse_lost_launches(self, *names):
@@ -147,7 +147,7 @@ class SessionControl:
         container_id = run_command("docker", "inspect", "--format", "{{.Id}}", self.settings.container)
         lost = {key: groups for key, groups in self.reader.find_lost_launches(container_id).items() if not names or not set(names).isdisjoint((*key, key[1].partition(".")[0]))}
         if lost:
-            launches = " and ".join(f"of {pane}" if pane else f"'{file}'" for pane, file in lost)
+            launches = " and ".join(sorted({f"'{file}'" for _, file in lost}))
             groups = " ".join(f"-{group}" for group in sorted({group for groups in lost.values() for group in groups}))
             raise ControlError(f"The launch file {launches} runs on without its pane, so stop it with 'docker exec {self.settings.container} kill -INT -- {groups}' first.")
 
@@ -169,22 +169,22 @@ class SessionControl:
         """Run the command of a closed pane again, which brings its prompt back."""
         pane = self.find(name)
         if pane["state"] != "closed":
-            raise ControlError(f"{pane['pane']} is {pane['state']}, not closed.")
+            raise ControlError(f"Pane {pane['number']} is {pane['state']}, not closed.")
         self._refuse_lost_launches(pane["pane"], pane["file"])
         if run_command("tmux", "respawn-pane", "-k", "-t", pane["tmux_pane"]) is None:
-            raise ControlError(f"'tmux' could not open the pane {pane['pane']} again.")
+            raise ControlError(f"'tmux' could not open the pane {pane['number']} again.")
 
     def close(self):
-        """Stop every launch file, the first pane last, since its launch file started the ROS 1 master most often, then close the session, and return the panes that ran, or None without a session."""
+        """Stop every launch file, the first pane last, since its launch file started the ROS 1 master most often, then close the session, and return the panes whose launch file ran, or None without a session."""
         if not self.reader.read_session():
             self._refuse_lost_launches()
             return None
         _, panes = self.read()
-        running = [pane["pane"] for pane in panes if pane["state"] in RUNNING_STATES]
-        for name in running[1:]:
-            self.stop(name, wait=False)
-        for name in running[1:] + running[:1]:
-            self.stop(name)
+        running = [pane for pane in panes if pane["state"] in RUNNING_STATES]
+        for pane in running[1:]:
+            self.stop(pane["pane"], wait=False)
+        for pane in running[1:] + running[:1]:
+            self.stop(pane["pane"])
         self.read()
         self._refuse_lost_launches()
         # The shells of the panes would stay in the container, since the end of 'docker exec' does not end them, so end them while the dashboard, whose tab closes with the session, can still do it.

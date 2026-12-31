@@ -200,19 +200,19 @@ openrosde-test-check "titles the terminal after the session" \
 openrosde-test-check "gives the session a status bar in the purple accent, with OpenRoSDE, the setup, and the layout on the left, the tabs in the middle, and the warning about the robot, the summary, and the help on the right" \
   "$(printf '%s\n' "1" "on" "bottom" "centre" "fg=colour250,bg=colour235" \
     "#[fg=colour255,bg=colour61,bold] OpenRoSDE #[fg=colour105,bg=colour235,nobold]#{?#{e|<:#{client_width},120},, rover / default-realworld }" \
-    "#[fg=colour172,bold] REAL ROBOT #[nobold]#{@openrosde-summary}#{?#{e|<:#{client_width},120},,#[fg=colour245] help: #[fg=colour105]openrosde-help }")" \
+    "#[fg=colour172,bold] REAL ROBOT #[nobold]#{@openrosde-summary}#{?#{e|<:#{client_width},120},,#[fg=colour245] Help: #[fg=colour105]openrosde-help }")" \
   "$(for OPENROSDE_TEST_OPTION_NAME in base-index status status-position status-justify status-style status-left status-right; do tmux show-options -v -t "=openrosde-rover-test:" "${OPENROSDE_TEST_OPTION_NAME}"; done)"
 openrosde-test-check "draws every tab with its number and the name of its window, the current one in the accent" \
   "$(printf '%s\n' "0 dashboard 4" "1 robot 4" "2 extra 4" "3 tools 4" "4 user 4" "5 host 4" \
-    " #I #W#{@openrosde-mark}#{?window_zoomed_flag, Z,} " "fg=colour250,bg=colour235" "fg=colour255,bg=colour61,bold")" \
+    " #I #{@openrosde-tab}#{@openrosde-mark}#{?window_zoomed_flag, Z,} " "fg=colour250,bg=colour235" "fg=colour255,bg=colour61,bold")" \
   "$(for OPENROSDE_TEST_WINDOW_INDEX in 0 1 2 3 4 5; do echo "${OPENROSDE_TEST_WINDOW_INDEX} $(tmux display-message -p -t "=openrosde-rover-test:${OPENROSDE_TEST_WINDOW_INDEX}" '#{window_name}') $(tmux show-options -w -t "=openrosde-rover-test:${OPENROSDE_TEST_WINDOW_INDEX}" | grep -c '^window-status-')"; done
     tmux show-options -w -v -t "=openrosde-rover-test:1" window-status-format
     tmux show-options -w -v -t "=openrosde-rover-test:1" window-status-style
     tmux show-options -w -v -t "=openrosde-rover-test:1" window-status-current-style)"
-openrosde-test-check "separates the panes with heavy lines and a title on a background as wide as its text, in the accent for the current pane and gray for the others, with the name of the pane and its launch file without its package" \
+openrosde-test-check "separates the panes with heavy lines and a title on a background as wide as its text, in the accent for the current pane and gray for the others, with the number of the pane and its launch file without its package" \
   "$(printf '%s\n' "top" "heavy" "fg=colour244" "fg=colour105" \
-    "1 #[fg=colour255,bg=colour61] #[bold]tools.1#[nobold]" \
-    "0 #[fg=colour255,bg=colour238] #[bold]tools.2#[nobold]")" \
+    "1 #[fg=colour255,bg=colour61] #[bold]3.1#[nobold]" \
+    "0 #[fg=colour255,bg=colour238] #[bold]3.2#[nobold]")" \
   "$(tmux select-pane -t "=openrosde-rover-test:tools.1"
     for OPENROSDE_TEST_OPTION_NAME in pane-border-status pane-border-lines pane-border-style pane-active-border-style; do tmux show-options -w -v -t "=openrosde-rover-test:tools" "${OPENROSDE_TEST_OPTION_NAME}"; done
     for OPENROSDE_TEST_PANE_INDEX in 1 2; do tmux display-message -p -t "=openrosde-rover-test:tools.${OPENROSDE_TEST_PANE_INDEX}" "#{pane_active} $(tmux show-options -w -v -t "=openrosde-rover-test:tools" pane-border-format)" | sed 's/#\[nobold\].*/#[nobold]/'; done)"
@@ -220,7 +220,7 @@ openrosde-test-check "marks what 'tmux' itself selects in the purple accent, in 
   "$(printf '%s\n' "mode-style fg=colour255,bg=colour61" "copy-mode-current-match-style fg=colour255,bg=colour61" "copy-mode-match-style fg=colour255,bg=colour238" "message-style fg=colour255,bg=colour61")" \
   "$(for OPENROSDE_TEST_OPTION_NAME in mode-style copy-mode-current-match-style copy-mode-match-style; do tmux show-options -w -t "=openrosde-rover-test:tools" "${OPENROSDE_TEST_OPTION_NAME}"; done; tmux show-options -t "=openrosde-rover-test:" message-style)"
 openrosde-test-check "titles every pane with its launch file and its arguments, without the package" \
-  "$(tmux list-panes -s -t "=openrosde-rover-test" -F '#{@openrosde-launch}' | sed -E 's/^[^: ]+:([^=])/\1/; s/^shell$/shell in the container/; s/^host$/shell of this machine/')" \
+  "$(tmux list-panes -s -t "=openrosde-rover-test" -F '#{@openrosde-launch}' | sed -E 's/^[^: ]+:([^=])/\1/; s/^shell$/Shell in the container/; s/^host$/Shell of this machine/')" \
   "$(tmux list-panes -s -t "=openrosde-rover-test" -F '#{@openrosde-title}')"
 tmux kill-session -t "=openrosde-rover-test"
 
@@ -250,11 +250,11 @@ openrosde-test-check "numbers the windows outside the standard ones after them" 
   "$(printf '%s\n' "0 dashboard" "1 robot" "2 tools" "3 user" "4 host" "5 lab-tools" "6 demo")" \
   "$(tmux list-windows -t "=openrosde-foo-test" -F '#{window_index} #{window_name}')"
 openrosde-test-check "keeps the status bar plain with 'NO_COLOR', with the current tab in reverse video" \
-  "$(printf '%s\n' "default" "#[bold] OpenRoSDE #[nobold]#{?#{e|<:#{client_width},120},, my-lab-foo-bench / lab-demo }" "#[bold] REAL ROBOT #[nobold]#{@openrosde-summary}#{?#{e|<:#{client_width},120},, help: openrosde-help }" "default" "reverse")" \
+  "$(printf '%s\n' "default" "#[bold] OpenRoSDE #[nobold]#{?#{e|<:#{client_width},120},, my-lab-foo-bench / lab-demo }" "#[bold] REAL ROBOT #[nobold]#{@openrosde-summary}#{?#{e|<:#{client_width},120},, Help: openrosde-help }" "default" "reverse")" \
   "$(tmux show-options -v -t "=openrosde-foo-test:" status-style; tmux show-options -v -t "=openrosde-foo-test:" status-left; tmux show-options -v -t "=openrosde-foo-test:" status-right
     tmux show-options -w -v -t "=openrosde-foo-test:6" window-status-style; tmux show-options -w -v -t "=openrosde-foo-test:6" window-status-current-style)"
 openrosde-test-check "keeps the title bars plain with 'NO_COLOR', in reverse video, with a mark before the current pane" \
-  "$(printf '%s\n' "default" "bold" "#[reverse]>robot.1")" \
+  "$(printf '%s\n' "default" "bold" "#[reverse]>1.1")" \
   "$(tmux show-options -w -v -t "=openrosde-foo-test:1" pane-border-style; tmux show-options -w -v -t "=openrosde-foo-test:1" pane-active-border-style
     tmux display-message -p -t "=openrosde-foo-test:1.1" "$(tmux show-options -w -v -t "=openrosde-foo-test:1" pane-border-format)" | cut -d ' ' -f 1)"
 
@@ -299,9 +299,9 @@ openrosde-test-check "prints the large splash of the session right before the pr
     "" \
     " Robot    rover, layout default-gazebo" \
     " Session  openrosde-rover-test, container openrosde-rover-test-1" \
-    " Tabs     click a tab, or Ctrl+b then its number, n for next, p for previous" \
-    " Panes    click to focus, wheel to scroll, Ctrl+b z to zoom, Ctrl+b [ to copy" \
-    " Launch   every pane waits for a key, and Ctrl+C brings it back to its prompt" \
+    " Tabs     Click a tab, or Ctrl+b then its number, n for next, p for previous" \
+    " Panes    Click to focus, wheel to scroll, Ctrl+b z to zoom, Ctrl+b [ to copy" \
+    " Launch   Every pane waits for a key, and Ctrl+C brings it back to its prompt" \
     " Status   Ctrl+b 0 for the dashboard, or ./openrosde status on the host" \
     " Detach   Ctrl+b d, and come back on the host with the same command:" \
     "          bash ./RUN-TMUX-SESSION.bash test default-gazebo" \
@@ -315,9 +315,9 @@ openrosde-test-check "prints the help with 'openrosde-help', under a one-line wo
     " OpenRoSDE  Open Robotic SDE" \
     "" \
     " Robot    rover" \
-    " Tabs     click a tab, or Ctrl+b then its number, n for next, p for previous" \
-    " Panes    click to focus, wheel to scroll, Ctrl+b z to zoom, Ctrl+b [ to copy" \
-    " Launch   every pane waits for a key, and Ctrl+C brings it back to its prompt" \
+    " Tabs     Click a tab, or Ctrl+b then its number, n for next, p for previous" \
+    " Panes    Click to focus, wheel to scroll, Ctrl+b z to zoom, Ctrl+b [ to copy" \
+    " Launch   Every pane waits for a key, and Ctrl+C brings it back to its prompt" \
     " Status   Ctrl+b 0 for the dashboard, or ./openrosde status on the host" \
     " Detach   Ctrl+b d, and come back on the host with the same command:" \
     "          bash ./RUN-TMUX-SESSION.bash [docker-project] [session-layout]" \

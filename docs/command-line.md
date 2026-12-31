@@ -34,7 +34,8 @@ It needs nothing beyond Python 3.8, which every release of Ubuntu since 20.04 ho
 | `restart <launch>` | Stops a launch file, and starts it again in the same mode |
 | `close` | Stops the launch files of the panes, closes the session, then ends the shells that it leaves in the container, apart from one that still runs a program |
 
-- `<launch>` is a pane, such as `robot.1` for the first pane of the tab `robot`, or the name of a launch file, with or without its extension.
+- `<launch>` is a pane, such as `1.1` for the first pane of the tab `1 Robot`, or the name of a launch file, with or without its extension.
+- `robot.1` names that pane too, whatever number its tab has, as the files of the session and the answers in JSON do.
 - `--project <name>` names the Docker project, as the first argument of the scripts does, and is `$USER` by default, in lowercase and with a dash for a character that Docker refuses, such as a dot.
 - `--layout <name>` names the layout of `run` and of `list launches`, the simulation of the setup by default, such as `default-gazebo`.
 
@@ -42,19 +43,22 @@ A launch file always starts in its usual pane, so you see there what a program s
 
 ## 📊 Session Dashboard
 
-`RUN-TMUX-SESSION.bash` opens the dashboard as the tab `dashboard`, which holds the number 0, and `./openrosde dashboard` shows it in any other terminal.
+`RUN-TMUX-SESSION.bash` opens the dashboard as the tab `Dashboard`, which holds the number 0, and `./openrosde dashboard` shows it in any other terminal.
 It fits in 80 columns by 24 lines, works over SSH, and draws no color when [`NO_COLOR`](https://no-color.org/) is set:
 
 ```
- OpenRoSDE  turtlebot3-ros2 / default-gazebo           up 0:12:40  16:04:12
- ROS 2 Lyrical  domain 30  this machine only  container running
- rosbridge on for the network  CPU 23 %  RAM 6.2/15.4 GB
+ OpenRoSDE  turtlebot3-ros2 / default-gazebo             Up 0:12:40  16:04:12
+ ROS 2 Lyrical, domain 30, this machine only  Container Running
+ Rosbridge On, for the network  CPU 23 %  RAM 6.2/15.4 GB
 ────────────────────────────────────────────────────────────────────────────────
-  PANE      STATE             SINCE    LAUNCH FILE
-> robot.1   ▸ running         0:12:31  turtlebot3_bringup_default_gazebo.launch.py
-  robot.2   ! degraded        0:11:58  turtlebot3_rviz_default_gazebo.launch.xml
-  robot.3   ◌ waiting                  turtlebot3_navigation_default_gazebo.lau…
+  Pane  State              Since    Launch File
+> 1.1   ▸ Running, local   0:12:31  turtlebot3_bringup_default_gazebo.launch.py
+  1.2   ! Degraded, local  0:11:58  turtlebot3_rviz_default_gazebo.launch.xml
+  1.3   ◌ Waiting                   turtlebot3_navigation_default_gazebo.launch…
 ```
+
+The number of a pane is that of its tab, then its own in that tab, so `1.2` is the second pane of the tab `1 Robot`, and the title above the pane shows it too.
+A terminal of 100 columns or more names the tabs beside their panes, and one with enough lines also shows the logo of OpenRoSDE beside the facts, with a meter for each load of this machine.
 
 | Key | What it does |
 | --- | --- |
@@ -68,7 +72,7 @@ It fits in 80 columns by 24 lines, works over SSH, and draws no color when [`NO_
 | `Q` | Stops every launch file and closes the session, after a question |
 | `q` | Leaves the dashboard, which `RUN-TMUX-SESSION.bash` opens again |
 
-While the tab `dashboard` runs, the title bar of every pane shows its state, every tab carries the mark of the worst state in it, and the status bar counts what runs and what failed.
+While the tab `Dashboard` runs, the title bar of every pane shows its state, every tab carries the mark of the worst state in it, and the status bar counts what runs and what failed.
 A terminal of less than 120 columns leaves the setup and the help out of the status bar, so that the tabs fit.
 It removes them all when it ends, so no old state stays on the screen.
 
@@ -105,7 +109,7 @@ A launch file starts without that question only when all of this holds:
 - The name of the layout ends with a simulator: `-gazebo`, `-mujoco`, or `-simulation`, a stand-in that answers in place of the robot.
 - The launch file starts as local, which keeps its nodes on this machine.
 - Its name does not say `realworld`.
-- Its pane opened outside the tab `user`, whose launch file can hold anything.
+- Its pane opened outside the tab `User`, whose launch file can hold anything.
 - No launch file that needed the question runs in the same session.
 - No other `tmux` session of the same user on this machine has a layout that can reach a real robot, or runs a launch file that needed the question.
 - No launch file runs on this machine outside the sessions, such as one from a shell, one of another user, or one whose pane is gone, as `tmux kill-pane` and `tmux kill-session` leave it in the container.
@@ -132,7 +136,7 @@ Every command except `enter`, `dashboard`, and `help` takes `--json`, and then p
   "ok": false,
   "data": null,
   "warnings": [],
-  "error": {"code": 5, "message": "robot.1 can reach a real robot as remote, so only a person beside the robot may start it."}
+  "error": {"code": 5, "message": "Pane 1.1 can reach a real robot as remote, so only a person beside the robot may start it."}
 }
 ```
 
@@ -145,7 +149,7 @@ Every command except `enter`, `dashboard`, and `help` takes `--json`, and then p
 | `ros` | `version`, `distribution`, `domain_id`, `remote_hostname`, and `rosbridge` with its `port`, whether it is `open`, whether it is `public` to other computers, and `other_launches`, the process IDs of the launch files outside this session that run one |
 | `container` | `name`, `state`, `started_at`, `outdated` once an image newer than the container is built, and `simulators`, the process IDs of the servers of Gazebo in it |
 | `session` | `name`, `state`, `layout`, `started_at`, and `attached_clients` |
-| `panes` | One object per pane: `pane`, `window`, `kind`, `package`, `file`, `arguments`, `state`, `mode`, `run_count`, `started_at`, `ended_at`, `exit_code`, `dead_nodes`, the modes that `needs_person` lists, and `log` |
+| `panes` | One object per pane: `pane`, `number`, `window`, `kind`, `package`, `file`, `arguments`, `state`, `mode`, `run_count`, `started_at`, `ended_at`, `exit_code`, `dead_nodes`, the modes that `needs_person` lists, and `log` |
 | `outside_launches` | The process IDs of the launch files that run on this machine outside the sessions |
 | `machine` | The load of the processor, of the memory, and of an Nvidia GPU |
 

@@ -29,7 +29,7 @@ RUNNING_STATES = ("running", "degraded", "stopping")
 
 # A name that no option of 'openrosde' can hide behind.
 NAME_PATTERN = r"^[A-Za-z0-9_][A-Za-z0-9_.:-]*$"
-LaunchName = Annotated[str, Field(pattern=NAME_PATTERN, description="Pane of the session, such as 'robot.1', or name of its launch file.")]
+LaunchName = Annotated[str, Field(pattern=NAME_PATTERN, description="Pane of the session, such as '1.1' or 'robot.1', or name of its launch file.")]
 LayoutName = Annotated[str, Field(pattern=NAME_PATTERN, description="Layout of the setup, such as 'default-gazebo'.")]
 
 
@@ -123,7 +123,7 @@ def create_server(command, rosbridge, is_changing=False):
         # A person may have started such a launch file in a simulation too, such as one as remote or that of the window 'user'.
         robot_pane = next((pane for pane in status["panes"] if pane["state"] in RUNNING_STATES and pane["mode"] in pane["needs_person"]), None)
         if robot_pane:
-            raise ToolError(f"{robot_pane['pane']} runs as {robot_pane['mode']}, where it or what runs beside it may drive a real robot, so only a person may {action}.")
+            raise ToolError(f"Pane {robot_pane['number']} runs as {robot_pane['mode']}, where it or what runs beside it may drive a real robot, so only a person may {action}.")
         return layout
 
     @server.tool(annotations=STARTING)

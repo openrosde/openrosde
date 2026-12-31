@@ -46,7 +46,7 @@ Commands that drive the running session:
   restart <launch>            Stop a launch file, and start it again the same way.
   close                       Stop every launch file, then close the session.
 
-'<launch>' is a pane such as 'robot.1', or the name of a launch file.
+'<launch>' is a pane such as '1.1', the number in its title, or the name of a launch file.
 
 Options:
   --project <name>            Docker project, '$USER' by default.

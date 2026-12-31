@@ -9,7 +9,7 @@ import sys
 from .control import ControlError, SessionControl
 from .dashboard import Dashboard
 from .doctor import run_checks
-from .state import STATE_MARKS, SessionReader, Settings, is_simulation, list_warnings, read_state
+from .state import STATE_MARKS, SessionReader, Settings, describe_state, is_simulation, list_warnings, read_state
 
 SCHEMA_VERSION = 1
 LOG_TAIL_BYTES = 8 << 20
@@ -33,8 +33,7 @@ def show_status(options, settings):
     print(f"Container  {container['name']}, {container['state']}")
     print(f"Session    {session['name']}, " + (f"layout {session['layout']}" if session["state"] == "open" else "closed"))
     for pane in state["panes"]:
-        mode = f", {pane['mode']}" if pane.get("mode") and pane["state"] in ("running", "degraded", "stopping") else ""
-        print(f"  {pane['pane']:<10} {STATE_MARKS[pane['state']][1]} {pane['state'] + mode:<17} {pane.get('file', pane['kind'])}")
+        print(f"  {pane['number']:<5} {STATE_MARKS[pane['state']][1]} {describe_state(pane):<17} {pane.get('file') or pane['kind'].capitalize()}")
     for warning in warnings:
         print(f"{warning['severity'].capitalize()}: {warning['message']}")
     return 0
@@ -69,7 +68,7 @@ def print_pane(options, command, pane):
     if options.json:
         print_answer(command, pane)
     else:
-        print(f"{pane['pane']} is {pane['state']}" + (f" as {pane['mode']}." if pane["mode"] else "."))
+        print(f"Pane {pane['number']} is {pane['state']}" + (f" as {pane['mode']}." if pane["mode"] else "."))
     return 0
 
 
@@ -113,11 +112,11 @@ def close_session(options, settings):
         print(f"Stopping the launch files of the session '{settings.session}'...", file=sys.stderr)
     stopped = SessionControl(settings).close()
     if options.json:
-        print_answer("close", {"session": settings.session, "stopped": stopped or []})
+        print_answer("close", {"session": settings.session, "stopped": [pane["pane"] for pane in stopped or []]})
     elif stopped is None:
         print(f"No session runs for the project '{settings.project}', so nothing was closed.")
     else:
-        print(f"The session '{settings.session}' is closed" + (f", after {', '.join(stopped)} stopped." if stopped else "."))
+        print(f"The session '{settings.session}' is closed" + (f", after its running launch files stopped: {', '.join(pane['number'] for pane in stopped)}." if stopped else "."))
     return 0
 
 
@@ -146,8 +145,8 @@ def print_list(options, settings):
     lines = [line.rstrip("\n") for line in sys.stdin if line.strip()]
     if options.kind == "launches":
         rows = [line.split("\t") for line in lines]
-        data = [{"pane": pane, "window": window, "launch": launch, "declared_in": file} for pane, window, launch, file in rows]
-        lines = [f"{row['pane']:<10} {row['launch']}" for row in data]
+        data = [{"pane": pane, "number": number, "window": window, "launch": launch, "declared_in": file} for pane, number, window, launch, file in rows]
+        lines = [f"{row['number']:<5} {row['launch']}" for row in data]
     else:
         data = lines
     if options.json:

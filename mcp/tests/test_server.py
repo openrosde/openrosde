@@ -163,10 +163,10 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
     async def test_leaves_a_launch_file_that_needed_a_person_alone(self):
         (self.folder / "layout").write_text("default-gazebo")
         shell = {"pane": "shell.1", "kind": "shell", "state": "shell"}
-        simulation = {"pane": "robot.1", "kind": "launch", "state": "running", "mode": "local", "needs_person": ["remote"]}
+        simulation = {"pane": "robot.1", "number": "1.1", "kind": "launch", "state": "running", "mode": "local", "needs_person": ["remote"]}
         for changes in ({"mode": "remote"}, {"needs_person": ["local", "remote"]}, {"mode": "remote", "state": "degraded"}, {"mode": "remote", "state": "stopping"}):
             (self.folder / "panes").write_text(json.dumps([shell, simulation | changes]))
-            await self.check_refusals("robot.1 runs as")
+            await self.check_refusals("Pane 1.1 runs as")
         for changes in ({}, {"mode": "remote", "state": "finished"}):
             (self.folder / "panes").write_text(json.dumps([shell, simulation | changes]))
             self.assertTrue((await self.call("stop_launch", launch="robot.1"))[0])

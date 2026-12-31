@@ -1,10 +1,13 @@
 """Show the state of a session on one screen, and pass the keys of a person on to its panes.
 
 The dashboard fits in 80 columns by 23 lines, which is a terminal of 24 lines with the status bar of 'tmux', and shows every state with a mark and a word, so that nothing depends on a color.
+A larger terminal shows the logo of OpenRoSDE beside the facts, one per line.
+Every label starts with a capital letter, while a key, a command, and a name keep the case in which a person types them.
 """
 
 import contextlib
 import curses
+import itertools
 import locale
 import os
 import select
@@ -20,26 +23,34 @@ import tty
 from datetime import datetime
 
 from .control import ControlError, SessionControl
-from .state import (READY_STATES, ROSBRIDGE_PORT, RUNNING_STATES, STATE_MARKS, MachineReader, SessionReader, build_state, is_port_open, is_simulation, list_warnings,
-                    read_container, run_command)
+from .state import (READY_STATES, ROSBRIDGE_PORT, RUNNING_STATES, STATE_MARKS, MachineReader, SessionReader, build_state, describe_state, is_port_open, is_simulation,
+                    list_warnings, read_container, run_command)
 
 REFRESH_SECONDS = 1
 PROBE_SECONDS = 5
 
 # The colors of 256 of each role, which stay readable on a dark and on a light terminal, and the named color of a terminal with fewer.
 COLORS = {"brand": ("1;38;5;255;48;5;61", "1;7"), "accent": ("38;5;105", "1"), "dim": ("38;5;245", "0"), "good": ("38;5;71", "32"), "warning": ("38;5;172", "33"), "error": ("1;38;5;203", "1;31"),
-          "selected": ("1;38;5;255;48;5;61", "7")}
+          "selected": ("1;38;5;255;48;5;61", "7"), "logo-back": ("38;5;146", "1"), "logo-front": ("38;5;62", "1"), "logo-over": ("38;5;111", "1")}
 STATE_ROLES = {"running": "good", "degraded": "warning", "stopping": "warning", "failed": "error", "closed": "error"}
+
+# The logo of OpenRoSDE, drawn with the block characters of Unicode, and the part of the logo that each of its characters belongs to: the back, the front, or the band over both.
+LOGO_LINES = ["    █▙▄▖     ", "    ▝████▄▄  ", "    ▗▟██████▙", " ▗▄███████▀▀ ", "▜██████▛▘    ", "  ▀▀████▖    ", "     ▝▀▜█    "]
+LOGO_PARTS = ["    bbbb     ", "    bbbbbbb  ", "    ffooobbbb", " ffffooobbbb ", "ffffooobb    ", "  fffffff    ", "     ffff    "]
+LOGO_ROLES = {"b": "logo-back", "f": "logo-front", "o": "logo-over", " ": None}
+
+# The footer, as pairs of a key and what it does.
+FOOTER_KEYS = [("j/k", "Move"), ("Enter", "Go"), ("l", "Local"), ("r", "Remote"), ("s", "Stop"), ("a", "Again"), ("g", "Log"), ("Q", "Close"), ("?", "Help")]
 
 KEY_SEQUENCES = {b"\x1b[A": "k", b"\x1bOA": "k", b"\x1b[B": "j", b"\x1bOB": "j", b"\n": "enter", b"\r": "enter"}
 
 HELP_LINES = [
-    "j k, arrows  select a launch file      Enter  go to its pane",
-    "l            start as local            r      start as remote",
-    "s            stop with Ctrl+C          a      stop, then start again the same way",
-    "g            read the log              p      open a closed pane again",
-    "Q            stop everything and close the session",
-    "q            leave the dashboard, which opens again with RUN-TMUX-SESSION.bash",
+    "j k, arrows  Select a launch file      Enter  Go to its pane",
+    "l            Start as local            r      Start as remote",
+    "s            Stop with Ctrl+C          a      Stop, then start again the same way",
+    "g            Read the log              p      Open a closed pane again",
+    "Q            Stop everything and close the session",
+    "q            Leave the dashboard, which opens again with RUN-TMUX-SESSION.bash",
     "",
     "A start that can reach a real robot asks whether a person is beside it.",
     "The key s is a normal stop, never the emergency stop, which is the button of the robot.",
@@ -85,7 +96,9 @@ class Style:
         return "─" if self.is_utf8 else "-"
 
     def clip(self, text, width):
-        return text if len(text) <= width else text[:max(0, width - 1)] + ("…" if self.is_utf8 else "~")
+        if len(text) <= width:
+            return text
+        return text[:width - 1] + ("…" if self.is_utf8 else "~") if width > 0 else ""
 
 
 def join_line(style, width, left, right=()):
@@ -100,49 +113,70 @@ def join_line(style, width, left, right=()):
     return line + " " * (left_width - used) + "".join(style.paint(role, text) for role, text in right)
 
 
-def describe_header(state, style):
-    """Return the three lines about the session, ROS, and this machine, each as its left and right parts."""
-    session, ros, container, machine = state["session"], state["ros"], state["container"], state["machine"]
-    is_open = session["state"] == "open"
-    title = f" {state['setup']['name']} / {session['layout']}" if is_open else f" {state['setup']['name']}"
-    right = [("error", "REAL ROBOT ")] if is_open and not is_simulation(session["layout"]) else []
-    right.append(("dim", (f" up {format_age(session['started_at'])} " if is_open else "") + datetime.now().strftime(" %H:%M:%S ")))
-    lines = [([("brand", " OpenRoSDE "), ("accent", title)], right)]
+def describe_load(style, percent, text, meter_width):
+    """Return the parts of a load of this machine, with a meter before its text when it has a width."""
+    if not meter_width:
+        return [(None, text)]
+    filled = min(meter_width, round(percent * meter_width / 100))
+    role = "error" if percent >= 90 else "warning" if percent >= 75 else "good"
+    return [(role, "━" * filled), ("dim", "─" * (meter_width - filled)), (None, f" {text}")]
 
+
+def list_facts(state, style, meter_width=0):
+    """Return the facts about ROS, the container, and this machine, each as its label and its parts."""
+    ros, container, machine = state["ros"], state["container"], state["machine"]
     network = [f"domain {ros['domain_id']}"] if ros["version"] == 2 else []
     modes = {pane["mode"] for pane in state["panes"] if pane["state"] in RUNNING_STATES}
     if modes == {"local"}:
         network.append("this machine only")
     elif "remote" in modes:
         network.append(f"remote, {ros['remote_hostname']}")
+    facts = [("ROS", [(None, ", ".join([f"{ros['version']} {ros['distribution'].capitalize()}", *network]))])]
     container_role = {"running": "good", "unknown": "dim"}.get(container["state"], "error")
-    parts = [(None, f" ROS {ros['version']} {ros['distribution'].capitalize()}  " + "".join(f"{text}  " for text in network)), (None, "container "), (container_role, container["state"])]
-    if container["outdated"]:
-        parts.append(("warning", ", older than its image"))
-    lines.append((parts, []))
-
-    bridge = {True: ("good", "on"), False: ("dim", "off"), None: ("dim", "unknown")}[ros["rosbridge"]["open"]]
-    parts = [(None, " rosbridge "), bridge]
-    if ros["rosbridge"]["public"]:
-        parts.append((None, " for the network"))
+    facts.append(("Container", [(container_role, container["state"].capitalize()), *([("warning", ", older than its image")] if container["outdated"] else [])]))
+    bridge = {True: ("good", "On"), False: ("dim", "Off"), None: ("dim", "Unknown")}[ros["rosbridge"]["open"]]
+    facts.append(("Rosbridge", [bridge, *([(None, ", for the network")] if ros["rosbridge"]["public"] else [])]))
     if machine["cpu_percent"] is not None:
-        parts.append((None, f"  CPU {machine['cpu_percent']} %"))
+        facts.append(("CPU", describe_load(style, machine["cpu_percent"], f"{machine['cpu_percent']} %", meter_width)))
     if machine["memory_total_bytes"]:
-        parts.append((None, f"  RAM {machine['memory_used_bytes'] / 2**30:.1f}/{machine['memory_total_bytes'] / 2**30:.1f} GB"))
+        used, total = machine["memory_used_bytes"], machine["memory_total_bytes"]
+        facts.append(("RAM", describe_load(style, 100 * used / total, f"{used / 2**30:.1f}/{total / 2**30:.1f} GB", meter_width)))
     if machine["gpu_percent"] is not None:
-        parts.append((None, f"  GPU {machine['gpu_percent']} %"))
-    lines.append((parts, []))
-    return [join_line(style, state["width"], *line) for line in lines]
+        facts.append(("GPU", describe_load(style, machine["gpu_percent"], f"{machine['gpu_percent']} %", meter_width)))
+    return facts
 
 
-def describe_pane(pane, style, width, is_selected):
-    """Return the line of a pane: its name, its state, the time since it runs or ended, and its launch file, dim unless it runs or failed, with its arguments always dim."""
-    launch = {"shell": "shell in the container", "host": "shell of this machine"}.get(pane["kind"]) or pane["file"]
+def describe_header(state, style, is_large):
+    """Return the lines about the session, ROS, and this machine: three lines, or the logo with a fact on each line beside it."""
+    session = state["session"]
+    is_open = session["state"] == "open"
+    robot = f"{state['setup']['name']} / {session['layout']}" if is_open else state["setup"]["name"]
+    right = [("error", "REAL ROBOT ")] if is_open and not is_simulation(session["layout"]) else []
+    right.append(("dim", (f" Up {format_age(session['started_at'])} " if is_open else "") + datetime.now().strftime(" %H:%M:%S ")))
+    if not is_large:
+        facts = [[(None, f" {label} "), *parts, (None, " ")] for label, parts in list_facts(state, style)]
+        lines = [([("brand", " OpenRoSDE "), ("accent", f" {robot}")], right), (sum(facts[:2], []), []), (sum(facts[2:], []), [])]
+        return [join_line(style, state["width"], *line) for line in lines]
+    facts = list_facts(state, style, meter_width=10)
+    rows = [[("brand", " OpenRoSDE ")], [("dim", "Open Robotic SDE")], *([("dim", f"{label:<11}"), *parts] for label, parts in [("Robot", [("accent", robot)]), *facts[:3]])]
+    # The loads of this machine share the last line.
+    rows.append([part for label, parts in facts[3:] for part in [("dim", f"{label} "), *parts, (None, "   ")]])
+    lines = []
+    for logo_line, logo_parts, row in zip(LOGO_LINES, LOGO_PARTS, rows):
+        logo = [(LOGO_ROLES[part], "".join(character for _, character in group)) for part, group in itertools.groupby(zip(logo_parts, logo_line), key=lambda pair: pair[0])]
+        lines.append(join_line(style, state["width"], [(None, "  "), *logo, (None, "    "), *row], [] if lines else right))
+    return lines
+
+
+def describe_pane(pane, style, width, is_selected, tab=None):
+    """Return the line of a pane: its tab, unless that is None, its number, its state, the time since it runs or ended, and its launch file, dim unless it runs or failed, with its arguments always dim."""
+    launch = {"shell": "Shell in the container", "host": "Shell of this machine"}.get(pane["kind"]) or pane["file"]
     arguments = "".join(f" {argument}" for argument in pane.get("arguments") or [])
+    role = STATE_ROLES.get(pane["state"], "dim")
     text_role = None if pane["state"] in STATE_ROLES else "dim"
     since = format_age(pane.get("started_at") if pane["state"] in RUNNING_STATES else pane.get("ended_at"))
-    state = pane["state"] + (", remote" if pane["state"] in RUNNING_STATES and pane["mode"] == "remote" else "")
-    cells = [(None, f"{'>' if is_selected else ' '} {pane['pane']:<10}"), (STATE_ROLES.get(pane["state"], "dim"), f"{style.mark(pane['state'])} {state:<16}"), (None, f"{since:<9}"), (text_role, launch), ("dim", arguments)]
+    cells = [(None, "> " if is_selected else "  "), ("accent", "" if tab is None else f"{style.clip(tab, 11):<12}"), (None, f"{pane['number']:<6}"), (role, f"{style.mark(pane['state'])} {describe_state(pane):<17}"),
+             (None, f"{since:<9}"), (text_role, launch), ("dim", arguments)]
     if is_selected:
         return style.paint("selected", style.clip("".join(text for _, text in cells), width).ljust(width))
     return join_line(style, width, cells)
@@ -150,13 +184,17 @@ def describe_pane(pane, style, width, is_selected):
 
 def build_screen(state, warnings, style, width, height, selected=0, message=None, question=None, is_help=False):
     """Return the lines of the whole screen, exactly as many as it has."""
-    # Leave an empty line above and below everything, where every pane still fits beside them.
+    # Leave an empty line above and below everything, and draw the logo, where every pane still fits beside them.
     window_count = len({pane["window"] for pane in state["panes"]})
-    gap = [""] if height >= len(state["panes"]) + window_count + 14 else []
+    spare = height - len(state["panes"]) - window_count
+    gap = [""] if spare >= 14 else []
+    is_large = style.is_utf8 and width >= 100 and spare >= 19
+    has_tabs = width >= 100
     state = {**state, "width": width}
     rule = style.paint("dim", style.rule * width)
-    lines = [*gap, *describe_header(state, style), rule]
-    footer = [rule, join_line(style, width, [("warning", f" {question}")] if question else [("dim", " j/k move  Enter go  l local  r remote  s stop  a again  g log  Q close  ? help")]), *gap]
+    lines = [*gap, *describe_header(state, style, is_large), *(gap if is_large else []), rule]
+    keys = [part for key, action in FOOTER_KEYS for part in [("accent", f" {key}"), ("dim", f" {action} ")]]
+    footer = [rule, join_line(style, width, [("warning", f" {question}")] if question else keys), *gap]
     room = height - len(lines) - len(footer)
     notes = [("accent", f" {message}")] if message else []
     notes += [("error" if warning["severity"] == "error" else "warning", f" ! {warning['message']}") for warning in warnings]
@@ -177,10 +215,12 @@ def build_screen(state, warnings, style, width, height, selected=0, message=None
         # Leave an empty line between two windows where all of them fit, so that the panes of one window stand together.
         window_starts = [index for index, pane in enumerate(state["panes"]) if index and pane["window"] != state["panes"][index - 1]["window"]]
         is_spaced = len(state["panes"]) + len(window_starts) <= pane_room
-        body = [join_line(style, width, [("dim", f"  {'PANE':<10}{'STATE':<18}{'SINCE':<9}LAUNCH FILE")])]
+        body = [join_line(style, width, [("dim", "  " + (f"{'Tab':<12}" if has_tabs else "") + f"{'Pane':<6}{'State':<19}{'Since':<9}Launch File")])]
         for index, pane in list(enumerate(state["panes"]))[first:first + pane_room]:
             body += [""] if is_spaced and index in window_starts else []
-            body.append(describe_pane(pane, style, width, index == selected))
+            # Name the tab on the first line of its panes alone.
+            tab = f"{pane['number'].partition('.')[0]} {pane['window'][:1].upper()}{pane['window'][1:]}" if index == first or index in window_starts else ""
+            body.append(describe_pane(pane, style, width, index == selected, tab if has_tabs else None))
         if notes:
             shown = notes[:note_count]
             if note_count < len(notes):  # Mark the end of what fits.
@@ -216,10 +256,9 @@ class TmuxPublisher:
         windows = {}
         for pane in state["panes"]:
             role = STATE_ROLES.get(pane["state"], "dim")
-            mode = f", {pane['mode']}" if pane["state"] in RUNNING_STATES else ""
             # The title bar draws the state in this style in every pane but the current one, whose accent has a color of its own for text.
             self._set(("-p",), pane["tmux_pane"], "@openrosde-state-style", self._title_style(role))
-            self._set(("-p",), pane["tmux_pane"], "@openrosde-state", f"{self.style.mark(pane['state'])} {pane['state']}{mode}")
+            self._set(("-p",), pane["tmux_pane"], "@openrosde-state", f"{self.style.mark(pane['state'])} {describe_state(pane)}")
             if pane["kind"] == "launch":
                 windows.setdefault(pane["window"], []).append(pane["state"])
         for window, states in windows.items():
@@ -227,7 +266,7 @@ class TmuxPublisher:
             self._set(("-w",), f"={self.settings.session}:{window}", "@openrosde-mark", f" {self.style.mark(worst)}")
         states = [state for states in windows.values() for state in states]
         running, failed = sum(state in RUNNING_STATES for state in states), sum(state in ("failed", "degraded") for state in states)
-        summary = self._paint("good", f" {running} running ") + (self._paint("error", f" {failed} failed ") if failed else "")
+        summary = self._paint("good", f" Running: {running} ") + (self._paint("error", f" Failed: {failed} ") if failed else "")
         self._set((), f"={self.settings.session}:", "@openrosde-summary", summary)
 
     def clear(self):
@@ -346,16 +385,16 @@ class Dashboard:
 
     def _start(self, pane, mode):
         if pane["state"] not in READY_STATES:
-            self.message = f"{pane['pane']} is {pane['state']}, so it cannot start."
+            self.message = f"Pane {pane['number']} is {pane['state']}, so it cannot start."
             return
         is_person_beside = False
         if mode in pane["needs_person"]:
             self.message = f"{self.control.explain_risk(pane, mode)}."
             if not self._ask("Type 'yes' if a person is beside the robot now:", "yes"):
-                self.message = f"{pane['pane']} stays as it is."
+                self.message = f"Pane {pane['number']} stays as it is."
                 return
             is_person_beside = True
-        self._run(lambda: self.control.start(pane["pane"], mode, is_person_beside, is_watched=False), f"{pane['pane']} started as {mode}.")
+        self._run(lambda: self.control.start(pane["pane"], mode, is_person_beside, is_watched=False), f"Pane {pane['number']} started as {mode}.")
 
     def _go_to(self, pane):
         run_command("tmux", "select-window", "-t", f"={self.settings.session}:{pane['window']}")
@@ -391,7 +430,7 @@ class Dashboard:
             self.refresh()
             names = [pane["pane"] for pane in self.state["panes"]]
             if key != "Q" and self.selected_name and self.selected_name not in names:  # Never act on the pane that took its place.
-                self.message = f"{self.selected_name} is gone, so nothing was done."
+                self.message = "The selected pane is gone, so nothing was done."
                 self.selected_name = names[self.selected] if names else None
                 return True
         panes = self.state["panes"]
@@ -411,20 +450,20 @@ class Dashboard:
                 # The tab closes with its session, but stays with the reason when the session does.
                 return not self._run(self.control.close, "The session is closed.") or self.publisher is None
         elif key in ("l", "r", "s", "a", "g", "p") and pane["kind"] != "launch":
-            self.message = f"{pane['pane']} is a shell, so go to it with Enter."
+            self.message = f"Pane {pane['number']} is a shell, so go to it with Enter."
         elif key in ("l", "r"):
             self._start(pane, {"l": "local", "r": "remote"}[key])
         elif key == "s":
             if pane["state"] == "stopping" or self.control.is_interrupted(pane):
-                if self._ask(f"{pane['pane']} seems to stop already. Type 'yes' to press Ctrl+C once more:", "yes"):
-                    self._run(lambda: self.control.stop(pane["pane"], wait=False, is_key_repeated=True), f"{pane['pane']} got Ctrl+C once more.")
+                if self._ask(f"Pane {pane['number']} seems to stop already. Type 'yes' to press Ctrl+C once more:", "yes"):
+                    self._run(lambda: self.control.stop(pane["pane"], wait=False, is_key_repeated=True), f"Pane {pane['number']} got Ctrl+C once more.")
             elif pane["state"] in RUNNING_STATES:
-                self._run(lambda: self.control.stop(pane["pane"], wait=False), f"{pane['pane']} stops.")
+                self._run(lambda: self.control.stop(pane["pane"], wait=False), f"Pane {pane['number']} stops.")
             else:
-                self.message = f"{pane['pane']} does not run."
+                self.message = f"Pane {pane['number']} does not run."
         elif key == "a":
             if pane["state"] in RUNNING_STATES:
-                self.message = f"Stopping {pane['pane']}..."
+                self.message = f"Stopping pane {pane['number']}..."
                 self.draw()
                 if self._run(lambda: self.control.stop(pane["pane"]), None):
                     pane = next((now for now in self.state["panes"] if now["pane"] == pane["pane"]), None)
@@ -437,7 +476,7 @@ class Dashboard:
             else:
                 self.message = f"The log is in '{pane['log']}'."
         elif key == "p":
-            self._run(lambda: self.control.reopen(pane["pane"]), f"{pane['pane']} opens again.")
+            self._run(lambda: self.control.reopen(pane["pane"]), f"Pane {pane['number']} opens again.")
         return True
 
     def run(self):

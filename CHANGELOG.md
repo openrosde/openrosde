@@ -23,7 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `goal_watchdog_default.launch.xml` cancels the goals of a client of `rosbridge` that goes silent while its robot moves, on ROS 2, since `rosbridge` keeps them running, and no session starts it by itself (#26).
 - `openrosde` is one command over the entry scripts, which shows what is selected and what runs, starts and stops a launch file in its pane, and answers in JSON with stable exit codes, as `docs/command-line.md` describes (#22).
   It refuses to start without a person what can reach a real robot.
-- The tab `dashboard` opens first in every `tmux` session, shows the setup, the container, and the state of every launch file on one screen, and starts, stops, and restarts them with one key (#20).
+- The tab `Dashboard` opens first in every `tmux` session, shows the logo of OpenRoSDE, the setup, the container, and the state of every launch file on one screen, and starts, stops, and restarts them with one key (#20).
+- Every pane has a number, that of its tab and its own, such as `1.2`, which its title, the dashboard, and the messages show and the commands take, and every label of a session starts with a capital letter (#20).
 - The purple accent marks what is current or selected in a session, from the current pane to an entry of a menu of `tmux`, and an empty row keeps the text of a pane off the titles above and below it (#20).
 - Every pane of a session records the state of its launch file in `.openrosde/sessions/`, with the log of the current run and of the previous one, which the title bars of the panes and the tabs show (#19).
 - `OPENROSDE_GZ_PARTITION` names the partition of Gazebo on ROS 2, by default one for each Docker project of each machine, so that two simulations on one network never mix their clocks and their robots (#21).

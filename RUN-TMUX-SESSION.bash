@@ -58,6 +58,7 @@ function openrosde-open-session-dashboard () {
     return 0
   fi
   tmux new-window -d -t "=${OPENROSDE_TMUX_SESSION_NAME}:0" -n dashboard -c "${OPENROSDE_ROOT_DIR}" "bash ./openrosde dashboard --project ${OPENROSDE_DOCKER_PROJECT} --publish"
+  tmux set-option -w -t "=${OPENROSDE_TMUX_SESSION_NAME}:0" @openrosde-tab Dashboard > /dev/null
   for OPENROSDE_WINDOW_OPTION in window-status-format window-status-current-format window-status-style window-status-current-style; do
     OPENROSDE_WINDOW_OPTION_VALUE="$(tmux show-options -w -v -t "=${OPENROSDE_TMUX_SESSION_NAME}:$" "${OPENROSDE_WINDOW_OPTION}")"
     if [ -n "${OPENROSDE_WINDOW_OPTION_VALUE}" ]; then
@@ -167,7 +168,7 @@ OPENROSDE_SPLASH_PANE_PENDING=true
 OPENROSDE_STANDARD_WINDOW_LIST="$(printf "'%s', " ${OPENROSDE_TMUX_STANDARD_WINDOWS})"
 OPENROSDE_STANDARD_WINDOW_LIST="${OPENROSDE_STANDARD_WINDOW_LIST%, }"
 OPENROSDE_STANDARD_WINDOW_LIST="${OPENROSDE_STANDARD_WINDOW_LIST%, *}, and ${OPENROSDE_STANDARD_WINDOW_LIST##*, }"
-while IFS=$'\t' read -r OPENROSDE_PANE_NAME OPENROSDE_PANE_WINDOW OPENROSDE_PANE_LAUNCH OPENROSDE_TMUX_PANES_FILE; do
+while IFS=$'\t' read -r OPENROSDE_PANE_NAME OPENROSDE_PANE_NUMBER OPENROSDE_PANE_WINDOW OPENROSDE_PANE_LAUNCH OPENROSDE_TMUX_PANES_FILE; do
   # Report a window outside the standard windows with its first pane.
   if [[ " ${OPENROSDE_TMUX_STANDARD_WINDOWS} " != *" ${OPENROSDE_PANE_WINDOW} "* ]] && [ "${OPENROSDE_PANE_NAME}" = "${OPENROSDE_PANE_WINDOW}.1" ]; then
     echo "Warning: The window '${OPENROSDE_PANE_WINDOW}' of '${OPENROSDE_TMUX_PANES_FILE#"${OPENROSDE_ROOT_DIR}"/}' is none of the standard windows ${OPENROSDE_STANDARD_WINDOW_LIST}, so it opens after them." >&2
@@ -201,19 +202,20 @@ while IFS=$'\t' read -r OPENROSDE_PANE_NAME OPENROSDE_PANE_WINDOW OPENROSDE_PANE
     tmux select-layout -t "=${OPENROSDE_TMUX_SESSION_NAME}:${OPENROSDE_PANE_WINDOW}" tiled > /dev/null
   fi
 
-  # Name the pane and its launch file, which the dashboard reads, and give its title bar the launch file without its package, which keeps the title short.
+  # Name and number the pane and name its launch file, which the dashboard reads, and give its title bar the launch file without its package, which keeps the title short.
   case "${OPENROSDE_PANE_LAUNCH}" in
     host)
-      OPENROSDE_PANE_TITLE="shell of this machine"
+      OPENROSDE_PANE_TITLE="Shell of this machine"
       ;;
     shell)
-      OPENROSDE_PANE_TITLE="shell in the container"
+      OPENROSDE_PANE_TITLE="Shell in the container"
       ;;
     *)
       OPENROSDE_PANE_TITLE="${OPENROSDE_PANE_LAUNCH#"${OPENROSDE_PANE_LAUNCH%%[: ]*}":}"
       ;;
   esac
   tmux set-option -p -t "${OPENROSDE_PANE_ID}" @openrosde-pane "${OPENROSDE_PANE_NAME}" > /dev/null
+  tmux set-option -p -t "${OPENROSDE_PANE_ID}" @openrosde-number "${OPENROSDE_PANE_NUMBER}" > /dev/null
   tmux set-option -p -t "${OPENROSDE_PANE_ID}" @openrosde-launch "${OPENROSDE_PANE_LAUNCH}" > /dev/null
   tmux set-option -p -t "${OPENROSDE_PANE_ID}" @openrosde-title "${OPENROSDE_PANE_TITLE}" > /dev/null
 
@@ -241,7 +243,7 @@ tmux set-option -t "=${OPENROSDE_TMUX_SESSION_NAME}:" set-titles-string "OpenRoS
 ################################################################################
 
 # Give the session its status bar, with the options of this session and of its windows alone, never a global option or a key binding, which would change the other sessions of the 'tmux' server.
-# The left side names OpenRoSDE, the setup, which is the platform for its default setup, and the layout, the middle holds the tabs, named after the windows, and the right side says when the layout is no simulation, so that it may drive a real robot, sums up the launch files, and points to 'openrosde-help'.
+# The left side names OpenRoSDE, the setup, which is the platform for its default setup, and the layout, the middle holds the tabs, named after the windows with a capital letter, as every label is, and the right side says when the layout is no simulation, so that it may drive a real robot, sums up the launch files, and points to 'openrosde-help'.
 # The dashboard sets the options whose name starts with '@openrosde-', the summary of the session, the mark of each tab, and the state of each pane, and removes them when it ends, so that no old state stays on the screen.
 # The bar takes the purple accent of OpenRoSDE, which 'tmux' maps to the colors of each terminal, unless 'NO_COLOR' is set or the terminal has fewer than 8 colors, where it stays plain, with the current tab in reverse video.
 # The accent as a background always marks what is current or selected: the tab, the pane, the row of the dashboard, and what 'tmux' itself selects, such as a copied text or an entry of its menus and lists, which it draws in yellow otherwise.
@@ -257,7 +259,7 @@ OPENROSDE_STATUS_COLOR_COUNT="$(tput colors 2>/dev/null)"
 if [ -z "${NO_COLOR}" ] && [[ "${OPENROSDE_STATUS_COLOR_COUNT}" =~ ^[0-9]+$ ]] && [ "${OPENROSDE_STATUS_COLOR_COUNT}" -ge 8 ]; then
   OPENROSDE_STATUS_BAR_STYLE="fg=colour250,bg=colour235"
   OPENROSDE_STATUS_LEFT_TEXT="#[fg=colour255,bg=colour61,bold] OpenRoSDE #[fg=colour105,bg=colour235,nobold]${OPENROSDE_STATUS_WIDE_START} ${OPENROSDE_STATUS_ROBOT_TEXT} }"
-  OPENROSDE_STATUS_RIGHT_TEXT="${OPENROSDE_REAL_ROBOT_TEXT:+#[fg=colour172,bold] ${OPENROSDE_REAL_ROBOT_TEXT} #[nobold]}#{@openrosde-summary}${OPENROSDE_STATUS_WIDE_START}#[fg=colour245] help: #[fg=colour105]openrosde-help }"
+  OPENROSDE_STATUS_RIGHT_TEXT="${OPENROSDE_REAL_ROBOT_TEXT:+#[fg=colour172,bold] ${OPENROSDE_REAL_ROBOT_TEXT} #[nobold]}#{@openrosde-summary}${OPENROSDE_STATUS_WIDE_START}#[fg=colour245] Help: #[fg=colour105]openrosde-help }"
   OPENROSDE_STATUS_TAB_STYLE="fg=colour250,bg=colour235"
   OPENROSDE_STATUS_CURRENT_TAB_STYLE="fg=colour255,bg=colour61,bold"
   OPENROSDE_SELECTION_STYLE="fg=colour255,bg=colour61"
@@ -265,18 +267,18 @@ if [ -z "${NO_COLOR}" ] && [[ "${OPENROSDE_STATUS_COLOR_COUNT}" =~ ^[0-9]+$ ]] &
   # The title of a pane has a background as wide as its text, in the accent for the current pane and gray for the others, since a title without one reads like one more line of a log, and the line between the panes shows beside it.
   OPENROSDE_PANE_BORDER_STYLE="fg=colour244"
   OPENROSDE_PANE_CURRENT_BORDER_STYLE="fg=colour105"
-  OPENROSDE_PANE_TITLE_FORMAT="#{?pane_active,#[fg=colour255#,bg=colour61],#[fg=colour255#,bg=colour238]} #[bold]#{@openrosde-pane}#[nobold]  #{?pane_active,,#[#{@openrosde-state-style}]}#{@openrosde-state}  #{?pane_active,,#[fg=colour250]}#{@openrosde-title} "
+  OPENROSDE_PANE_TITLE_FORMAT="#{?pane_active,#[fg=colour255#,bg=colour61],#[fg=colour255#,bg=colour238]} #[bold]#{@openrosde-number}#[nobold]  #{?pane_active,,#[#{@openrosde-state-style}]}#{@openrosde-state}  #{?pane_active,,#[fg=colour250]}#{@openrosde-title} "
 else
   OPENROSDE_STATUS_BAR_STYLE="default"
   OPENROSDE_STATUS_LEFT_TEXT="#[bold] OpenRoSDE #[nobold]${OPENROSDE_STATUS_WIDE_START} ${OPENROSDE_STATUS_ROBOT_TEXT} }"
-  OPENROSDE_STATUS_RIGHT_TEXT="${OPENROSDE_REAL_ROBOT_TEXT:+#[bold] ${OPENROSDE_REAL_ROBOT_TEXT} #[nobold]}#{@openrosde-summary}${OPENROSDE_STATUS_WIDE_START} help: openrosde-help }"
+  OPENROSDE_STATUS_RIGHT_TEXT="${OPENROSDE_REAL_ROBOT_TEXT:+#[bold] ${OPENROSDE_REAL_ROBOT_TEXT} #[nobold]}#{@openrosde-summary}${OPENROSDE_STATUS_WIDE_START} Help: openrosde-help }"
   OPENROSDE_STATUS_TAB_STYLE="default"
   OPENROSDE_STATUS_CURRENT_TAB_STYLE="reverse"
   OPENROSDE_SELECTION_STYLE="reverse"
   OPENROSDE_MATCH_STYLE="underscore"
   OPENROSDE_PANE_BORDER_STYLE="default"
   OPENROSDE_PANE_CURRENT_BORDER_STYLE="bold"
-  OPENROSDE_PANE_TITLE_FORMAT="#[reverse]#{?pane_active,>, }#{@openrosde-pane}  #{@openrosde-state}  #{@openrosde-title} "
+  OPENROSDE_PANE_TITLE_FORMAT="#[reverse]#{?pane_active,>, }#{@openrosde-number}  #{@openrosde-state}  #{@openrosde-title} "
 fi
 
 # Set the options of the session: the bar at the bottom, its sides, and the tabs in the middle.
@@ -297,8 +299,10 @@ openrosde-open-session-dashboard
 
 # Set the options of every window of the session, which draw its tab: its number, its name, and the mark of the state of its launch files, with a 'Z' while a pane is zoomed.
 for OPENROSDE_SESSION_WINDOW_ID in $(tmux list-windows -t "=${OPENROSDE_TMUX_SESSION_NAME}" -F '#{window_id}'); do
-  tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" window-status-format " #I #W#{@openrosde-mark}#{?window_zoomed_flag, Z,} " > /dev/null
-  tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" window-status-current-format " #I #W#{@openrosde-mark}#{?window_zoomed_flag, Z,} " > /dev/null
+  OPENROSDE_SESSION_WINDOW_NAME="$(tmux display-message -p -t "${OPENROSDE_SESSION_WINDOW_ID}" '#{window_name}')"
+  tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" @openrosde-tab "${OPENROSDE_SESSION_WINDOW_NAME^}" > /dev/null
+  tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" window-status-format " #I #{@openrosde-tab}#{@openrosde-mark}#{?window_zoomed_flag, Z,} " > /dev/null
+  tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" window-status-current-format " #I #{@openrosde-tab}#{@openrosde-mark}#{?window_zoomed_flag, Z,} " > /dev/null
   tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" window-status-style "${OPENROSDE_STATUS_TAB_STYLE}" > /dev/null
   tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" window-status-current-style "${OPENROSDE_STATUS_CURRENT_TAB_STYLE}" > /dev/null
   # Draw what a person selects in the accent: a text, an entry of a list, the current match of a search beside the others, and an entry of the menu of the right mouse button, whose style needs 'tmux' 3.4.
@@ -306,7 +310,7 @@ for OPENROSDE_SESSION_WINDOW_ID in $(tmux list-windows -t "=${OPENROSDE_TMUX_SES
   tmux set-option -q -w -t "${OPENROSDE_SESSION_WINDOW_ID}" copy-mode-current-match-style "${OPENROSDE_SELECTION_STYLE}" > /dev/null
   tmux set-option -q -w -t "${OPENROSDE_SESSION_WINDOW_ID}" copy-mode-match-style "${OPENROSDE_MATCH_STYLE}" > /dev/null
   tmux set-option -q -w -t "${OPENROSDE_SESSION_WINDOW_ID}" menu-selected-style "${OPENROSDE_SELECTION_STYLE}" > /dev/null
-  # Title every pane with its name, its state, and its launch file, which a narrow pane cuts first, and number the panes from 1, so that 'tmux' names them the same, apart from the window of the dashboard.
+  # Title every pane with its number, its state, and its launch file, which a narrow pane cuts first, and number the panes from 1, so that 'tmux' names them the same, apart from the window of the dashboard.
   # The heavy lines between the panes need 'tmux' 3.2, and an older one keeps its thin lines.
   if [ "$(tmux display-message -p -t "${OPENROSDE_SESSION_WINDOW_ID}" '#{window_index}')" != "0" ]; then
     tmux set-option -w -t "${OPENROSDE_SESSION_WINDOW_ID}" pane-base-index 1 > /dev/null

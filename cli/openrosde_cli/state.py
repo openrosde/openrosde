@@ -51,6 +51,11 @@ INTERRUPTION_PATTERN = re.compile(rb"\] killing on exit|user interrupted with ct
 PANE_FILE_KEYS = {"package", "state", "mode", "run_count", "started_at", "ended_at", "exit_code", "interrupted", "process_id", "process_start"}
 
 
+def describe_state(pane):
+    """Return the state of a pane as a label, with the mode of a launch file that runs."""
+    return pane["state"].capitalize() + (f", {pane['mode']}" if pane["state"] in RUNNING_STATES and pane.get("mode") else "")
+
+
 @dataclass(frozen=True)
 class Settings:
     """The settings of the active setup, as 'scripts/load-openrosde-env.bash' exports them."""
@@ -336,9 +341,9 @@ class SessionReader:
         """Return the panes of the session that 'RUN-TMUX-SESSION.bash' named, in the order of their windows."""
         output = run_command(
             "tmux", "list-panes", "-s", "-t", f"={self.settings.session}", "-F",
-            "#{window_index}|#{pane_index}|#{pane_id}|#{pane_dead}|#{window_name}|#{@openrosde-pane}|#{@openrosde-launch}")
-        rows = [line.split("|", 6) for line in (output or "").splitlines()]
-        rows = sorted((row for row in rows if len(row) == 7 and row[5]), key=lambda row: (int(row[0]), int(row[1])))
+            "#{window_index}|#{pane_index}|#{pane_id}|#{pane_dead}|#{window_name}|#{@openrosde-pane}|#{@openrosde-number}|#{@openrosde-launch}")
+        rows = [line.split("|", 7) for line in (output or "").splitlines()]
+        rows = sorted((row for row in rows if len(row) == 8 and row[5]), key=lambda row: (int(row[0]), int(row[1])))
         panes = [self._read_pane(layout, *row[2:]) for row in rows]
         # A launch file that needed a person may drive a real robot, on the same ROS master or domain as every other pane.
         launches = [pane for pane in panes if pane["kind"] == "launch"]
@@ -347,8 +352,8 @@ class SessionReader:
                 pane["needs_person"] = ["local", "remote"]
         return panes
 
-    def _read_pane(self, layout, tmux_pane, dead, window, name, launch):
-        pane = {"pane": name, "window": window, "tmux_pane": tmux_pane, "kind": launch if launch in ("shell", "host") else "launch"}
+    def _read_pane(self, layout, tmux_pane, dead, window, name, number, launch):
+        pane = {"pane": name, "number": number or name, "window": window, "tmux_pane": tmux_pane, "kind": launch if launch in ("shell", "host") else "launch"}
         if pane["kind"] != "launch":
             return {**pane, "state": "closed" if dead == "1" else "shell"}
         target, *arguments = launch.split()
@@ -481,17 +486,17 @@ def list_warnings(state):
         nodes = " and ".join(
             f"{node['name']}, which ended " + ("and stopped the others" if node["exit_code"] is None else f"with the exit code {node['exit_code']}") for node in pane.get("dead_nodes", []))
         if pane["state"] == "failed":
-            add("pane_failed", "error", f"{pane['pane']} failed" + (f" without {nodes}." if nodes else f" with the exit code {pane['exit_code']}."), pane["pane"])
+            add("pane_failed", "error", f"Pane {pane['number']} failed" + (f" without {nodes}." if nodes else f" with the exit code {pane['exit_code']}."), pane["pane"])
         elif pane["state"] == "degraded":
-            add("pane_degraded", "error", f"{pane['pane']} runs without {nodes}.", pane["pane"])
+            add("pane_degraded", "error", f"Pane {pane['number']} runs without {nodes}.", pane["pane"])
     if state["outside_launches"]:
         add("launch_outside", "warning", "A launch file runs outside the sessions and may drive a robot, so a simulation needs a person too: process " + ", ".join(map(str, state["outside_launches"])) + ".")
     # A pane that runs a launch file may have started the simulator itself.
     if state["container"]["simulators"] and not state["outside_launches"] and not any(pane["state"] in RUNNING_STATES for pane in state["panes"]):
         add("simulator_left", "warning", "A server of Gazebo runs without a launch file, until 'openrosde-kill-ros-nodes' ends it in a shell of the container: process " + ", ".join(map(str, state["container"]["simulators"])) + ".")
-    closed_panes = [pane["pane"] for pane in state["panes"] if pane["state"] == "closed" and pane["kind"] == "launch"]
+    closed_panes = [pane["number"] for pane in state["panes"] if pane["state"] == "closed" and pane["kind"] == "launch"]
     if closed_panes:
-        add("panes_closed", "warning", "Closed, until the key 'p' of the dashboard opens it again: " + ", ".join(closed_panes) + ".")
+        add("panes_closed", "warning", "Closed, until the key 'p' of the dashboard opens it again: pane " + ", ".join(closed_panes) + ".")
     modes = {pane["mode"] for pane in state["panes"] if pane["state"] in RUNNING_STATES}
     if len(modes) > 1:
         add("mixed_modes", "warning", "Some launch files run as local and others as remote, so their nodes may not find each other.")
