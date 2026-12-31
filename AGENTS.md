@@ -549,7 +549,7 @@ OpenRoSDE runs ROS 1 and ROS 2 side by side (#2), and `docs/ros2.md` is the guid
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full step-by-step guide.
 The platforms are found by name: `scripts/list-robot-platforms.bash` lists every `env/<platform>.env` that declares `OPENROSDE_ROBOT_PLATFORM=<platform>` alone on its line, with no quotes and no trailing comment.
 A new platform goes into an extension repository of its own with the layout of the core, cloned into `extensions/` (see `docs/extensions.md`), where it needs no registration at all, rather than into the core.
-Start from a copy of a platform repository, such as `https://github.com/openrosde/openrosde-platform-turtlebot3`, with its `LICENSE`, `NOTICE`, `README.md`, `AGENTS.md`, `.gitignore`, and `.github/workflows/test-with-openrosde.yml`, which tests it with the core through `extension.yml`.
+Start from a copy of a platform repository, such as `https://github.com/openrosde/openrosde-platform-turtlebot3`, with its `LICENSE`, `NOTICE`, `README.md`, `AGENTS.md`, `.gitignore`, and `.github/workflows/test-with-openrosde.yml`, which tests it with the core through `extension.yml`, and give it a `CHANGELOG.md` of its own.
 When adding a platform named `<platform>`, which is `<robot>-ros1` or `<robot>-ros2`, create these files in its repository, given here for ROS 1:
 
 - `env/<platform>.env`: environment template, which declares `OPENROSDE_ROBOT_PLATFORM=<platform>` and `OPENROSDE_ROBOT_SETUP=<platform>`, since it is the default setup of the platform.

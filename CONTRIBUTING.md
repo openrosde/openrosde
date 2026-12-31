@@ -200,7 +200,8 @@ mkdir -p .github/workflows && cp ../openrosde-platform-cobotta/.github/workflows
 - `NOTICE`: the copyright line of the platform and the notices of the third-party software it fetches or its image installs.
 - `README.md`: what the platform holds, how to clone it, how the CI tests it, and its third-party software, in the structure that every platform repository shares.
 - `AGENTS.md`: the rules of the repository for people and AI agents, with the Shared Conventions between their two marker lines, which stay word for word, and the sections of the platform around them.
-- `.gitignore`: the files that `catkin build` creates in the workspace, which the `.gitignore` of the core does not reach.
+- `CHANGELOG.md`: the changes of the platform, which starts with one line under `### Added` of `## [Unreleased]`, in the format that the [Shared Workflow](#shared-workflow) describes.
+- `.gitignore`: the files that `catkin build` creates in the workspace, which the `.gitignore` of the core does not reach, and the folder `_tmp/` of working files.
 - `.github/workflows/test-with-openrosde.yml`: the workflow that tests the platform with the core on every push to `dev` or `main` and every pull request, through the reusable workflow `extension.yml` of the core, as [docs/extensions.md](docs/extensions.md#-testing-an-extension) describes.
 
 The commands of the steps below run in the folder of the platform repository.
