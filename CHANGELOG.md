@@ -63,6 +63,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - `README.md` lists the public devices beside the platforms, and its third-party software names ROS 2 Lyrical, the file service of ROS# on ROS 2, and the notices of the devices (#14).
 - `AGENTS.md` and `CONTRIBUTING.md` hold the rules that every repository of OpenRoSDE shares, between marker lines, with a `dev` and a `main` branch in every repository, and `scripts/copy-shared-rules.bash` compares the copies or updates them (#29).
 - The shared rules say which versions of the core, the platforms, the devices, and the adapters of OpenRoIS work together, what the stages of a version mean, and that working files belong in `_tmp/`, which Git ignores (#38).
+- `ci/extensions.repos` pins every platform at its merged commit, so the CI also builds, tests, and publishes the images `hsr-ros2-devel`, `sciurus17-ros2-devel`, and `cobotta-ros2-devel` (#16).
 
 ### Removed
 
@@ -102,6 +103,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 - The shell of the container names the version of the platform image and tells when a newer one is available, where it compared the commit of the user overlay (#31).
 - `openrosde-build-ros-workspaces` leaves the workspaces that the shell already sourced out of a build on ROS 2, where the shared workspace also sourced the platform built on top of it (#31).
 - `ci/check-no-motion.bash` refuses the bringup of a real robot with `openrosde bringup` or its scripts, and a command that a Python script gives as a list (#31).
+- The converter of robot meshes leaves the color profile of a texture out of its GLB, which glTF tells a client to ignore and its validator refuses, as in four models of the simulated apartment of the HSR (#39).
 
 ## [3.0.0] - 2026-10-16
 

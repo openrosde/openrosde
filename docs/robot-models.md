@@ -89,7 +89,7 @@ The GLB of a mesh sits beside it, named by appending `.glb` to its full file nam
 - The COLLADA unit and node transforms are kept as node matrices, and the COLLADA `up_axis` is ignored, as RViz does.
 - The URDF `<origin>` and `<mesh scale>` are not applied, so a client places a GLB at `T(origin) * S(scale) * R_x(+90 deg)`, as `three.js` does with `rotateX(Math.PI / 2)` inside the scaled mesh.
 - An STL becomes bare positions with no normals and no material, so the client draws flat normals and the URDF `<material>`.
-- COLLADA and MTL colors become linear `baseColorFactor` values, with their textures embedded.
+- COLLADA and MTL colors become linear `baseColorFactor` values, with their textures embedded without a color profile, which glTF tells a client to ignore.
 - Every GLB is one glTF 2.0 binary scene with no required extension, valid for the [Khronos glTF-Validator](https://github.com/KhronosGroup/glTF-Validator), and names in its `asset` the converter, a copyright line, and in `extras` the package, the source address, the license, and the SHA-256 of the source.
 
 > [!IMPORTANT]
